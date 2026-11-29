@@ -400,6 +400,143 @@ export function previewSale({ ledger, nav, units = null, amount = null, date, ta
   };
 }
 
+// ---------- upcoming dates ----------
+
+// The day a lot of this class starts counting as long term; null when it never does (debt units bought from April 2023).
+export function longTermOn(taxClass, bought) {
+  if (taxClass === 'debt' && bought >= TAX.debtCutoff) return null;
+  return addDaysISO(addMonthsISO(bought, taxClass === 'equity' ? 12 : 24), 1);
+}
+
+export const UPCOMING_DAYS = 90;
+
+// What changes for units already held in the next `days` days: turning long term, an exit load falling, a lock-in ending.
+// A daily SIP makes a purchase every day, so each fund gets one entry per kind of change, with the first and last date and
+// the units' value and gain at today's NAV. Changes to units that are still locked in on that day are left out.
+export function upcomingDates({ rows, ledgers, taxClassOf, detailsOf, lockInOf, today, days = UPCOMING_DAYS }) {
+  const until = addDaysISO(today, days);
+  const found = new Map();
+  let estimated = false;
+  for (const r of rows || []) {
+    const ledger = ledgers?.[r.key];
+    if (!ledger || !(r.nav > 0)) continue;
+    const taxClass = taxClassOf(r);
+    const tiers = detailsOf(r).exitLoad;
+    const months = lockInOf(r);
+    for (const lot of ledger.lots) {
+      const unlock = months > 0 ? unlocksOn(lot.date, months) : null;
+      const changes = [];
+      if (unlock) changes.push({ kind: 'unlock', date: unlock });
+      const longTerm = longTermOn(taxClass, lot.date);
+      if (longTerm) changes.push({ kind: 'longTerm', date: longTerm });
+      for (const t of Array.isArray(tiers) ? tiers : []) {
+        const date = addDaysISO(lot.date, Number(t.days) + 1);
+        const from = Number(t.pct);
+        const to = exitLoadPct(tiers, Number(t.days) + 1);
+        if (to < from) changes.push({ kind: 'exitLoad', date, from, to });
+      }
+      for (const c of changes) {
+        if (c.date < today || c.date > until || (c.kind !== 'unlock' && unlock && c.date < unlock)) continue;
+        const id = `${c.kind}|${r.key}|${c.from ?? ''}|${c.to ?? ''}`;
+        const e =
+          found.get(id) ||
+          { id, kind: c.kind, key: r.key, short: r.short || r.name, group: r.group, owner: ownerOf(r), from: c.from, to: c.to, first: c.date, last: c.date, units: 0, value: 0, gain: 0 };
+        if (c.date < e.first) e.first = c.date;
+        if (c.date > e.last) e.last = c.date;
+        e.units += lot.units;
+        e.value += lot.units * r.nav;
+        e.gain += lot.units * r.nav - lot.cost;
+        found.set(id, e);
+        if (lot.estimated) estimated = true;
+      }
+    }
+  }
+  const list = [...found.values()].sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : b.value - a.value));
+  const of = (kind) => list.filter((e) => e.kind === kind);
+  return { until, longTerm: of('longTerm'), exitLoad: of('exitLoad'), unlock: of('unlock'), count: list.length, estimated };
+}
+
+// ---------- tax harvesting ----------
+
+const floor3 = (n) => Math.floor(n * 1000 + 1e-6) / 1000;
+
+// How much of this year's tax-free long-term gain one person has left, and which equity-fund units would use it if redeemed
+// today. Units leave oldest first, so each fund offers only its run of long-term, unlocked units from the oldest. Funds with
+// the most gain per rupee redeemed come first (the least money moved), and the last one is cut to fit.
+export function harvestPlan({ rows, funds, ledgers, taxClassOf, detailsOf, lockInOf, owner = DEFAULT_OWNER, today }) {
+  const realised = realisedGains({ funds, ledgers, taxClassOf, owner, today });
+  // A long-term loss already booked this year adds to the room.
+  const room = Math.max(0, TAX.exemption - (realised.buckets.equityLT + Math.min(0, realised.buckets.otherLT)));
+  const offers = [];
+  for (const r of rows || []) {
+    const ledger = ledgers?.[r.key];
+    if (!ledger || ownerOf(r) !== owner || isStock(r) || !(r.nav > 0) || taxClassOf(r) !== 'equity') continue;
+    const tiers = detailsOf(r).exitLoad;
+    const months = lockInOf(r);
+    const steps = [];
+    for (const lot of ledger.lots) {
+      if (taxBucket('equity', lot.date, today) !== 'equityLT' || (months > 0 && unlocksOn(lot.date, months) > today)) break;
+      const pct = exitLoadPct(tiers, daysBetween(lot.date, today)) || 0;
+      const value = lot.units * r.nav;
+      const load = (value * pct) / 100;
+      steps.push({ lot, units: lot.units, value, load, gain: value - load - lot.cost });
+    }
+    let sum = 0;
+    let best = 0;
+    let end = 0;
+    steps.forEach((s, i) => {
+      sum += s.gain;
+      if (sum > best) {
+        best = sum;
+        end = i + 1;
+      }
+    });
+    if (best < 1) continue;
+    const used = steps.slice(0, end);
+    offers.push({ r, steps: used, best, ratio: best / used.reduce((a, s) => a + s.value, 0), loadKnown: Array.isArray(tiers) });
+  }
+  offers.sort((a, b) => b.ratio - a.ratio);
+  const picks = [];
+  let left = room;
+  for (const o of offers) {
+    if (left < 1) break;
+    const target = Math.min(left, o.best);
+    const pick = { units: 0, value: 0, gain: 0, load: 0, since: o.steps[0].lot.date, estimated: false };
+    for (const s of o.steps) {
+      // The whole lot, unless it would pass the target: then only the part that reaches it.
+      const reaches = pick.gain + s.gain >= target - 1e-6;
+      const units = reaches && s.gain > 0 ? floor3(s.units * Math.min(1, (target - pick.gain) / s.gain)) : s.units;
+      const part = units / s.units;
+      pick.units += units;
+      pick.value += s.value * part;
+      pick.gain += s.gain * part;
+      pick.load += s.load * part;
+      if (s.lot.estimated && units > 0) pick.estimated = true;
+      if (reaches && s.gain > 0) break;
+    }
+    if (pick.gain < 1) continue;
+    left -= pick.gain;
+    picks.push({ key: o.r.key, short: o.r.short || o.r.name, group: o.r.group, loadKnown: o.loadKnown, ...pick });
+  }
+  const total = (k) => picks.reduce((a, p) => a + p[k], 0);
+  const gain = total('gain');
+  return {
+    fy: realised.fy,
+    room,
+    picks,
+    gain,
+    value: total('value'),
+    load: total('load'),
+    left: Math.max(0, room - gain),
+    // What the same gain would cost if it were taxed later, above the yearly limit.
+    taxAvoided: ((gain * TAX.long) / 100) * (1 + TAX.cess / 100),
+    missing: realised.missing,
+    estimated: realised.estimated || picks.some((p) => p.estimated),
+    loadKnown: picks.every((p) => p.loadKnown),
+    oldLots: picks.some((p) => p.since < TAX.grandfather),
+  };
+}
+
 // ---------- importing a history ----------
 
 // A transaction file: { source: 'transactions', asOf, owner?, transactions: [{ key | isin, date, units, amount, type }] },
