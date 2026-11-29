@@ -51,6 +51,8 @@ export default function PortfolioNetWorth({ doc, rows, owners, view, today, onEd
                 e.live ? "At today's price" : `As of ${date(e.asOf)}`,
               ].filter(Boolean).join(' · ')}
               value={money(e.value)}
+              valueSub={e.gain == null ? null : `${signed(e.gain)} (${e.gainPct > 0 ? '+' : ''}${e.gainPct.toFixed(2)}%)`}
+              valueTone={e.gain == null ? undefined : gainClass(e.gain)}
             />
           ))}
         </View>

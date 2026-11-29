@@ -34,9 +34,10 @@ const draftOf = (item) => ({
   monthly: text(item.monthly),
   grams: text(item.grams),
   rate: text(item.rate),
+  paid: text(item.paid),
   holdings: (item.holdings || []).map((h) => ({ ...h, units: String(h.units) })),
 });
-const blank = (owner) => ({ id: null, kind: 'epf', name: '', owner, asOf: todayISO(), amount: '', monthly: '', grams: '', rate: '', holdings: [] });
+const blank = (owner) => ({ id: null, kind: 'epf', name: '', owner, asOf: todayISO(), amount: '', monthly: '', grams: '', rate: '', paid: '', holdings: [] });
 
 // NPS: units per scheme from the CRA statement, each found by typing part of its name.
 function Holdings({ holdings, schemes, navs, onChange }) {
@@ -168,6 +169,8 @@ export default function PortfolioNetWorthEditor({ doc, rows, people }) {
               <Field title="Grams" value={draft.grams} onChange={(grams) => set({ grams })} placeholder="20" />
               <Field title="Price of One Gram Today (₹)" value={draft.rate} onChange={(rate) => set({ rate })} placeholder="Your jeweller's or bank's rate" />
               <Text className="font-body text-2xs text-muted-text">From then on the value follows the gold price. Use the rate for your purity (22K or 24K).</Text>
+              <Field title="Amount Paid (₹, Optional)" value={draft.paid} onChange={(paid) => set({ paid })} placeholder="Including taxes" />
+              <Text className="font-body text-2xs text-muted-text">The total for all the grams above, to show profit and loss. Add to it when you buy more.</Text>
             </>
           ) : (
             <>
