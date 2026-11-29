@@ -25,6 +25,8 @@ import PortfolioAssetMix from '../../components/PortfolioAssetMix';
 import PortfolioFees from '../../components/PortfolioFees';
 import PortfolioSellPreview from '../../components/PortfolioSellPreview';
 import PortfolioGains from '../../components/PortfolioGains';
+import PortfolioDates from '../../components/PortfolioDates';
+import PortfolioHarvest from '../../components/PortfolioHarvest';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -183,16 +185,28 @@ function PortfolioScreen() {
         <Columns
           wide={isWide}
           left={
-            <PortfolioWhatIf
-              key={`whatif:${JSON.stringify(p.viewSipPlan)}`}
-              portfolio={p.portfolio}
-              funds={p.viewFunds}
-              overlapData={p.overlapData}
-              metrics={p.metrics}
-              sipPlan={p.viewSipPlan}
-              collapsible={fold}
-              defaultOpen
-            />
+            <>
+              <PortfolioWhatIf
+                key={`whatif:${JSON.stringify(p.viewSipPlan)}`}
+                portfolio={p.portfolio}
+                funds={p.viewFunds}
+                overlapData={p.overlapData}
+                metrics={p.metrics}
+                sipPlan={p.viewSipPlan}
+                collapsible={fold}
+                defaultOpen
+              />
+              <PortfolioDates
+                rows={p.portfolio.rows}
+                ledgers={p.ledgers}
+                taxClassFor={taxClassFor}
+                detailsFor={detailsFor}
+                lockInFor={lockInFor}
+                multi={p.owners.length > 1 && !p.view}
+                today={todayISO()}
+                collapsible={fold}
+              />
+            </>
           }
           right={
             <>
@@ -214,6 +228,17 @@ function PortfolioScreen() {
                 ledgers={p.ledgers}
                 taxClassFor={taxClassFor}
                 slabPct={p.slabPct}
+                today={todayISO()}
+                collapsible={fold}
+              />
+              <PortfolioHarvest
+                rows={p.portfolio.rows}
+                funds={p.viewFunds}
+                owners={p.view ? [p.view] : p.owners}
+                ledgers={p.ledgers}
+                taxClassFor={taxClassFor}
+                detailsFor={detailsFor}
+                lockInFor={lockInFor}
                 today={todayISO()}
                 collapsible={fold}
               />

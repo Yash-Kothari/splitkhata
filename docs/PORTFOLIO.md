@@ -164,6 +164,14 @@ tests in `tests/portfolioLedger.test.mjs`. Mutual funds only; direct stocks have
 - **Monthly Change (Overview).** Last three months market movement (daily P&L), SIP invested, other purchases and withdrawals (`monthlyFlows`), plus the SIP
   check: units between the two latest imports against what the plan expects, flagged beyond 2.5 days of SIP.
 - **Off the high.** A fund's row shows how far it is below the highest stored NAV (about a year).
+- **Upcoming Dates (Plan).** `upcomingDates`: for units already held, what changes in the next 90 days (`UPCOMING_DAYS`):
+  turning long term (the day after 12 months for equity, 24 for other funds; never for debt bought from April 2023), the
+  exit load falling a step, or a lock-in ending. One line per fund and change with the first and last date, and value and
+  gain at the latest NAV. Changes to units still locked in on that day are left out. Future SIP purchases are not included.
+- **Tax Harvest Planner (Plan).** `harvestPlan`, per person: room left is ₹1.25 lakh less this year's long-term equity gain
+  (a booked long-term loss adds to it). Only equity-class funds, and only each fund's run of long-term, unlocked units from
+  the oldest, since units leave first in first out. Funds with the most gain per rupee redeemed come first, and the last
+  is cut to fit. Gains on directly held shares also use the limit and are not counted. It only calculates; nothing is placed.
 
 ## Importing (the only way holdings reach the database)
 

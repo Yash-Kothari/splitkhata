@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replayLots, fundLedger, xirr, computeReturns, taxBucket, computeTax, emptyBuckets, financialYear, realisedGains, exitLoadPct, previewSale, parseTransactions, buildHistoryWrites, monthlyFlows } from '../lib/portfolioLedger.js';
+import { replayLots, fundLedger, xirr, computeReturns, taxBucket, computeTax, emptyBuckets, financialYear, realisedGains, exitLoadPct, previewSale, parseTransactions, buildHistoryWrites, monthlyFlows, longTermOn, upcomingDates, harvestPlan } from '../lib/portfolioLedger.js';
 import { assetOf, taxClassOf, lockInMonthsOf, computeAssetMix, computeFees, computeDrawdowns, monthlyChanges, checkSips, parseFundInfo, checkTargets } from '../lib/portfolioInsights.js';
 
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
@@ -257,4 +257,74 @@ test('monthlyFlows: SIP, other purchases and withdrawals are counted apart', () 
 test('parseTransactions keeps which purchases were SIP instalments', () => {
   const r = parseTransactions({ source: 'transactions', asOf: '2026-11-19', transactions: [{ key: 'A', date: '2025-01-01', units: 1, amount: 10, type: 'sip' }] }, { funds: [A], today: '2026-11-20' });
   assert.equal(r.histories[0].items[0].s, 1);
+});
+
+const lotsLedger = (list) => replayLots(list.map(([date, units, amount]) => ({ date, units, amount })));
+const facts = { taxClassOf: () => 'equity', detailsOf: () => ({ exitLoad: [{ days: 365, pct: 1 }] }), lockInOf: () => 0 };
+
+test('longTermOn: the day after twelve or twenty-four months, never for new debt', () => {
+  assert.equal(longTermOn('equity', '2025-12-10'), '2026-12-11');
+  assert.equal(longTermOn('other', '2025-01-31'), '2027-02-01');
+  assert.equal(longTermOn('debt', '2024-01-01'), null);
+});
+
+test('upcomingDates: one entry per fund and change, inside the window only', () => {
+  const ledgers = { A: lotsLedger([['2025-11-01', 1, 100], ['2025-12-10', 2, 200], ['2026-01-05', 3, 300], ['2026-06-01', 4, 400]]) };
+  const rows = [{ ...A, nav: 150 }];
+  const d = upcomingDates({ rows, ledgers, ...facts, today: '2026-11-29' });
+  assert.equal(d.longTerm.length, 1);
+  assert.equal(d.longTerm[0].first, '2026-12-11');
+  assert.equal(d.longTerm[0].last, '2027-01-06');
+  near(d.longTerm[0].units, 5);
+  near(d.longTerm[0].value, 750);
+  near(d.longTerm[0].gain, 250);
+  assert.deepEqual([d.exitLoad[0].from, d.exitLoad[0].to, d.exitLoad[0].first], [1, 0, '2026-12-11']);
+  assert.equal(d.unlock.length, 0);
+});
+
+test('upcomingDates: locked units show only when the lock-in ends', () => {
+  const ledgers = { A: lotsLedger([['2023-12-15', 1, 100], ['2025-12-10', 2, 200]]) };
+  const d = upcomingDates({ rows: [{ ...A, nav: 150 }], ledgers, ...facts, lockInOf: () => 36, today: '2026-11-29' });
+  assert.equal(d.unlock[0].first, '2026-12-15');
+  near(d.unlock[0].units, 1);
+  assert.equal(d.longTerm.length + d.exitLoad.length, 0);
+});
+
+test('harvestPlan: oldest long-term units, cut to fill what is left of the exemption', () => {
+  // 1,000 units gaining 200 each = 2,00,000, all long term; the later lot is short term and is not offered.
+  const ledgers = { A: lotsLedger([['2024-01-01', 1000, 100000], ['2026-06-01', 10, 1000]]) };
+  const h = harvestPlan({ rows: [{ ...A, nav: 300 }], funds: [A], ledgers, ...facts, today: '2026-11-29' });
+  near(h.room, 125000);
+  near(h.picks[0].units, 625);
+  near(h.gain, 125000);
+  near(h.value, 187500);
+  near(h.left, 0);
+  near(h.taxAvoided, 16250);
+});
+
+test('harvestPlan: realised gains shrink the room; the fund with most gain per rupee goes first; short-term, locked and non-equity are left out', () => {
+  const B = { ...A, key: 'B', short: 'Beta' };
+  const ledgers = {
+    A: lotsLedger([['2024-01-01', 100, 10000]]), // gains 50%
+    B: lotsLedger([['2024-01-01', 100, 2000]]), // gains 87%
+  };
+  const rows = [{ ...A, nav: 200 }, { ...B, nav: 160 }];
+  const h = harvestPlan({ rows, funds: [A, B], ledgers, ...facts, today: '2026-11-29' });
+  assert.deepEqual(h.picks.map((p) => p.key), ['B', 'A']);
+  near(h.gain, 14000 + 10000);
+  near(h.left, 125000 - 24000);
+  const sold = { A: lotsLedger([['2024-01-01', 2000, 200000], ['2026-05-01', -1000, 230000]]) };
+  const after = harvestPlan({ rows: [{ ...A, nav: 200 }], funds: [A], ledgers: sold, ...facts, today: '2026-11-29' });
+  near(after.room, 0); // 1,30,000 already realised
+  assert.equal(after.picks.length, 0);
+  assert.equal(harvestPlan({ rows, funds: [A, B], ledgers, ...facts, lockInOf: () => 36, today: '2026-11-29' }).picks.length, 0);
+  assert.equal(harvestPlan({ rows, funds: [A, B], ledgers, ...facts, taxClassOf: () => 'debt', today: '2026-11-29' }).picks.length, 0);
+});
+
+test('harvestPlan: a losing oldest lot is carried when later units more than make it up, and a pure loss is skipped', () => {
+  const ledgers = { A: lotsLedger([['2023-01-01', 10, 3000], ['2024-01-01', 10, 1000]]) };
+  const h = harvestPlan({ rows: [{ ...A, nav: 250 }], funds: [A], ledgers, ...facts, today: '2026-11-29' });
+  near(h.picks[0].units, 20);
+  near(h.gain, 1000);
+  assert.equal(harvestPlan({ rows: [{ ...A, nav: 50 }], funds: [A], ledgers, ...facts, today: '2026-11-29' }).picks.length, 0);
 });
