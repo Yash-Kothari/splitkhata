@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { periodBounds, periodName, firstTradeDate, fundsHeldIn, computePeriodHistory, daysIn } from '../lib/portfolioPeriod.js';
+import { periodBounds, periodName, firstTradeDate, fundsHeldIn, computePeriodHistory, daysIn, priceSeries, codesToFetch } from '../lib/portfolioPeriod.js';
 
 const near = (a, b, tol = 0.001) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
 const funds = [{ key: 'A', schemeCode: '1' }, { key: 'B', schemeCode: '2', short: 'Bee' }];
@@ -50,4 +50,25 @@ test('a held fund with no price is named and left out', () => {
   const h = computePeriodHistory({ funds, ledgers, navByCode, from: '2025-03-01', to: '2025-03-31' });
   assert.deepEqual(h.unpriced, ['Bee']);
   assert.deepEqual(h.dates, []);
+});
+
+test('before a merger, converted units are priced from the old scheme', () => {
+  // 300 old units became 200 new ones, so each new unit stands for 1.5 old ones
+  const fund = { key: 'N', schemeCode: 'new', mergedFrom: { schemeCode: 'old', date: '2025-03-05', oldUnitsPerUnit: 1.5 } };
+  const navs = { new: [['2025-03-03', 99], ['2025-03-05', 30], ['2025-03-06', 31]], old: [['2025-03-03', 18], ['2025-03-04', 19], ['2025-03-05', 20], ['2025-03-06', 0]] };
+  assert.deepEqual(priceSeries(fund, navs), [['2025-03-03', 27], ['2025-03-04', 28.5], ['2025-03-05', 30], ['2025-03-06', 31]]);
+  const h = computePeriodHistory({ funds: [fund], ledgers: { N: { events: [{ date: '2025-03-03', units: 200, amount: 5000 }] } }, navByCode: navs, from: '2025-03-03', to: '2025-03-06' });
+  assert.deepEqual(h.value, [5400, 5700, 6000, 6200]);
+  assert.deepEqual(h.day, [0, 300, 300, 200]);
+  // old prices missing: the earlier days have none, not the new scheme's
+  assert.deepEqual(priceSeries(fund, { new: navs.new }), [['2025-03-05', 30], ['2025-03-06', 31]]);
+  assert.deepEqual(priceSeries({ ...fund, mergedFrom: { schemeCode: 'old' } }, navs), navs.new, 'an incomplete note is ignored');
+});
+
+test('only the prices a stretch needs are fetched', () => {
+  const merged = { schemeCode: 'new', mergedFrom: { schemeCode: 'old', date: '2025-03-05', oldUnitsPerUnit: 1.5 } };
+  assert.deepEqual(codesToFetch([merged], {}, '2024-01-01', '2024-01-31'), ['old']);
+  assert.deepEqual(codesToFetch([merged], {}, '2025-03-01', '2025-03-31'), ['new', 'old']);
+  assert.deepEqual(codesToFetch([merged], {}, '2025-04-01', '2025-04-30'), ['new']);
+  assert.deepEqual(codesToFetch([merged], { new: [['2025-01-01', 1]] }, '2025-04-01', '2025-04-30'), []);
 });

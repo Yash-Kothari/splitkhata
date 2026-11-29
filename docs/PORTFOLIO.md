@@ -178,7 +178,9 @@ tests in `tests/portfolioLedger.test.mjs`. Mutual funds only; direct stocks have
 
 Monthly Change, Daily P&L and Portfolio Value can show an earlier month (or, for the value chart, a whole year) back to the
 first purchase. `lib/portfolioPeriod.js` works each day out from the transaction histories. Prices older than the stored
-ones are fetched when a period is picked and kept for that visit only. When every holding in view has a history, the recent
+ones are fetched when a period is picked and kept for that visit only. For a fund that took over another scheme, give its
+catalog entry `mergedFrom: { schemeCode, date, oldUnitsPerUnit }`: before that date the converted units are priced from the
+old scheme. When every holding in view has a history, the recent
 charts use the same method.
 
 ## Net worth

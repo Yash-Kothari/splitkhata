@@ -27,7 +27,7 @@ import {
   addDaysISO,
 } from './portfolio';
 import { buildLedgers, computeReturns, monthlyFlows, TAX } from './portfolioLedger';
-import { computePeriodHistory, firstTradeDate } from './portfolioPeriod';
+import { computePeriodHistory, firstTradeDate, mergerOf } from './portfolioPeriod';
 import { computeAssetMix, computeFees, computeDrawdowns, monthlyChanges, checkSips } from './portfolioInsights';
 
 // The public AMFI mirror. NAVs are free and keyless; only the fund's scheme code is ever sent.
@@ -157,8 +157,12 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
   // The last year, for the charts. With a transaction history for every holding it shows the units really held each day;
   // otherwise it is worked out from the imported snapshots, which hold units flat before the first one.
   const complete = useMemo(
-    () => viewFunds.length > 0 && viewFunds.every((f) => (!isStock(f) && ledgers[f.key]) || !snapshots.some((s) => Number(s.positions?.[f.key]?.units) > 0)),
-    [viewFunds, snapshots, ledgers],
+    () =>
+      viewFunds.length > 0 &&
+      viewFunds.every((f) => (!isStock(f) && ledgers[f.key]) || !snapshots.some((s) => Number(s.positions?.[f.key]?.units) > 0)) &&
+      // The old scheme's prices are not stored, so a merger inside the year is left to the snapshots.
+      !viewFunds.some((f) => mergerOf(f)?.date > addDaysISO(today, -365)),
+    [viewFunds, snapshots, ledgers, today],
   );
   const history = useMemo(() => {
     if (!complete) return computeHistory({ funds: viewFunds, calendarFunds: funds, snapshots, navByCode, sipPlan, sipSchedule, trades, days: 365 });

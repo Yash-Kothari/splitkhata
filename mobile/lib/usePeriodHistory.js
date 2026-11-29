@@ -3,7 +3,7 @@ import { fetchScheme } from './usePortfolio';
 import { reportError } from './errorReporting';
 import { todayISO } from './utils';
 import { addDaysISO } from './portfolio';
-import { periodBounds, fundsHeldIn, computePeriodHistory, LEAD_DAYS } from './portfolioPeriod';
+import { periodBounds, fundsHeldIn, computePeriodHistory, codesToFetch, LEAD_DAYS } from './portfolioPeriod';
 
 // Older prices are fetched when a past period is picked and kept for this visit only: years of them for every fund would
 // make the whole portfolio slow to load if they were stored.
@@ -34,8 +34,7 @@ export default function usePeriodHistory(period, { funds, ledgers, navByCode }) 
   // Only the funds whose stored prices do not reach back far enough.
   const wanted = useMemo(() => {
     if (!from) return [];
-    const start = addDaysISO(from, -LEAD_DAYS);
-    return [...new Set(fundsHeldIn(funds, ledgers, from, to).filter((f) => !(navByCode?.[String(f.schemeCode)]?.[0]?.[0] <= start)).map((f) => String(f.schemeCode)))];
+    return codesToFetch(fundsHeldIn(funds, ledgers, from, to), navByCode, addDaysISO(from, -LEAD_DAYS), to);
   }, [funds, ledgers, navByCode, from, to]);
   const key = from ? `${from}|${to}|${wanted.join(',')}` : null;
 

@@ -29,6 +29,36 @@ export function firstTradeDate(funds, ledgers) {
   return first;
 }
 
+// A fund's prices over time. A fund that took over another (`mergedFrom: { schemeCode, date, oldUnitsPerUnit }`) holds
+// converted units for money that was then in the old scheme, so before the merger date a unit is worth the old scheme's
+// price times the old units it replaced. Without those prices the earlier days stay unpriced rather than wrong.
+export const mergerOf = (fund) => {
+  const m = fund?.mergedFrom;
+  return m?.schemeCode && m.date && Number(m.oldUnitsPerUnit) > 0 ? m : null;
+};
+
+export function priceSeries(fund, navByCode) {
+  const own = navByCode?.[String(fund.schemeCode)] || [];
+  const m = mergerOf(fund);
+  if (!m) return own;
+  const old = (navByCode?.[String(m.schemeCode)] || []).filter(([d]) => d < m.date).map(([d, v]) => [d, v * Number(m.oldUnitsPerUnit)]);
+  return [...old, ...own.filter(([d]) => d >= m.date)];
+}
+
+// The scheme codes whose prices from `start` to `to` the stored ones do not reach back far enough for.
+export function codesToFetch(funds, navByCode, start, to) {
+  const out = new Set();
+  const want = (code) => {
+    if (!(navByCode?.[String(code)]?.[0]?.[0] <= start)) out.add(String(code));
+  };
+  for (const f of funds) {
+    const m = mergerOf(f);
+    if (!m || to >= m.date) want(f.schemeCode);
+    if (m && start < m.date) want(m.schemeCode);
+  }
+  return [...out];
+}
+
 const unitsOn = (events, date) => events.reduce((a, e) => (e.date <= date ? a + e.units : a), 0);
 
 // The funds that were held at some point in the stretch (including the day before it, which its first P&L needs).
@@ -50,7 +80,7 @@ export function computePeriodHistory({ funds, ledgers, navByCode, from, to }) {
   const priced = [];
   const unpriced = [];
   for (const f of held) {
-    const series = navByCode?.[String(f.schemeCode)] || [];
+    const series = priceSeries(f, navByCode);
     if (series.some(([d]) => d >= start && d <= to)) priced.push({ f, series });
     else unpriced.push(f.short || f.name || f.key);
   }
