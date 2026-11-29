@@ -137,6 +137,8 @@ function PortfolioScreen() {
       </View>
     );
   } else {
+    // What the cards need to look back at an earlier month.
+    const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
     const columns = {
       overview: (
         <Columns
@@ -144,7 +146,7 @@ function PortfolioScreen() {
           left={
             <>
               <PortfolioSummary portfolio={p.portfolio} view={p.view} />
-              <PortfolioMonth months={p.months} flows={p.flows} sipChecks={p.sipChecks} collapsible={fold} />
+              <PortfolioMonth key={p.view || 'all'} months={p.months} flows={p.flows} sipChecks={p.sipChecks} {...past} collapsible={fold} />
               {sync}
               <PortfolioNetWorth
                 doc={p.netWorthDoc}
@@ -159,8 +161,8 @@ function PortfolioScreen() {
           }
           right={
             <>
-              <DailyPnlChart history={p.history} collapsible={fold} />
-              <ValueChart history={p.history} collapsible={fold} />
+              <DailyPnlChart history={p.history} {...past} collapsible={fold} />
+              <ValueChart history={p.history} {...past} collapsible={fold} />
             </>
           }
         />

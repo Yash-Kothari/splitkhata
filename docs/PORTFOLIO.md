@@ -174,6 +174,13 @@ tests in `tests/portfolioLedger.test.mjs`. Mutual funds only; direct stocks have
   the oldest, since units leave first in first out. Funds with the most gain per rupee redeemed come first, and the last
   is cut to fit. Gains on directly held shares also use the limit and are not counted. It only calculates; nothing is placed.
 
+## Looking back
+
+Monthly Change, Daily P&L and Portfolio Value can show an earlier month (or, for the value chart, a whole year) back to the
+first purchase. `lib/portfolioPeriod.js` works each day out from the transaction histories. Prices older than the stored
+ones are fetched when a period is picked and kept for that visit only. When every holding in view has a history, the recent
+charts use the same method.
+
 ## Net worth
 
 Overview card (below Sync Status); balances are entered in Settings -> Portfolio -> Net Worth. Logic in `lib/netWorth.js`,

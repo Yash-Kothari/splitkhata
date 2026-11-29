@@ -8,6 +8,9 @@ import LineChart, { CHART_HEIGHT, AXIS_LEFT, AXIS_BOTTOM, useChartColors, TapCol
 import { formatShortDate, sliceHistory, addDaysISO } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { gainClass } from './PortfolioSummary';
+import PortfolioPeriod, { PeriodStatus } from './PortfolioPeriod';
+import usePeriodHistory from '../lib/usePeriodHistory';
+import { daysIn, periodName } from '../lib/portfolioPeriod';
 
 // A tidy symmetric limit for the daily bars (1, 2, 5 x a power of ten), so the axis reads as round numbers.
 function niceLimit(maxAbs) {
@@ -17,7 +20,7 @@ function niceLimit(maxAbs) {
   return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * mag;
 }
 
-export function DailyPnlChart({ history, collapsible = false }) {
+export function DailyPnlChart({ history, funds = [], ledgers = {}, navByCode = {}, since = null, collapsible = false }) {
   const { signed, compact } = usePortfolioPrivacy();
   const c = useChartColors();
   const [width, setWidth] = useState(0);
@@ -25,9 +28,13 @@ export function DailyPnlChart({ history, collapsible = false }) {
   const [openState, setOpenState] = useState(false);
   const isOpen = !collapsible || openState;
 
-  const dates = history.dates.slice(-30);
-  const vals = history.day.slice(-30);
-  const last = vals.length ? vals[vals.length - 1] : 0;
+  const [period, setPeriod] = useState(null);
+  const past = usePeriodHistory(period, { funds, ledgers, navByCode });
+  const picked = period && past.history ? daysIn(past.history, past.from) : null;
+  const dates = period ? picked?.dates || [] : history.dates.slice(-30);
+  const vals = period ? picked?.day || [] : history.day.slice(-30);
+  const last = history.day.length ? history.day[history.day.length - 1] : 0;
+  const total = vals.reduce((a, v) => a + v, 0);
   const limit = niceLimit(Math.max(...vals.map(Math.abs), 0));
   const plotW = Math.max(width - AXIS_LEFT, 0);
   const plotH = CHART_HEIGHT - AXIS_BOTTOM;
@@ -40,15 +47,17 @@ export function DailyPnlChart({ history, collapsible = false }) {
     <Card className="p-4 mb-4">
       <FoldHeader
         title="Daily P&L"
-        subtitle="Last 30 trading days"
-        summary={vals.length ? `${formatShortDate(dates[dates.length - 1])}: ${signed(last)}` : null}
+        subtitle={period ? periodName(period) : 'Last 30 trading days'}
+        summary={history.day.length ? `${formatShortDate(history.dates[history.dates.length - 1])}: ${signed(last)}` : null}
         collapsible={collapsible}
         open={isOpen}
         onToggle={() => setOpenState((v) => !v)}
       />
-      {!isOpen ? null : vals.length < 2 ? (
+      {isOpen ? <PortfolioPeriod period={period} onChange={(p) => { setPeriod(p); setSelected(null); }} since={since} /> : null}
+      {isOpen && period ? <PeriodStatus result={past} /> : null}
+      {!isOpen || (period && past.loading) ? null : vals.length < (period ? 1 : 2) ? (
         <View className="border-2 border-dashed border-ink/20 rounded-xl py-10 items-center justify-center bg-paper/50 mt-2">
-          <Text className="font-body text-sm text-muted-text">Not enough NAV history yet.</Text>
+          <Text className="font-body text-sm text-muted-text">{period ? 'Nothing to show for this month.' : 'Not enough NAV history yet.'}</Text>
         </View>
       ) : (
         <View className="mt-1">
@@ -90,6 +99,11 @@ export function DailyPnlChart({ history, collapsible = false }) {
             <Text className="font-body-semibold text-sm text-ink">{formatShortDate(dates[sel ?? dates.length - 1])}</Text>
             <Text className={`font-mono-bold text-sm ${gainClass(vals[sel ?? vals.length - 1])}`}>{signed(vals[sel ?? vals.length - 1])}</Text>
           </View>
+          {period ? (
+            <Text className="font-body text-sm text-ink mt-2">
+              {periodName(period)} in total: <Text className={`font-mono-bold ${gainClass(total)}`}>{signed(total)}</Text>
+            </Text>
+          ) : null}
           <Text className="font-body text-2xs text-muted-text mt-2">
             Each day's change in value on the units you held the day before, so a day's SIP purchase does not count as profit.
           </Text>
@@ -108,7 +122,7 @@ const RANGES = [
 
 // What the portfolio was worth against what you had put in, over a range you pick. The gap between the two lines is the
 // growth. Put in is the cost of the units held: the snapshot's, plus the SIP and trades since (estimated between snapshots).
-export function ValueChart({ history, collapsible = false }) {
+export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, since = null, collapsible = false }) {
   const { money, compact, signed } = usePortfolioPrivacy();
   const c = useChartColors();
   const [selected, setSelected] = useState(null);
@@ -117,7 +131,10 @@ export function ValueChart({ history, collapsible = false }) {
   const isOpen = !collapsible || openState;
 
   const days = RANGES.find(([k]) => k === range)[1];
-  const h = useMemo(() => sliceHistory(history, days), [history, days]);
+  const [period, setPeriod] = useState(null);
+  const past = usePeriodHistory(period, { funds, ledgers, navByCode });
+  const recent = useMemo(() => sliceHistory(history, days), [history, days]);
+  const h = period ? (past.history ? daysIn(past.history, past.from) : { dates: [], value: [], invested: [] }) : recent;
   const { dates, value, invested } = h;
   const n = value.length;
   const hasCost = invested.length === n && n > 0;
@@ -131,7 +148,7 @@ export function ValueChart({ history, collapsible = false }) {
     <Card className="p-4 mb-4">
       <FoldHeader
         title="Portfolio Value"
-        subtitle={hasCost ? 'Value against what you put in' : `Last ${range}`}
+        subtitle={period ? periodName(period) : hasCost ? 'Value against what you put in' : `Last ${range}`}
         summary={history.value.length ? `${formatShortDate(history.dates[history.dates.length - 1])}: ${money(history.value[history.value.length - 1])}` : null}
         collapsible={collapsible}
         open={isOpen}
@@ -143,11 +160,12 @@ export function ValueChart({ history, collapsible = false }) {
         </View>
       ) : (
         <View className="mt-1">
-          <PortfolioPills options={RANGES.map(([k]) => [k, k])} value={range} onChange={(k) => { setRange(k); setSelected(null); }} />
+          <PortfolioPeriod period={period} onChange={(p) => { setPeriod(p); setSelected(null); }} since={since} wholeYear />
+          {period ? <PeriodStatus result={past} /> : <PortfolioPills options={RANGES.map(([k]) => [k, k])} value={range} onChange={(k) => { setRange(k); setSelected(null); }} />}
           <View className="mt-3">
-            {n < 2 ? (
+            {period && past.loading ? null : n < 2 ? (
               <View className="border-2 border-dashed border-ink/20 rounded-xl py-10 items-center justify-center bg-paper/50">
-                <Text className="font-body text-sm text-muted-text">Not enough NAV history for {range}.</Text>
+                <Text className="font-body text-sm text-muted-text">{period ? 'Nothing to show for this period.' : `Not enough NAV history for ${range}.`}</Text>
               </View>
             ) : (
               <LineChart
@@ -188,9 +206,9 @@ export function ValueChart({ history, collapsible = false }) {
                   </Text>
                 ) : null}
               </View>
-              {!covers ? <Text className="font-body text-2xs text-muted-text mt-2">NAV history here starts later than {range}, so this shows what is stored.</Text> : null}
+              {!period && !covers ? <Text className="font-body text-2xs text-muted-text mt-2">NAV history here starts later than {range}, so this shows what is stored.</Text> : null}
               <Text className="font-body text-2xs text-muted-text mt-2">
-                Put in is the cost of the units held. Between snapshots it is estimated from your SIP plan and recorded trades, and before the first snapshot it is held flat.
+                {since ? 'Put in is the cost of the units held that day, from your transaction history.' : 'Put in is the cost of the units held. Between snapshots it is estimated from your SIP plan and recorded trades, and before the first snapshot it is held flat.'}
               </Text>
             </>
           ) : null}

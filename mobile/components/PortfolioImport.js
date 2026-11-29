@@ -81,7 +81,8 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
     () => (text.trim() && !extra ? parseImport(text, { catalog: existing.catalog || (funds.length ? { funds } : null), asOfDefault: asOf, today, owner: chosen, people, heldKeys }) : null),
     [text, extra, asOf, funds, existing.catalog, chosen, people, heldKeys, today],
   );
-  const shownOwner = chosen || (parsed?.ok ? parsed.payload.owner : DEFAULT_OWNER);
+  // A name is highlighted only when it is where the file will go: none while a setup file still needs a person.
+  const shownOwner = chosen || (parsed?.ok ? parsed.payload.owner : parsed?.needsOwner ? null : DEFAULT_OWNER);
   const preview = useMemo(() => {
     if (!parsed?.ok) return [];
     const p = parsed.payload;
