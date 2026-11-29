@@ -9,6 +9,7 @@ import PortfolioShell from './PortfolioShell';
 import PortfolioSipEditor from './PortfolioSipEditor';
 import PortfolioImport from './PortfolioImport';
 import PortfolioTargets from './PortfolioTargets';
+import PortfolioNetWorthEditor from './PortfolioNetWorthEditor';
 import { PortfolioLimitsEditor } from './PortfolioLimits';
 import { NavCheckResult } from './PortfolioSyncCard';
 
@@ -63,6 +64,20 @@ export function PortfolioSettingsTargets() {
       <PortfolioTargets targets={p.targets} slabPct={p.slabPct} />
     </Needs>
   );
+}
+
+// Net worth does not need the setup file: balances can be typed in before any fund is added.
+export function PortfolioSettingsNetWorth() {
+  const p = usePortfolio({ autoBackfill: false });
+  const people = useMemo(() => importPeople(p.owners), [p.owners]);
+  if (p.loading) {
+    return (
+      <View className="py-10 items-center">
+        <ActivityIndicator />
+      </View>
+    );
+  }
+  return <PortfolioNetWorthEditor doc={p.netWorthDoc} rows={p.portfolio.rows} people={people} />;
 }
 
 export function PortfolioSettingsData() {

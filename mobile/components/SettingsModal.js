@@ -2,7 +2,7 @@ import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
 import GroupPeople from './GroupPeople';
-import { PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
+import { PortfolioSettingsNetWorth, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, Platform, KeyboardAvoidingView } from 'react-native';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -187,6 +187,7 @@ const TABS = [
   { key: 'export', label: 'Export' },
   { key: 'appearance', label: 'Appearance' },
   { key: 'security', label: '🔒 Security PIN' },
+  { key: 'portfolioNetWorth', label: 'Net Worth' },
   { key: 'portfolioSip', label: 'SIP Plan' },
   { key: 'portfolioLimits', label: 'Limits' },
   { key: 'portfolioTargets', label: 'Targets & Tax' },
@@ -202,7 +203,7 @@ const ALL_TAB_GROUPS = [
   { key: 'payments', label: 'Payments & Cards', icon: '💳', description: 'Currencies, Payment Methods, Credit Cards', tabs: ['currencies', 'paymentMethods'] },
   { key: 'people', label: 'People', icon: '👥', description: 'Household Members', tabs: ['members'] },
   { key: 'data', label: 'Data & Backup', icon: '☁️', description: 'Sync Status & Export', tabs: ['database', 'export'] },
-  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
+  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
 // The shared edition is Household only: no currencies / payment methods / credit cards (all travel & card features).
@@ -214,6 +215,7 @@ const TAB_ENABLED = {
   currencies: FEATURES.cards,
   paymentMethods: FEATURES.cards,
   security: FEATURES.pin,
+  portfolioNetWorth: FEATURES.portfolio,
   portfolioSip: FEATURES.portfolio,
   portfolioLimits: FEATURES.portfolio,
   portfolioTargets: FEATURES.portfolio,
@@ -2268,6 +2270,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
             </View>
           )}
 
+          {activeTab === 'portfolioNetWorth' && <PortfolioSettingsNetWorth />}
           {activeTab === 'portfolioSip' && <PortfolioSettingsSip />}
           {activeTab === 'portfolioLimits' && <PortfolioSettingsLimits />}
           {activeTab === 'portfolioTargets' && <PortfolioSettingsTargets />}

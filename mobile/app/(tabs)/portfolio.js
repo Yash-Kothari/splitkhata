@@ -27,6 +27,7 @@ import PortfolioSellPreview from '../../components/PortfolioSellPreview';
 import PortfolioGains from '../../components/PortfolioGains';
 import PortfolioDates from '../../components/PortfolioDates';
 import PortfolioHarvest from '../../components/PortfolioHarvest';
+import PortfolioNetWorth from '../../components/PortfolioNetWorth';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -145,6 +146,15 @@ function PortfolioScreen() {
               <PortfolioSummary portfolio={p.portfolio} view={p.view} />
               <PortfolioMonth months={p.months} flows={p.flows} sipChecks={p.sipChecks} collapsible={fold} />
               {sync}
+              <PortfolioNetWorth
+                doc={p.netWorthDoc}
+                rows={p.portfolio.rows}
+                owners={p.owners}
+                view={p.view}
+                today={todayISO()}
+                onEdit={() => openSettings('portfolioNetWorth')}
+                collapsible={fold}
+              />
             </>
           }
           right={

@@ -1,0 +1,67 @@
+import { View, Text, Pressable } from 'react-native';
+import { FoldCard, Line, Note, Heading } from './PortfolioRows';
+import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
+import { formatShortDate } from '../lib/portfolio';
+import { computeNetWorth, changeSince, kindLabel, GOLD_ETF } from '../lib/netWorth';
+import useAssetPrices from '../lib/useAssetPrices';
+import { gainClass } from './PortfolioSummary';
+
+const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
+
+// Everything owned less everything owed: funds and stocks from the Portfolio, the rest from Settings → Portfolio → Net Worth.
+export default function PortfolioNetWorth({ doc, rows, owners, view, today, onEdit, collapsible = false }) {
+  const { money, signed } = usePortfolioPrivacy();
+  const items = doc?.items || [];
+  const prices = useAssetPrices({ gold: items.some((i) => i.kind === 'gold'), nps: items.some((i) => i.holdings?.length) });
+  const n = computeNetWorth({ items, rows, owner: view, prices, today });
+  const people = view ? [view] : [...new Set([...owners, ...items.map((i) => i.owner)])];
+  const since = changeSince({ log: doc?.log, owners: people, total: n.total, today });
+  return (
+    <FoldCard title="Net Worth" subtitle="Everything you own, less what you owe" summary={money(n.total)} collapsible={collapsible}>
+      <Text className="font-mono-bold text-2xl text-ink">{money(n.total)}</Text>
+      {since ? (
+        <Text className={`font-mono text-xs ${gainClass(since.change)}`}>
+          {signed(since.change)} since {date(since.date)}
+        </Text>
+      ) : null}
+      <View className="mt-2">
+        {n.parts.map((part) => (
+          <Line key={part.key} label={part.label} value={money(part.value)} valueSub={part.pct == null ? null : `${part.pct.toFixed(1)}%`} />
+        ))}
+      </View>
+      {!view && Object.keys(n.byOwner).length > 1 ? (
+        <View>
+          <Heading>By Person</Heading>
+          {Object.entries(n.byOwner).map(([who, value]) => (
+            <Line key={who} label={who} value={money(value)} />
+          ))}
+        </View>
+      ) : null}
+      {n.entries.length ? (
+        <View>
+          <Heading>Entered by You</Heading>
+          {n.entries.map((e) => (
+            <Line
+              key={e.id}
+              label={e.name}
+              sub={[
+                e.name === kindLabel(e.kind) ? null : kindLabel(e.kind),
+                !view && people.length > 1 ? e.owner : null,
+                e.kind === 'gold' ? `${e.grams} g` : null,
+                e.live ? "At today's price" : `As of ${date(e.asOf)}`,
+              ].filter(Boolean).join(' · ')}
+              value={money(e.value)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {n.stale.length ? <Note tone="text-mustard">Due for an update: {n.stale.map((e) => e.name).join(', ')}.</Note> : null}
+      {n.estimated ? <Note tone="text-mustard">Monthly amounts since each entry&apos;s date are added as estimates; interest is not.</Note> : null}
+      {prices.failed.length ? <Note tone="text-mustard">Today&apos;s {prices.failed.includes('gold') ? 'gold' : 'NPS'} price could not be fetched, so the saved one is used.</Note> : null}
+      {n.entries.some((e) => e.kind === 'gold') ? <Note>Gold moves with the {GOLD_ETF.name} price from the rate you typed. Making charges and taxes are not included.</Note> : null}
+      <Pressable onPress={onEdit} accessibilityRole="button" className="self-start mt-3 min-h-10 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+        <Text className="font-body-semibold text-xs text-ink">{items.length ? 'Update Balances' : 'Add EPF, NPS, Gold & More'}</Text>
+      </Pressable>
+    </FoldCard>
+  );
+}
