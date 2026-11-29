@@ -5,17 +5,21 @@ import { formatShortDate } from '../lib/portfolio';
 import { computeNetWorth, changeSince, kindLabel, GOLD_ETF } from '../lib/netWorth';
 import useAssetPrices from '../lib/useAssetPrices';
 import { gainClass } from './PortfolioSummary';
+import PortfolioNetWorthHistory, { useSaveMonth } from './PortfolioNetWorthHistory';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
 // Everything owned less everything owed: funds and stocks from the Portfolio, the rest from Settings → Portfolio → Net Worth.
-export default function PortfolioNetWorth({ doc, rows, owners, view, today, onEdit, collapsible = false }) {
+export default function PortfolioNetWorth({ doc, rows, owners, view, today, ready = false, onEdit, collapsible = false }) {
   const { money, signed } = usePortfolioPrivacy();
   const items = doc?.items || [];
   const prices = useAssetPrices({ gold: items.some((i) => i.kind === 'gold'), nps: items.some((i) => i.holdings?.length) });
   const n = computeNetWorth({ items, rows, owner: view, prices, today });
   const people = view ? [view] : [...new Set([...owners, ...items.map((i) => i.owner)])];
   const since = changeSince({ log: doc?.log, owners: people, total: n.total, today });
+  // A month's figure is saved only from complete prices: every holding valued, and today's gold and NPS prices in hand.
+  const priced = (!items.some((i) => i.kind === 'gold') || prices.gold) && (!items.some((i) => i.holdings?.length) || prices.nps);
+  useSaveMonth({ doc, totals: ready && priced ? n.byOwner : null, today });
   return (
     <FoldCard title="Net Worth" subtitle="Everything you own, less what you owe" summary={money(n.total)} collapsible={collapsible}>
       <Text className="font-mono-bold text-2xl text-ink">{money(n.total)}</Text>
@@ -37,6 +41,7 @@ export default function PortfolioNetWorth({ doc, rows, owners, view, today, onEd
           ))}
         </View>
       ) : null}
+      <PortfolioNetWorthHistory doc={doc} owners={people} today={today} />
       {n.entries.length ? (
         <View>
           <Heading>Entered by You</Heading>

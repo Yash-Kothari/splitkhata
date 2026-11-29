@@ -28,6 +28,7 @@ import PortfolioGains from '../../components/PortfolioGains';
 import PortfolioDates from '../../components/PortfolioDates';
 import PortfolioHarvest from '../../components/PortfolioHarvest';
 import PortfolioNetWorth from '../../components/PortfolioNetWorth';
+import PortfolioEmergencyCover from '../../components/PortfolioEmergencyCover';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -96,6 +97,7 @@ function PortfolioScreen() {
 
   const sync = (
     <PortfolioSyncCard
+      key="sync"
       sync={p.sync}
       backfill={p.backfill}
       estimatedCount={p.portfolio.estimatedCount}
@@ -139,33 +141,40 @@ function PortfolioScreen() {
   } else {
     // What the cards need to look back at an earlier month.
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
+    const summary = <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} />;
+    const daily = <DailyPnlChart key="daily" history={p.history} {...past} collapsible={fold} />;
+    const value = <ValueChart key="value" history={p.history} {...past} collapsible={fold} />;
+    const netWorth = (
+      <PortfolioNetWorth
+        key="networth"
+        doc={p.netWorthDoc}
+        rows={p.portfolio.rows}
+        owners={p.owners}
+        view={p.view}
+        today={todayISO()}
+        ready={p.allPriced && !p.backfill.running}
+        onEdit={() => openSettings('portfolioNetWorth')}
+        collapsible={fold}
+      />
+    );
+    const month = <PortfolioMonth key={`month:${p.view || 'all'}`} months={p.months} flows={p.flows} sipChecks={p.sipChecks} {...past} collapsible={fold} />;
+    const emergency = (
+      <PortfolioEmergencyCover
+        key="emergency"
+        doc={p.netWorthDoc}
+        rows={p.portfolio.rows}
+        view={p.view}
+        today={todayISO()}
+        onEdit={() => openSettings('portfolioNetWorth')}
+        collapsible={fold}
+      />
+    );
     const columns = {
-      overview: (
-        <Columns
-          wide={isWide}
-          left={
-            <>
-              <PortfolioSummary portfolio={p.portfolio} view={p.view} />
-              <PortfolioMonth key={p.view || 'all'} months={p.months} flows={p.flows} sipChecks={p.sipChecks} {...past} collapsible={fold} />
-              {sync}
-              <PortfolioNetWorth
-                doc={p.netWorthDoc}
-                rows={p.portfolio.rows}
-                owners={p.owners}
-                view={p.view}
-                today={todayISO()}
-                onEdit={() => openSettings('portfolioNetWorth')}
-                collapsible={fold}
-              />
-            </>
-          }
-          right={
-            <>
-              <DailyPnlChart history={p.history} {...past} collapsible={fold} />
-              <ValueChart history={p.history} {...past} collapsible={fold} />
-            </>
-          }
-        />
+      // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
+      overview: isWide ? (
+        <Columns wide left={[summary, netWorth, sync]} right={[daily, value, month, emergency]} />
+      ) : (
+        <View>{[summary, daily, value, netWorth, month, sync, emergency]}</View>
       ),
       funds: (
         <Columns
@@ -198,15 +207,25 @@ function PortfolioScreen() {
           wide={isWide}
           left={
             <>
-              <PortfolioWhatIf
-                key={`whatif:${JSON.stringify(p.viewSipPlan)}`}
-                portfolio={p.portfolio}
+              <PortfolioGains
                 funds={p.viewFunds}
-                overlapData={p.overlapData}
-                metrics={p.metrics}
-                sipPlan={p.viewSipPlan}
+                owners={p.view ? [p.view] : p.owners}
+                ledgers={p.ledgers}
+                taxClassFor={taxClassFor}
+                slabPct={p.slabPct}
+                today={todayISO()}
                 collapsible={fold}
-                defaultOpen
+              />
+              <PortfolioHarvest
+                rows={p.portfolio.rows}
+                funds={p.viewFunds}
+                owners={p.view ? [p.view] : p.owners}
+                ledgers={p.ledgers}
+                taxClassFor={taxClassFor}
+                detailsFor={detailsFor}
+                lockInFor={lockInFor}
+                today={todayISO()}
+                collapsible={fold}
               />
               <PortfolioDates
                 rows={p.portfolio.rows}
@@ -234,24 +253,13 @@ function PortfolioScreen() {
                 today={todayISO()}
                 collapsible={fold}
               />
-              <PortfolioGains
+              <PortfolioWhatIf
+                key={`whatif:${JSON.stringify(p.viewSipPlan)}`}
+                portfolio={p.portfolio}
                 funds={p.viewFunds}
-                owners={p.view ? [p.view] : p.owners}
-                ledgers={p.ledgers}
-                taxClassFor={taxClassFor}
-                slabPct={p.slabPct}
-                today={todayISO()}
-                collapsible={fold}
-              />
-              <PortfolioHarvest
-                rows={p.portfolio.rows}
-                funds={p.viewFunds}
-                owners={p.view ? [p.view] : p.owners}
-                ledgers={p.ledgers}
-                taxClassFor={taxClassFor}
-                detailsFor={detailsFor}
-                lockInFor={lockInFor}
-                today={todayISO()}
+                overlapData={p.overlapData}
+                metrics={p.metrics}
+                sipPlan={p.viewSipPlan}
                 collapsible={fold}
               />
               <PortfolioProjection key={`projection:${JSON.stringify(p.viewSipPlan)}`} portfolio={p.portfolio} sipPlan={p.viewSipPlan} collapsible={fold} />

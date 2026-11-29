@@ -100,6 +100,50 @@ export function changeSince({ log = {}, owners, total, today }) {
   return { date, change: total - owners.reduce((a, o) => a + log[date][o], 0) };
 }
 
+// ---------- net worth over time ----------
+// `months` is { 'YYYY-MM': { owner: { d, v } } }: each person's latest figure in that month, saved by the app itself.
+
+// The figures to save today, or null when this month already holds them (to the rupee). `totals` is { owner: value }.
+export function monthRecord({ months = {}, totals = {}, today }) {
+  const month = today.slice(0, 7);
+  const stored = months[month] || {};
+  const values = {};
+  for (const [owner, v] of Object.entries(totals)) {
+    const old = stored[owner];
+    // A device whose date is behind never overwrites a later figure.
+    if (old && (old.d > today || Math.abs(old.v - v) < 1)) continue;
+    values[owner] = { d: today, v: Math.round(v * 100) / 100 };
+  }
+  return Object.keys(values).length ? { month, values } : null;
+}
+
+// One point per month for these people: each one's latest figure in it, from the monthly records and from the days the
+// balances were updated. A month missing someone who has figures elsewhere is left out (`skipped`), so a person being
+// added never looks like a jump.
+export function monthlyNetWorth({ months = {}, log = {}, owners = [] }) {
+  const latest = {};
+  const take = (month, owner, d, v) => {
+    const at = ((latest[month] ||= {})[owner] ||= { d, v });
+    if (d >= at.d) latest[month][owner] = { d, v };
+  };
+  for (const [date, totals] of Object.entries(log)) for (const [o, v] of Object.entries(totals || {})) take(date.slice(0, 7), o, date, v);
+  for (const [month, people] of Object.entries(months)) for (const [o, r] of Object.entries(people || {})) take(month, o, r.d, r.v);
+  const known = owners.filter((o) => Object.values(latest).some((m) => m[o]));
+  const points = [];
+  let skipped = 0;
+  for (const month of Object.keys(latest).sort()) {
+    const m = latest[month];
+    if (!known.length || !known.some((o) => m[o])) continue;
+    if (!known.every((o) => m[o])) {
+      skipped += 1;
+      continue;
+    }
+    const date = known.reduce((d, o) => (m[o].d > d ? m[o].d : d), '');
+    points.push({ month, date, value: known.reduce((a, o) => a + m[o].v, 0) });
+  }
+  return { points, skipped };
+}
+
 const number = (v) => {
   const t = String(v ?? '').replace(/[\s,]/g, '');
   return /^(\d+(\.\d+)?|\.\d+)$/.test(t) ? Number(t) : null;

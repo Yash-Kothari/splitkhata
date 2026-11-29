@@ -8,6 +8,7 @@ import {
   parseMfapiHistory,
   newNavPointsByYear,
   computePortfolio,
+  latestPositions,
   computeHistory,
   computeOverlap,
   classifySync,
@@ -143,6 +144,11 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
   const metrics = useMemo(() => computeMetrics(portfolio.rows, overlap), [portfolio.rows, overlap]);
   const limits = limitsSaved || DEFAULT_LIMITS;
   const evaluatedLimits = useMemo(() => evaluateLimits(limits, metrics), [limits, metrics]);
+  // Every holding in view has a price, so its total is the whole of it.
+  const allPriced = useMemo(() => {
+    const held = latestPositions(snapshots);
+    return viewFunds.every((f) => !(Number(held[f.key]?.units) > 0) || navByCode[String(f.schemeCode)]?.length);
+  }, [viewFunds, snapshots, navByCode]);
   const benchmarkTable = useMemo(
     () => computeBenchmarkTable({ rows: portfolio.rows, navByCode, benchmarkCode: benchmark?.schemeCode }),
     [portfolio.rows, navByCode, benchmark],
@@ -300,6 +306,7 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     targets,
     slabPct,
     netWorthDoc: docs?.networth || null,
+    allPriced,
     assetMix,
     fees,
     drawdowns,

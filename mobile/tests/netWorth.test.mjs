@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthsBetween, itemValue, computeNetWorth, changeSince, checkItem, parsePairs, shortScheme, findSchemes } from '../lib/netWorth.js';
+import { monthsBetween, itemValue, computeNetWorth, changeSince, checkItem, parsePairs, shortScheme, findSchemes, monthRecord, monthlyNetWorth } from '../lib/netWorth.js';
 
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
 const today = '2026-11-29';
@@ -112,4 +112,23 @@ test('NPS scheme names are shortened, and short search words match whole words o
   assert.deepEqual(findSchemes(schemes, 'hdfc e tier i').map((x) => x[0]), ['A']);
   assert.deepEqual(findSchemes(schemes, 'tier').length, 3);
   assert.deepEqual(findSchemes(schemes, ''), []);
+});
+
+test('a month keeps the latest figure per person, saved only when it changes', () => {
+  const months = { '2026-11': { Yash: { d: '2026-11-10', v: 1000 } } };
+  assert.equal(monthRecord({ months, totals: { Yash: 1000.4 }, today: '2026-11-20' }), null);
+  assert.equal(monthRecord({ months, totals: { Yash: 900 }, today: '2026-11-05' }), null, 'a later figure is not overwritten');
+  assert.deepEqual(monthRecord({ months, totals: { Yash: 1200.456, Kruti: -50 }, today: '2026-11-20' }), { month: '2026-11', values: { Yash: { d: '2026-11-20', v: 1200.46 }, Kruti: { d: '2026-11-20', v: -50 } } });
+  assert.equal(monthRecord({ months, totals: { Yash: 1000 }, today: '2026-12-01' }).month, '2026-12');
+});
+
+test('net worth by month joins saved months with balance updates', () => {
+  const log = { '2026-10-30': { Yash: 700 }, '2026-11-25': { Yash: 1100 } };
+  const months = { '2026-11': { Yash: { d: '2026-11-20', v: 1000 } }, '2026-12': { Yash: { d: '2026-12-02', v: 1300 }, Kruti: { d: '2026-12-02', v: 200 } } };
+  assert.deepEqual(monthlyNetWorth({ months, log, owners: ['Yash'] }).points.map((p) => [p.month, p.value]), [['2026-10', 700], ['2026-11', 1100], ['2026-12', 1300]]);
+  const both = monthlyNetWorth({ months, log, owners: ['Yash', 'Kruti'] });
+  assert.deepEqual(both.points.map((p) => [p.month, p.value]), [['2026-12', 1500]]);
+  assert.equal(both.skipped, 2);
+  // someone with no figures at all does not hide the rest
+  assert.equal(monthlyNetWorth({ log, owners: ['Yash', 'Kruti'] }).points.length, 2);
 });
