@@ -844,6 +844,7 @@ export function subscribeToPaymentReminderConfig(callback) {
 //   limits                       { items: [...] }: the concentration limits you set
 //   txn_<fundKey>                { fundKey, asOf, items: [{ d, u, a }] }: a fund's full transaction history
 //   fundinfo                     { funds: { [holdingsKey]: { ter, exitLoad, taxClass, asset, asOf } } }
+//   networth                     { items, log, months }: hand-kept balances and net worth over time
 //   targets                      { mix: { equity, international, debt, gold } | null, slabPct }
 //   state                        { lastSync: { kite|cas|manual: { date, at } }, lastNavFetchAt }
 //   snap_<date>_<source>         one imported snapshot of units and average cost per fund
@@ -902,7 +903,14 @@ export async function savePortfolioTargets({ mix, slabPct }) {
 
 // The hand-kept balances behind Net Worth, written whole, with the totals per person on each day they changed.
 export async function savePortfolioNetWorth({ items, log }) {
-  await track(setDoc(docAt('portfolio', 'networth'), { items, log, updatedAt: serverTimestamp() }), 'Could not save the balances');
+  // Only these fields are replaced: the monthly figures kept beside them stay.
+  const fields = { mergeFields: ['items', 'log', 'updatedAt'] };
+  await track(setDoc(docAt('portfolio', 'networth'), { items, log, updatedAt: serverTimestamp() }, fields), 'Could not save the balances');
+}
+
+// This month's net worth per person, saved by the app as the Portfolio tab is looked at: { owner: { d, v } }.
+export async function savePortfolioNetWorthMonth(month, values) {
+  await track(setDoc(docAt('portfolio', 'networth'), { months: { [month]: values } }, { merge: true }), 'Could not save this month’s net worth');
 }
 
 // NAVs for one scheme, grouped by year: { '2026': { '2026-11-20': 49.2266 } }. Merged, so re-running is harmless.

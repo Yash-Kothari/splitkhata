@@ -199,6 +199,19 @@ each day an entry was saved, used for "since <date>").
   An optional amount paid (the total for those grams) shows profit and loss; no yearly return, which would need each purchase.
 - Entries are flagged when due (`STALE_DAYS`). Only public scheme codes are sent to the price services.
 
+## Net worth over time
+
+The Net Worth card saves this month's figure for each person in view (`networth.months`, one `{ d, v }` per person) whenever
+the tab is opened with every holding priced; the latest figure in a month stands for it. Days on which balances were updated
+count too. A month in which the tab was never opened has no figure, and none is worked out afterwards. A month missing one
+of the people in view is left out of their combined line.
+
+## Emergency cover
+
+Ready money (liquid, overnight and money market funds, plus Savings balances) divided by the average Household spend of the
+last 3, 6 or 12 full months (`lib/emergencyCover.js`). For one person it is their share of the entries and their own money.
+Loan repayments from Net Worth can be added, for when they are not recorded as expenses. Trips are not counted.
+
 ## Importing (the only way holdings reach the database)
 
 Production data is changed by the signed-in user, not by automation. **Settings -> Portfolio -> Import & export** takes pasted
