@@ -1,0 +1,170 @@
+// Net worth: the funds and stocks the Portfolio already values, plus balances kept by hand (EPF, NPS, gold, deposits,
+// loans). Pure; tested in tests/netWorth.test.mjs. Only two things have a public daily price: NPS schemes (npsnav.in, a
+// community service) and gold (followed through a gold ETF's NAV). EPFO offers nothing to read, so EPF is a typed balance
+// plus the monthly contribution.
+import { daysBetween, isIsoDate, isStock, ownerOf, DEFAULT_OWNER } from './portfolio.js';
+
+export const KINDS = [
+  ['epf', 'EPF'],
+  ['nps', 'NPS'],
+  ['gold', 'Gold'],
+  ['ppf', 'PPF'],
+  ['fd', 'Fixed Deposit'],
+  ['savings', 'Savings'],
+  ['other', 'Other'],
+  ['loan', 'Loan'],
+];
+export const kindLabel = (kind) => KINDS.find(([k]) => k === kind)?.[1] || 'Other';
+// Kinds that grow by a regular contribution.
+export const MONTHLY_KINDS = ['epf', 'nps', 'ppf', 'other', 'loan'];
+// Days after which an entry is due another look.
+export const STALE_DAYS = { epf: 100, nps: 100, gold: 180, ppf: 180, fd: 365, savings: 35, other: 180, loan: 35 };
+// Nippon India ETF Gold BeES on AMFI: its NAV moves with the gold price.
+export const GOLD_ETF = { schemeCode: '140088', name: 'Nippon India ETF Gold BeES' };
+
+// Whole months from one date to another (0 until a full month has passed).
+export function monthsBetween(from, to) {
+  const [y1, m1, d1] = from.split('-').map(Number);
+  const [y2, m2, d2] = to.split('-').map(Number);
+  return Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+}
+
+/** @typedef {{ gold?: number | null, nps?: Record<string, number> | null }} Prices */
+
+// What one entry is worth today. `prices` is { gold: latest gold ETF NAV, nps: { scheme: NAV } }; without a price the one
+// saved with the entry is used. A loan counts against the total.
+/** @param {any} item @param {Prices} prices @param {string} today */
+export function itemValue(item, prices, today) {
+  const months = monthsBetween(item.asOf, today);
+  const monthly = Number(item.monthly) || 0;
+  let base = Number(item.amount) || 0;
+  let live = false;
+  if (item.kind === 'gold') {
+    const now = Number(prices?.gold) || 0;
+    const move = now > 0 && item.etfBase > 0 ? now / item.etfBase : 1;
+    live = now > 0 && item.etfBase > 0;
+    base = Number(item.grams) * Number(item.rate) * move;
+  } else if (item.kind === 'nps' && item.holdings?.length) {
+    base = item.holdings.reduce((a, h) => {
+      const nav = Number(prices?.nps?.[h.scheme]) || 0;
+      if (nav > 0) live = true;
+      return a + Number(h.units) * (nav || Number(h.nav) || 0);
+    }, 0);
+  }
+  // A loan's monthly figure is what you repay, so it brings the balance down.
+  const added = months * monthly;
+  const value = item.kind === 'loan' ? -Math.max(0, base - added) : base + added;
+  return { value, live, estimated: added > 0, stale: daysBetween(item.asOf, today) > (STALE_DAYS[item.kind] || 180) };
+}
+
+// Everything together, for one person or everyone (`owner` null). `rows` are the portfolio's holdings.
+/** @param {{ items?: any[], rows?: any[], owner?: string | null, prices?: Prices, today: string }} input */
+export function computeNetWorth({ items = [], rows = [], owner = null, prices = {}, today }) {
+  const mine = (x) => !owner || ownerOf(x) === owner;
+  const entries = items.filter(mine).map((item) => ({ ...item, ...itemValue(item, prices, today) }));
+  const parts = Object.fromEntries(
+    [['funds', 'Mutual Funds'], ['stocks', 'Stocks'], ...KINDS].map(([key, label]) => [key, { key, label: key === 'loan' ? 'Loans' : label, value: 0 }]),
+  );
+  const byOwner = {};
+  const add = (kind, who, value) => {
+    (parts[kind] || parts.other).value += value;
+    byOwner[who] = (byOwner[who] || 0) + value;
+  };
+  for (const r of rows.filter(mine)) add(isStock(r) ? 'stocks' : 'funds', ownerOf(r), r.value || 0);
+  for (const e of entries) add(e.kind, ownerOf(e), e.value);
+  const used = Object.values(parts).filter((p) => Math.abs(p.value) >= 0.5);
+  const total = used.reduce((a, p) => a + p.value, 0);
+  const assets = used.filter((p) => p.value > 0).reduce((a, p) => a + p.value, 0);
+  return {
+    total,
+    assets,
+    parts: used.map((p) => ({ ...p, pct: p.value > 0 && assets > 0 ? (p.value / assets) * 100 : null })).sort((a, b) => b.value - a.value),
+    byOwner,
+    entries,
+    stale: entries.filter((e) => e.stale),
+    estimated: entries.some((e) => e.estimated),
+  };
+}
+
+// The change since the last update before today that recorded everyone being looked at. `log` is { date: { owner: total } }.
+export function changeSince({ log = {}, owners, total, today }) {
+  const date = Object.keys(log)
+    .filter((d) => d < today && owners.every((o) => log[d][o] != null))
+    .sort()
+    .pop();
+  if (!date) return null;
+  return { date, change: total - owners.reduce((a, o) => a + log[date][o], 0) };
+}
+
+const number = (v) => {
+  const t = String(v ?? '').replace(/[\s,]/g, '');
+  return /^(\d+(\.\d+)?|\.\d+)$/.test(t) ? Number(t) : null;
+};
+
+// Checks what was typed and shapes the stored entry. `draft` holds strings; `prices` supplies the NAVs saved with it, and
+// `previous` the entry being edited, so a gold rate left unchanged keeps following the price from the day it was typed.
+export function checkItem(draft, { prices = /** @type {Prices} */ ({}), previous = null, today }) {
+  const kind = KINDS.some(([k]) => k === draft.kind) ? draft.kind : null;
+  if (!kind) return { ok: false, error: 'Choose what this is.' };
+  const item = { id: draft.id, kind, name: String(draft.name || '').trim() || kindLabel(kind), owner: draft.owner || DEFAULT_OWNER, asOf: draft.asOf || today };
+  if (!isIsoDate(item.asOf) || item.asOf > today) return { ok: false, error: 'The date cannot be empty or in the future.' };
+  if (MONTHLY_KINDS.includes(kind) && String(draft.monthly || '').trim()) {
+    const monthly = number(draft.monthly);
+    if (monthly == null) return { ok: false, error: 'The monthly amount must be a number.' };
+    if (monthly > 0) item.monthly = monthly;
+  }
+  if (kind === 'gold') {
+    const grams = number(draft.grams);
+    const rate = number(draft.rate);
+    if (!(grams > 0)) return { ok: false, error: 'Enter how many grams of gold.' };
+    if (!(rate > 0)) return { ok: false, error: "Enter today's price of one gram." };
+    const same = previous?.kind === 'gold' && Number(previous.rate) === rate;
+    Object.assign(item, { grams, rate, asOf: same ? previous.asOf : today, etfBase: same ? previous.etfBase || null : Number(prices.gold) || null });
+    return { ok: true, item };
+  }
+  const holdings = kind === 'nps' ? (draft.holdings || []).filter((h) => h.scheme || String(h.units || '').trim()) : [];
+  if (holdings.length) {
+    const out = [];
+    for (const h of holdings) {
+      const units = number(h.units);
+      if (!h.scheme || !(units > 0)) return { ok: false, error: 'Each NPS line needs a scheme and its units.' };
+      if (out.some((x) => x.scheme === h.scheme)) return { ok: false, error: 'The same scheme is listed twice.' };
+      const nav = Number(prices.nps?.[h.scheme]) || Number(h.nav) || 0;
+      if (!(nav > 0)) return { ok: false, error: 'The price of that scheme could not be fetched. Try again, or enter the balance instead.' };
+      out.push({ scheme: h.scheme, name: h.name || h.scheme, units, nav });
+    }
+    item.holdings = out;
+    return { ok: true, item };
+  }
+  const amount = number(draft.amount);
+  if (amount == null) return { ok: false, error: kind === 'loan' ? 'Enter the amount still owed.' : 'Enter the balance.' };
+  item.amount = amount;
+  return { ok: true, item };
+}
+
+// "NPS TRUST A/C HDFC PENSION FUND MANAGEMENT LIMITED SCHEME E - TIER I DIRECT" as "HDFC · Scheme E - Tier I Direct".
+export function shortScheme(name) {
+  const plain = String(name || '').replace(/^NPS TRUST[\s-]*A\/C[\s-]*/i, '');
+  const m = plain.match(/^(.*?)\s+PENSION FUND.*?SCHEME[\s-]*(.*)$/i);
+  if (!m) return plain;
+  const words = (t) => t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Ii|Gs|Pop)\b/g, (w) => w.toUpperCase());
+  const house = m[1].length <= 5 ? m[1].toUpperCase() : words(m[1]);
+  return `${house} · Scheme ${words(m[2])}`;
+}
+
+// Schemes whose short name has every typed word; one or two letters ("E", "II") must be a whole word.
+export function findSchemes(schemes, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return Object.entries(schemes || {})
+    .map(([code, name]) => [code, shortScheme(name)])
+    .filter(([, name]) => {
+      const lower = name.toLowerCase();
+      const tokens = lower.split(/[^a-z0-9]+/);
+      return words.every((w) => (w.length <= 2 ? tokens.includes(w) : lower.includes(w)));
+    })
+    .sort((a, b) => (a[1] < b[1] ? -1 : 1));
+}
+
+// npsnav.in answers { data: [[schemeCode, value], ...] }, for both prices and names.
+export const parsePairs = (json) => Object.fromEntries((Array.isArray(json?.data) ? json.data : []).filter((p) => Array.isArray(p) && p[0] && p[1] != null));

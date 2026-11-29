@@ -18,6 +18,7 @@ Folio numbers and PAN are never stored; only fund id, units and average cost.
 | `fundinfo` | `{ funds: { [holdingsKey]: { ter, exitLoad: [{ days, pct }], freePct?, lockInMonths?, taxClass?, asset?, asOf } } }` |
 | `targets` | `{ mix: { equity, international, debt, gold } \| null, slabPct }`, set in Settings |
 | `limits` | `{ items: [{ id, metric: 'adani'\|'amc'\|'category'\|'stock'\|'fund', name?, max }] }`, the concentration caps you saved |
+| `networth` | `{ items: [...], log: { 'YYYY-MM-DD': { [owner]: total } } }`, the hand-kept balances (see Net worth) |
 | `overlap` | `{ asOf, asOfDate: 'YYYY-MM-DD', holdings: { [holdingsKey]: { [stock]: weightPct } }, names, groups: { adani: [...] }, futures }` |
 | `snap_<date>_<source>[_<Owner>]` | one snapshot: `{ date, source: 'kite'\|'cas'\|'kite_stocks'\|'manual', owner?, positions: { [fundKey]: { units, avgCost } } }`. Yash's keep the plain id; anyone else's carries their name so two people's imports on one day never overwrite each other |
 | `trade_<date>_<id>` | a purchase or sale you recorded by hand: `{ fundKey, kind: 'buy'\|'sell', date, units, amount }` |
@@ -172,6 +173,21 @@ tests in `tests/portfolioLedger.test.mjs`. Mutual funds only; direct stocks have
   (a booked long-term loss adds to it). Only equity-class funds, and only each fund's run of long-term, unlocked units from
   the oldest, since units leave first in first out. Funds with the most gain per rupee redeemed come first, and the last
   is cut to fit. Gains on directly held shares also use the limit and are not counted. It only calculates; nothing is placed.
+
+## Net worth
+
+Overview card (below Sync Status); balances are entered in Settings -> Portfolio -> Net Worth. Logic in `lib/netWorth.js`,
+tests in `tests/netWorth.test.mjs`. Stored in one document, `portfolio/networth`: `items` and `log` (totals per person on
+each day an entry was saved, used for "since <date>").
+
+- **Counted:** funds and stocks from the Portfolio, plus EPF, NPS, gold, PPF, deposits, savings, other, less loans.
+- **EPF, PPF, others:** typed balance plus the optional monthly amount for each whole month since its date (an estimate;
+  interest is not added). A loan's monthly figure is principal repaid. EPFO offers no public way to read a balance.
+- **NPS:** units per scheme from the CRA statement times the price from npsnav.in (a community service, not official), or a
+  typed balance. The price saved with the entry is used if the service cannot be reached.
+- **Gold:** grams times the price per gram you type, then moved by the Nippon India ETF Gold BeES NAV (mfapi.in) from that
+  day. Typing a new rate restarts from there. Gold funds and ETFs already in the portfolio must not be entered again.
+- Entries are flagged when due (`STALE_DAYS`). Only public scheme codes are sent to the price services.
 
 ## Importing (the only way holdings reach the database)
 

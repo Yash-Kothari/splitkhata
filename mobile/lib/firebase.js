@@ -900,6 +900,11 @@ export async function savePortfolioTargets({ mix, slabPct }) {
   await track(setDoc(docAt('portfolio', 'targets'), { mix, slabPct, updatedAt: serverTimestamp() }), 'Could not save the targets');
 }
 
+// The hand-kept balances behind Net Worth, written whole, with the totals per person on each day they changed.
+export async function savePortfolioNetWorth({ items, log }) {
+  await track(setDoc(docAt('portfolio', 'networth'), { items, log, updatedAt: serverTimestamp() }), 'Could not save the balances');
+}
+
 // NAVs for one scheme, grouped by year: { '2026': { '2026-11-20': 49.2266 } }. Merged, so re-running is harmless.
 export async function savePortfolioNavs(schemeCode, byYear) {
   const batch = writeBatch(dbInstance);

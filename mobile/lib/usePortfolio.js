@@ -284,6 +284,7 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     fundInfo,
     targets,
     slabPct,
+    netWorthDoc: docs?.networth || null,
     assetMix,
     fees,
     drawdowns,
