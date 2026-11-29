@@ -24,8 +24,10 @@ import {
   limitNudges,
   computeBenchmarkTable,
   DEFAULT_LIMITS,
+  addDaysISO,
 } from './portfolio';
 import { buildLedgers, computeReturns, monthlyFlows, TAX } from './portfolioLedger';
+import { computePeriodHistory, firstTradeDate, mergerOf } from './portfolioPeriod';
 import { computeAssetMix, computeFees, computeDrawdowns, monthlyChanges, checkSips } from './portfolioInsights';
 
 // The public AMFI mirror. NAVs are free and keyless; only the fund's scheme code is ever sent.
@@ -43,7 +45,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Asks only for the days since the last stored NAV. That is also what keeps this working in a browser: the mirror
 // leaves the CORS header off replies it serves from its own cache (a bare /mf/<code> is cached, so it fails
 // there), while a date-ranged request is answered fresh and is a few rows instead of the fund's whole history.
-async function fetchScheme(code, from, to) {
+export async function fetchScheme(code, from, to) {
   let lastError;
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     if (attempt > 0) await sleep(1500 * attempt);
@@ -137,10 +139,6 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     () => computePortfolio({ funds: viewFunds, snapshots, navByCode, sipPlan, sipSchedule, trades }),
     [viewFunds, snapshots, navByCode, sipPlan, sipSchedule, trades],
   );
-  const history = useMemo(
-    () => computeHistory({ funds: viewFunds, calendarFunds: funds, snapshots, navByCode, sipPlan, sipSchedule, trades, days: 365 }),
-    [viewFunds, funds, snapshots, navByCode, sipPlan, sipSchedule, trades],
-  );
   const overlap = useMemo(() => (overlapData ? computeOverlap(overlapData, portfolio.rows) : null), [overlapData, portfolio.rows]);
   const metrics = useMemo(() => computeMetrics(portfolio.rows, overlap), [portfolio.rows, overlap]);
   const limits = limitsSaved || DEFAULT_LIMITS;
@@ -156,6 +154,21 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     () => buildLedgers({ funds, histories, snapshots, trades, navByCode, sipPlan, sipSchedule, today }),
     [funds, histories, snapshots, trades, navByCode, sipPlan, sipSchedule, today],
   );
+  // The last year, for the charts. With a transaction history for every holding it shows the units really held each day;
+  // otherwise it is worked out from the imported snapshots, which hold units flat before the first one.
+  const complete = useMemo(
+    () =>
+      viewFunds.length > 0 &&
+      viewFunds.every((f) => (!isStock(f) && ledgers[f.key]) || !snapshots.some((s) => Number(s.positions?.[f.key]?.units) > 0)) &&
+      // The old scheme's prices are not stored, so a merger inside the year is left to the snapshots.
+      !viewFunds.some((f) => mergerOf(f)?.date > addDaysISO(today, -365)),
+    [viewFunds, snapshots, ledgers, today],
+  );
+  const history = useMemo(() => {
+    if (!complete) return computeHistory({ funds: viewFunds, calendarFunds: funds, snapshots, navByCode, sipPlan, sipSchedule, trades, days: 365 });
+    return computePeriodHistory({ funds: viewFunds, ledgers, navByCode, from: addDaysISO(today, -365), to: today });
+  }, [complete, viewFunds, funds, snapshots, navByCode, sipPlan, sipSchedule, trades, ledgers, today]);
+  const since = useMemo(() => firstTradeDate(viewFunds, ledgers), [viewFunds, ledgers]);
   const returns = useMemo(() => computeReturns({ rows: portfolio.rows, funds: viewFunds, ledgers, today }), [portfolio.rows, viewFunds, ledgers, today]);
   const assetMix = useMemo(
     () => computeAssetMix({ rows: portfolio.rows, funds: viewFunds, info: fundInfo, targets, plan: viewSipPlan }),
@@ -274,6 +287,8 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     viewSipPlan,
     portfolio,
     history,
+    // The first purchase in view, when there is a history to look back through.
+    since,
     overlap,
     overlapAsOf: overlapData?.asOf || null,
     sync,

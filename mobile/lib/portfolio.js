@@ -647,7 +647,7 @@ export function parseImport(text, { catalog = null, asOfDefault, today, owner = 
   if (fileOwner && owner && fileOwner !== owner) return { ok: false, error: `This file is for ${fileOwner}, but you chose ${owner}. Pick ${fileOwner} to import it.` };
   // A setup file replaces a person's whole fund list, so with more than one person it must say whose it is (or you must choose),
   // never silently fall back to the first person.
-  if (body.catalog && !fileOwner && !owner && people && people.length > 1) return { ok: false, error: 'This setup file does not say whose it is. Choose a person above, then import it.' };
+  if (body.catalog && !fileOwner && !owner && people && people.length > 1) return { ok: false, needsOwner: true, error: 'This setup file does not say whose it is. Tap a name under Whose Holdings.' };
   const who = fileOwner || owner || DEFAULT_OWNER;
   if (people && !people.includes(who)) return { ok: false, error: `${who} is not one of the people on this portfolio (${people.join(', ')}).` };
 

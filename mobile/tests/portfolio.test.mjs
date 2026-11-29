@@ -1321,6 +1321,7 @@ test('parseImport: a setup file must say whose it is when there is more than one
   const refused = parseImport(JSON.stringify(ownerless), base);
   assert.equal(refused.ok, false);
   assert.match(refused.error, /does not say whose it is/);
+  assert.equal(refused.needsOwner, true, 'the screen then highlights no one');
   assert.equal(parseImport(JSON.stringify(ownerless), { ...base, owner: 'Kruti' }).ok, true, 'choosing the person is enough');
   // a positions-only file (no catalog) still falls back to the first person, as a Kite list always did
   assert.equal(parseImport(JSON.stringify({ asOf: '2026-11-21', source: 'manual', positions: { A: { units: 1, avgCost: 1 } } }), base).payload.owner, DEFAULT_OWNER);

@@ -3,17 +3,25 @@ import { FoldCard, Line, Note, Heading } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
 import { gainClass } from './PortfolioSummary';
+import { useState } from 'react';
+import PortfolioPeriod, { PeriodStatus } from './PortfolioPeriod';
+import usePeriodHistory from '../lib/usePeriodHistory';
+import { monthlyChanges } from '../lib/portfolioInsights';
 
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const nameOf = (m) => `${MONTH[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 // Each recent month's change in value, split into what the market did and what you put in or took out; and whether the
 // SIP units expected between the last two imports arrived.
-export default function PortfolioMonth({ months, flows, sipChecks = [], collapsible = false }) {
+export default function PortfolioMonth({ months, flows, sipChecks = [], funds = [], ledgers = {}, navByCode = {}, since = null, collapsible = false }) {
   const { money, signed } = usePortfolioPrivacy();
+  const [period, setPeriod] = useState(null);
+  const past = usePeriodHistory(period, { funds, ledgers, navByCode });
   const short = sipChecks.filter((c) => c.isShort);
-  if (!months.length && !sipChecks.length) return null;
+  if (!months.length && !sipChecks.length && !since) return null;
   const lead = months[0];
+  const key = period ? `${period.year}-${String(period.month).padStart(2, '0')}` : null;
+  const shown = period ? monthlyChanges(past.history, 100).filter((m) => m.month === key) : months;
   return (
     <FoldCard
       title="Monthly Change"
@@ -22,7 +30,10 @@ export default function PortfolioMonth({ months, flows, sipChecks = [], collapsi
       collapsible={collapsible}
       defaultOpen={short.length > 0}
     >
-      {months.map((m) => {
+      <PortfolioPeriod period={period} onChange={setPeriod} since={since} />
+      {period ? <PeriodStatus result={past} /> : null}
+      {period && past.history && !shown.length ? <Note>Nothing to show for this month.</Note> : null}
+      {shown.map((m) => {
         const f = flows.byMonth[m.month] || { sip: 0, other: 0, out: 0 };
         // Before this date, what went into funds without a history is not known.
         const gap = flows.knownFrom && flows.knownFrom.slice(0, 7) >= m.month;
@@ -39,7 +50,7 @@ export default function PortfolioMonth({ months, flows, sipChecks = [], collapsi
           </View>
         );
       })}
-      {sipChecks.length ? (
+      {!period && sipChecks.length ? (
         <View>
           <Heading>SIP Check</Heading>
           {short.length === 0 ? (
