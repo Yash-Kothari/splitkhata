@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonthsISO, nextDue, summariseInsurance, checkPolicy } from '../lib/insurance.js';
+import { addMonthsISO, nextDue, premiumsLeft, summariseInsurance, checkPolicy } from '../lib/insurance.js';
 
 test('the next premium date rolls forward and keeps month ends', () => {
   assert.equal(addMonthsISO('2026-01-31', 1), '2026-02-28');
@@ -21,4 +21,18 @@ test('cover by type and premiums a year', () => {
   assert.equal(summariseInsurance({ items, owner: 'Yash', today: '2026-11-29' }).yearly, 12);
   assert.equal(checkPolicy({ premium: '100', due: '2027-01-01' }).ok, true);
   assert.equal(checkPolicy({ premium: '', due: '2027-01-01' }).ok, false);
+});
+
+test('premiums stop after the last one', () => {
+  const p = { id: 'a', type: 'life', premium: 10, cover: 500, frequency: 'quarterly', due: '2026-12-30', until: '2027-06-30' };
+  assert.equal(premiumsLeft(p, '2026-11-30'), 3);
+  assert.equal(nextDue(p, '2027-06-30'), '2027-06-30');
+  assert.equal(nextDue(p, '2027-07-01'), null);
+  const done = summariseInsurance({ items: [p], today: '2027-07-01' });
+  assert.deepEqual([done.yearly, done.cover.life, done.policies[0].left], [0, 500, 0]);
+  assert.equal(summariseInsurance({ items: [p], today: '2026-11-30' }).policies[0].leftAmount, 30);
+  assert.equal(premiumsLeft({ ...p, until: undefined }, '2026-11-30'), null);
+  const draft = { premium: '10', due: '2026-12-30' };
+  assert.equal(checkPolicy({ ...draft, until: '2026-12-01' }).ok, false);
+  assert.equal(checkPolicy({ ...draft, until: '' }).item.until, undefined);
 });

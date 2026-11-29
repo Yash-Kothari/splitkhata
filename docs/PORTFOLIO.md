@@ -229,7 +229,8 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
   `interest`; with both, its balance comes down by the principal part each month and `monthly` is dropped.
 - **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. "Current SIPs" is the daily
   plan times 21.
-- **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. Policy numbers are not stored.
+- **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
+  after which it costs nothing and sends no reminders. Policy numbers are not stored.
 
 ## Phone reminders
 

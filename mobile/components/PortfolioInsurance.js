@@ -28,7 +28,12 @@ export default function PortfolioInsurance({ doc, view, today, onEdit, collapsib
             <Line
               key={p.id}
               label={p.name}
-              sub={[p.name === typeLabel(p.type) ? null : typeLabel(p.type), !view ? p.owner : null, p.next ? `Due ${date(p.next)}` : null].filter(Boolean).join(' · ')}
+              sub={[
+                p.name === typeLabel(p.type) ? null : typeLabel(p.type),
+                !view ? p.owner : null,
+                p.next ? `Due ${date(p.next)}` : 'Premiums finished',
+                p.left ? `${p.left} left (${money(p.leftAmount)}), last ${date(p.until)}` : null,
+              ].filter(Boolean).join(' · ')}
               value={money(p.premium)}
               valueSub={p.days == null ? null : p.days === 0 ? 'Today' : `In ${p.days} day${p.days === 1 ? '' : 's'}`}
               valueTone={p.days != null && p.days <= 14 ? 'text-stamp-red' : undefined}

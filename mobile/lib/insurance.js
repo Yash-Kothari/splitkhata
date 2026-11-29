@@ -1,6 +1,6 @@
 // Insurance policies typed in Settings: cover, premiums and when the next one is due. Pure; tested in
 // tests/insurance.test.mjs.
-import { daysBetween, isIsoDate } from './portfolio.js';
+import { addDaysISO, daysBetween, isIsoDate } from './portfolio.js';
 
 export const POLICY_TYPES = [
   ['term', 'Term Life'],
@@ -25,7 +25,8 @@ export function addMonthsISO(date, months) {
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
-// The first due date on or after today. A date is rolled forward on the assumption that the earlier premium was paid.
+// The first due date on or after today, or null once the last premium (`until`, when given) has passed. A date is rolled
+// forward on the assumption that the earlier premium was paid.
 export function nextDue(policy, today) {
   if (!isIsoDate(policy.due)) return null;
   let n = 0;
@@ -34,7 +35,15 @@ export function nextDue(policy, today) {
     n += 1;
     date = addMonthsISO(policy.due, n * stepOf(policy.frequency));
   }
-  return date;
+  return policy.until && date > policy.until ? null : date;
+}
+
+// How many premiums are still to come, from the next one to the last. Null when the policy names no last premium.
+export function premiumsLeft(policy, today) {
+  if (!isIsoDate(policy.until)) return null;
+  let count = 0;
+  for (let due = nextDue(policy, today); due && count < 1200; due = nextDue(policy, addDaysISO(due, 1))) count += 1;
+  return count;
 }
 
 export function summariseInsurance({ items = [], owner = null, today }) {
@@ -42,7 +51,16 @@ export function summariseInsurance({ items = [], owner = null, today }) {
   const policies = mine
     .map((p) => {
       const date = nextDue(p, today);
-      return { ...p, next: date, days: date ? daysBetween(today, date) : null, yearly: (Number(p.premium) || 0) * (12 / stepOf(p.frequency)) };
+      const left = premiumsLeft(p, today);
+      return {
+        ...p,
+        next: date,
+        days: date ? daysBetween(today, date) : null,
+        left,
+        leftAmount: left == null ? null : left * (Number(p.premium) || 0),
+        // A policy that is paid up costs nothing a year, though its cover still counts.
+        yearly: date ? (Number(p.premium) || 0) * (12 / stepOf(p.frequency)) : 0,
+      };
     })
     .sort((a, b) => (a.next || '9999').localeCompare(b.next || '9999'));
   const cover = {};
@@ -68,5 +86,9 @@ export function checkPolicy(draft) {
   }
   if (!isIsoDate(draft.due)) return { ok: false, error: 'Choose when the next premium is due.' };
   item.due = draft.due;
+  if (draft.until) {
+    if (!isIsoDate(draft.until) || draft.until < draft.due) return { ok: false, error: 'The last premium cannot be before the next one.' };
+    item.until = draft.until;
+  }
   return { ok: true, item };
 }

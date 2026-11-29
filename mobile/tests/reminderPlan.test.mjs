@@ -21,6 +21,11 @@ test('card bills three days before the due date, the CAS on the 1st, SIPs on Mon
   assert.deepEqual(planReminders({ settings: { sip: true }, today }), []);
 });
 
+test('no premium reminders after the last premium', () => {
+  const policies = [{ id: 'p', name: 'Life', due: '2026-12-10', frequency: 'monthly', until: '2027-01-10' }];
+  assert.equal(planReminders({ settings: { insurance: true }, policies, today }).length, 4);
+});
+
 test('premiums a week before and on the day, within the limit', () => {
   const policies = [{ id: 'p', name: 'Health', due: '2026-12-10', frequency: 'monthly' }];
   const list = planReminders({ settings: { insurance: true }, policies, today });

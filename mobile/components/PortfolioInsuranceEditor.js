@@ -2,6 +2,7 @@ import { View, Text } from 'react-native';
 import PortfolioListEditor, { Field, inputClass, labelClass } from './PortfolioListEditor';
 import DateField from './DateField';
 import PickerField from './PickerField';
+import PortfolioPills from './PortfolioPills';
 import { checkPolicy, typeLabel, POLICY_TYPES, FREQUENCIES } from '../lib/insurance';
 import { formatShortDate } from '../lib/portfolio';
 import { formatCurrency, todayISO } from '../lib/utils';
@@ -16,8 +17,8 @@ export default function PortfolioInsuranceEditor({ doc, people }) {
       title="Insurance"
       subtitle="Your policies. Policy numbers are not asked for. They show on the Portfolio tab under Plan."
       noun="Policy"
-      blank={() => ({ id: null, type: 'term', name: '', owner: people[0], cover: '', premium: '', frequency: 'yearly', due: todayISO() })}
-      draftOf={(p) => ({ ...p, cover: text(p.cover), premium: text(p.premium) })}
+      blank={() => ({ id: null, type: 'term', name: '', owner: people[0], cover: '', premium: '', frequency: 'yearly', due: todayISO(), until: '' })}
+      draftOf={(p) => ({ ...p, cover: text(p.cover), premium: text(p.premium), until: p.until || '' })}
       check={checkPolicy}
       describe={(p) => `${p.owner} · ${formatCurrency(p.premium)} · from ${formatShortDate(p.due)} ${p.due.slice(0, 4)}`}
     >
@@ -33,6 +34,16 @@ export default function PortfolioInsuranceEditor({ doc, people }) {
             <Text className={labelClass}>Next Premium Due</Text>
             <DateField value={draft.due} onChange={(due) => set({ due })} className={inputClass} />
           </View>
+          {/* A phone's date picker always shows some date, so whether there is a last premium is asked first. */}
+          <Text className={labelClass}>Premiums</Text>
+          <PortfolioPills options={[[false, 'Carry On'], [true, 'End on a Date']]} value={Boolean(draft.until)} onChange={(ends) => set({ until: ends ? draft.until || draft.due : '' })} />
+          {draft.until ? (
+            <View>
+              <Text className={labelClass}>Last Premium Due</Text>
+              <DateField value={draft.until} onChange={(until) => set({ until })} className={inputClass} />
+              <Text className="font-body text-2xs text-muted-text mt-1">Premiums and reminders stop after this date.</Text>
+            </View>
+          ) : null}
         </>
       )}
     </PortfolioListEditor>
