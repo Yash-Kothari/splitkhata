@@ -84,7 +84,7 @@ export function computePeriodHistory({ funds, ledgers, navByCode, from, to }) {
     if (series.some(([d]) => d >= start && d <= to)) priced.push({ f, series });
     else unpriced.push(f.short || f.name || f.key);
   }
-  const empty = { dates: [], value: [], invested: [], day: [], constantBefore: null, unpriced };
+  const empty = { dates: [], value: [], invested: [], day: [], byFund: [], constantBefore: null, unpriced };
   if (!priced.length) return empty;
 
   // A trading day is one most of the funds priced (liquid funds also publish on weekends). Funds not yet started, or
@@ -108,6 +108,8 @@ export function computePeriodHistory({ funds, ledgers, navByCode, from, to }) {
   const value = [];
   const invested = [];
   const day = [];
+  // What each fund added over the stretch itself (the lead day aside).
+  const moved = priced.map(() => 0);
   let prev = null;
   for (const date of dates) {
     let v = 0;
@@ -126,7 +128,11 @@ export function computePeriodHistory({ funds, ledgers, navByCode, from, to }) {
       if (nav != null) {
         v += s.units * nav;
         c += s.cost;
-        if (prev && prev[i].nav != null) d += prev[i].units * (nav - prev[i].nav);
+        if (prev && prev[i].nav != null) {
+          const gain = prev[i].units * (nav - prev[i].nav);
+          d += gain;
+          if (date >= from) moved[i] += gain;
+        }
       }
       return { units: s.units, nav };
     });
@@ -135,7 +141,8 @@ export function computePeriodHistory({ funds, ledgers, navByCode, from, to }) {
     day.push(d);
     prev = now;
   }
-  return { dates, value, invested, day, constantBefore: null, unpriced };
+  const byFund = priced.map((p, i) => ({ key: p.f.key, short: p.f.short || p.f.name || p.f.key, group: p.f.group, gain: moved[i] }));
+  return { dates, value, invested, day, byFund, constantBefore: null, unpriced };
 }
 
 // The days inside the stretch, without the lead day that only anchors the first day's P&L.

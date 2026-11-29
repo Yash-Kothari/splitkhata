@@ -29,6 +29,13 @@ import PortfolioDates from '../../components/PortfolioDates';
 import PortfolioHarvest from '../../components/PortfolioHarvest';
 import PortfolioNetWorth from '../../components/PortfolioNetWorth';
 import PortfolioEmergencyCover from '../../components/PortfolioEmergencyCover';
+import PortfolioIndexCompare from '../../components/PortfolioIndexCompare';
+import PortfolioMovers from '../../components/PortfolioMovers';
+import PortfolioPnlCalendar from '../../components/PortfolioPnlCalendar';
+import PortfolioLoanPlanner from '../../components/PortfolioLoanPlanner';
+import PortfolioGoals from '../../components/PortfolioGoals';
+import PortfolioInsurance from '../../components/PortfolioInsurance';
+import useReminderSync from '../../lib/useReminderSync';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -84,6 +91,8 @@ function PortfolioScreen() {
     setJSON(VIEW_KEY, next);
   };
   const p = usePortfolio({ view });
+  // Phone reminders are rescheduled from the latest dates whenever this tab is looked at (nothing on the website).
+  useReminderSync({ policies: p.insuranceDoc?.items, hasSips: Object.values(p.sipPlan || {}).some((v) => Number(v) > 0), ready: !p.loading });
   const { open: openSettings } = useSettingsModal();
   const { width } = useWindowDimensions();
   // Same rule as the other tabs: above 1024px there is room for two columns and the charts stay open; on a phone they fold.
@@ -189,13 +198,16 @@ function PortfolioScreen() {
           left={
             <>
               <PortfolioReturns returns={p.returns} collapsible={fold} />
-              <PortfolioAllocation key={p.view || 'all'} rows={p.portfolio.rows} byPerson={p.owners.length > 1 && !p.view} hasStocks={p.portfolio.byKind.stocks.count > 0} collapsible={fold} defaultOpen />
-              <PortfolioAssetMix mix={p.assetMix} collapsible={fold} onEdit={() => openSettings('portfolioTargets')} />
-              <PortfolioLimits evaluated={p.evaluatedLimits} saved={p.limitsSaved} collapsible={fold} defaultOpen onEdit={() => openSettings('portfolioLimits')} />
+              <PortfolioIndexCompare key={`index:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} rows={p.portfolio.rows} benchmark={p.benchmark} collapsible={fold} />
+              <PortfolioMovers key={`movers:${p.view || 'all'}`} rows={p.portfolio.rows} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
+              <PortfolioPnlCalendar key={`calendar:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
             </>
           }
           right={
             <>
+              <PortfolioAllocation key={p.view || 'all'} rows={p.portfolio.rows} byPerson={p.owners.length > 1 && !p.view} hasStocks={p.portfolio.byKind.stocks.count > 0} collapsible={fold} defaultOpen />
+              <PortfolioAssetMix mix={p.assetMix} collapsible={fold} onEdit={() => openSettings('portfolioTargets')} />
+              <PortfolioLimits evaluated={p.evaluatedLimits} saved={p.limitsSaved} collapsible={fold} defaultOpen onEdit={() => openSettings('portfolioLimits')} />
               <PortfolioOverlap overlap={p.overlap} asOfDate={p.overlapData?.asOfDate} collapsible={fold} />
               <PortfolioFees fees={p.fees} collapsible={fold} />
             </>
@@ -237,10 +249,6 @@ function PortfolioScreen() {
                 today={todayISO()}
                 collapsible={fold}
               />
-            </>
-          }
-          right={
-            <>
               <PortfolioSellPreview
                 key={`sell:${p.view || 'all'}`}
                 rows={p.portfolio.rows}
@@ -253,6 +261,21 @@ function PortfolioScreen() {
                 today={todayISO()}
                 collapsible={fold}
               />
+            </>
+          }
+          right={
+            <>
+              <PortfolioLoanPlanner doc={p.netWorthDoc} view={p.view} today={todayISO()} onEdit={() => openSettings('portfolioNetWorth')} collapsible={fold} />
+              <PortfolioGoals
+                doc={p.goalsDoc}
+                investments={p.portfolio.total.value}
+                sipPerDay={Object.values(p.viewSipPlan || {}).reduce((a, v) => a + (Number(v) || 0), 0)}
+                view={p.view}
+                today={todayISO()}
+                onEdit={() => openSettings('portfolioGoals')}
+                collapsible={fold}
+              />
+              <PortfolioInsurance doc={p.insuranceDoc} view={p.view} today={todayISO()} onEdit={() => openSettings('portfolioInsurance')} collapsible={fold} />
               <PortfolioWhatIf
                 key={`whatif:${JSON.stringify(p.viewSipPlan)}`}
                 portfolio={p.portfolio}

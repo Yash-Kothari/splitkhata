@@ -6,7 +6,7 @@ import { todayISO } from '../lib/utils';
 import { MONTH_NAMES } from '../lib/portfolioPeriod';
 
 // "Recent" or a month you pick. `since` is the first purchase, so no earlier year is offered; `wholeYear` adds that choice.
-export default function PortfolioPeriod({ period, onChange, since, wholeYear = false }) {
+export default function PortfolioPeriod({ period, onChange, since, wholeYear = false, pickOnly = false }) {
   if (!since) return null;
   const today = todayISO();
   const thisYear = Number(today.slice(0, 4));
@@ -25,11 +25,13 @@ export default function PortfolioPeriod({ period, onChange, since, wholeYear = f
   };
   return (
     <View className="gap-2 mt-2 mb-2">
-      <PortfolioPills
-        options={[['recent', 'Recent'], ['pick', wholeYear ? 'Pick a Period' : 'Pick a Month']]}
-        value={period ? 'pick' : 'recent'}
-        onChange={(v) => onChange(v === 'pick' ? period || { year: thisYear, month: thisMonth } : null)}
-      />
+      {pickOnly ? null : (
+        <PortfolioPills
+          options={[['recent', 'Recent'], ['pick', wholeYear ? 'Pick a Period' : 'Pick a Month']]}
+          value={period ? 'pick' : 'recent'}
+          onChange={(v) => onChange(v === 'pick' ? period || { year: thisYear, month: thisMonth } : null)}
+        />
+      )}
       {period ? (
         <View className="flex-row gap-2">
           <View className="flex-1">

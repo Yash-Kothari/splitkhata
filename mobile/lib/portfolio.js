@@ -1365,3 +1365,22 @@ export function formatRupeesCompact(n) {
   if (v >= 1e3) return `${sign}₹${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}k`;
   return `${sign}₹${Math.round(v)}`;
 }
+
+// ---------- backup ----------
+
+// Everything in the portfolio collection worth keeping, for the full backup. Fund prices are left out, as they can be
+// fetched again; share prices are kept, since they only ever come from imports. Timestamps become ISO text.
+export function portfolioForBackup(docs) {
+  const plain = (v) => {
+    if (v && typeof v.toDate === 'function') return v.toDate().toISOString();
+    if (Array.isArray(v)) return v.map(plain);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+    return v;
+  };
+  return Object.fromEntries(
+    Object.keys(docs || {})
+      .filter((id) => !id.startsWith('nav_') || id.startsWith('nav_STK_'))
+      .sort()
+      .map((id) => [id, plain(docs[id])]),
+  );
+}

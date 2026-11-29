@@ -10,6 +10,9 @@ import PortfolioSipEditor from './PortfolioSipEditor';
 import PortfolioImport from './PortfolioImport';
 import PortfolioTargets from './PortfolioTargets';
 import PortfolioNetWorthEditor from './PortfolioNetWorthEditor';
+import PortfolioGoalsEditor from './PortfolioGoalsEditor';
+import PortfolioInsuranceEditor from './PortfolioInsuranceEditor';
+import PortfolioReminders from './PortfolioReminders';
 import { PortfolioLimitsEditor } from './PortfolioLimits';
 import { NavCheckResult } from './PortfolioSyncCard';
 
@@ -78,6 +81,28 @@ export function PortfolioSettingsNetWorth() {
     );
   }
   return <PortfolioNetWorthEditor doc={p.netWorthDoc} rows={p.portfolio.rows} people={people} />;
+}
+
+const Spinner = () => (
+  <View className="py-10 items-center">
+    <ActivityIndicator />
+  </View>
+);
+
+export function PortfolioSettingsGoals() {
+  const p = usePortfolio({ autoBackfill: false });
+  return p.loading ? <Spinner /> : <PortfolioGoalsEditor doc={p.goalsDoc} />;
+}
+
+export function PortfolioSettingsInsurance() {
+  const p = usePortfolio({ autoBackfill: false });
+  const people = useMemo(() => importPeople(p.owners), [p.owners]);
+  return p.loading ? <Spinner /> : <PortfolioInsuranceEditor doc={p.insuranceDoc} people={people} />;
+}
+
+export function PortfolioSettingsReminders() {
+  const p = usePortfolio({ autoBackfill: false });
+  return p.loading ? <Spinner /> : <PortfolioReminders policies={p.insuranceDoc?.items} hasSips={Object.values(p.sipPlan || {}).some((v) => Number(v) > 0)} />;
 }
 
 export function PortfolioSettingsData() {

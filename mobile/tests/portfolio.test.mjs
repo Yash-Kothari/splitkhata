@@ -9,6 +9,7 @@ import {
   formatShortDate,
   classifySync,
   classifyMonthlySync,
+  portfolioForBackup,
   isoFromApiDate,
   parseMfapiHistory,
   indexOnOrBefore,
@@ -1368,4 +1369,11 @@ test('nudgeTarget: imports for sync reminders, the limits tab for a breached lim
 test('limitLabel capitalises category names that come from the data', () => {
   assert.equal(limitLabel({ metric: 'category', name: 'Small cap' }), 'Small Cap Funds');
   assert.equal(limitLabel({ metric: 'category', name: 'Banking and finance' }), 'Banking and Finance Funds');
+});
+
+test('portfolioForBackup keeps everything but fund prices, with plain dates', () => {
+  const stamp = { toDate: () => new Date('2026-01-02T03:04:05Z') };
+  const out = portfolioForBackup({ catalog: { funds: [] }, snap_a: { createdAt: stamp, list: [stamp] }, nav_100_2026: { series: {} }, nav_STK_X_2026: { series: {} } });
+  assert.deepEqual(Object.keys(out), ['catalog', 'nav_STK_X_2026', 'snap_a']);
+  assert.deepEqual(out.snap_a, { createdAt: '2026-01-02T03:04:05.000Z', list: ['2026-01-02T03:04:05.000Z'] });
 });
