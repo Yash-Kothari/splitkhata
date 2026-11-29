@@ -212,6 +212,37 @@ Ready money (liquid, overnight and money market funds, plus Savings balances) di
 last 3, 6 or 12 full months (`lib/emergencyCover.js`). For one person it is their share of the entries and their own money.
 Loan repayments from Net Worth can be added, for when they are not recorded as expenses. Trips are not counted.
 
+## P&L views
+
+All in Insights, from the transaction histories.
+
+- **Same Money in the Index** repeats every purchase and sale in the benchmark fund on the same day (`lib/indexCompare.js`);
+  debt funds can be left out. Taxes and exit loads are ignored. Index prices are fetched back to the first purchase.
+- **What Moved It** ranks funds by their latest day's change, or their share of a month (`byFund` in `computePeriodHistory`).
+- **P&L Calendar** shows each trading day of a month (`lib/pnlCalendar.js`).
+
+## Planners and policies
+
+All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as `portfolio/goals` and `portfolio/insurance`.
+
+- **Loan Prepayment Planner** (`lib/loan.js`): monthly interest on the balance. A loan entry in Net Worth may carry `emi` and
+  `interest`; with both, its balance comes down by the principal part each month and `monthly` is dropped.
+- **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. "Current SIPs" is the daily
+  plan times 21.
+- **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
+  after which it costs nothing and sends no reminders. Policy numbers are not stored.
+
+## Phone reminders
+
+Local notifications in the iPhone app only (`lib/reminders.native.js`, planned by `lib/reminderPlan.js`): card bills, the
+monthly CAS, weekly SIP money, premiums. Chosen per device in Settings, scheduled up to 120 days ahead (at most 60) and
+refreshed whenever the Portfolio tab or that page is opened. Push notifications are switched off in the config plugin, so no
+paid Apple account is needed. Adding or changing the native module needs a new iOS build.
+
+## Backup
+
+Settings -> Export -> Full Backup includes the `portfolio` collection apart from fund prices, which can be fetched again.
+
 ## Importing (the only way holdings reach the database)
 
 Production data is changed by the signed-in user, not by automation. **Settings -> Portfolio -> Import & export** takes pasted

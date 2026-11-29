@@ -844,6 +844,7 @@ export function subscribeToPaymentReminderConfig(callback) {
 //   limits                       { items: [...] }: the concentration limits you set
 //   txn_<fundKey>                { fundKey, asOf, items: [{ d, u, a }] }: a fund's full transaction history
 //   fundinfo                     { funds: { [holdingsKey]: { ter, exitLoad, taxClass, asset, asOf } } }
+//   goals / insurance            { items }: goals and insurance policies
 //   networth                     { items, log, months }: hand-kept balances and net worth over time
 //   targets                      { mix: { equity, international, debt, gold } | null, slabPct }
 //   state                        { lastSync: { kite|cas|manual: { date, at } }, lastNavFetchAt }
@@ -852,6 +853,12 @@ export function subscribeToPaymentReminderConfig(callback) {
 //   nav_<schemeCode>_<year>      { series: { 'YYYY-MM-DD': nav } }, filled in by the app from the AMFI mirror
 // Holdings are only ever imported by the signed-in user from the Portfolio tab; nothing else writes here.
 const portfolioRef = () => col('portfolio');
+
+// One read of the whole collection, for the full backup.
+export async function getPortfolioDocs() {
+  const snapshot = await getDocs(portfolioRef());
+  return Object.fromEntries(snapshot.docs.map((d) => [d.id, d.data()]));
+}
 
 export function subscribeToPortfolio(onData, onError) {
   return onSnapshot(
@@ -911,6 +918,11 @@ export async function savePortfolioNetWorth({ items, log }) {
 // This month's net worth per person, saved by the app as the Portfolio tab is looked at: { owner: { d, v } }.
 export async function savePortfolioNetWorthMonth(month, values) {
   await track(setDoc(docAt('portfolio', 'networth'), { months: { [month]: values } }, { merge: true }), 'Could not save this month’s net worth');
+}
+
+// Goals and insurance policies, each one list typed in Settings.
+export async function savePortfolioList(id, items) {
+  await track(setDoc(docAt('portfolio', id), { items, updatedAt: serverTimestamp() }), 'Could not save');
 }
 
 // NAVs for one scheme, grouped by year: { '2026': { '2026-11-20': 49.2266 } }. Merged, so re-running is harmless.

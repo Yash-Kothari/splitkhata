@@ -72,3 +72,8 @@ test('only the prices a stretch needs are fetched', () => {
   assert.deepEqual(codesToFetch([merged], {}, '2025-04-01', '2025-04-30'), ['new']);
   assert.deepEqual(codesToFetch([merged], { new: [['2025-01-01', 1]] }, '2025-04-01', '2025-04-30'), []);
 });
+
+test('each fund’s share of a stretch adds up to the days in it', () => {
+  const h = computePeriodHistory({ funds, ledgers, navByCode, from: '2025-02-01', to: '2025-02-28' });
+  assert.deepEqual(h.byFund.map((f) => [f.key, f.gain]), [['A', 175]]);
+});

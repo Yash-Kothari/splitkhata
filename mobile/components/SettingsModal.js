@@ -1,8 +1,9 @@
 import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
+import { portfolioForBackup } from '../lib/portfolio';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
 import GroupPeople from './GroupPeople';
-import { PortfolioSettingsNetWorth, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
+import { PortfolioSettingsNetWorth, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsReminders, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, Platform, KeyboardAvoidingView } from 'react-native';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -54,6 +55,7 @@ import {
   addPaymentMethodToDb,
   deletePaymentMethodFromDb,
   subscribeToGuests,
+  getPortfolioDocs,
 } from '../lib/firebase';
 import {
   formatCurrency,
@@ -188,6 +190,9 @@ const TABS = [
   { key: 'appearance', label: 'Appearance' },
   { key: 'security', label: '🔒 Security PIN' },
   { key: 'portfolioNetWorth', label: 'Net Worth' },
+  { key: 'portfolioGoals', label: 'Goals' },
+  { key: 'portfolioInsurance', label: 'Insurance' },
+  { key: 'portfolioReminders', label: 'Phone Reminders' },
   { key: 'portfolioSip', label: 'SIP Plan' },
   { key: 'portfolioLimits', label: 'Limits' },
   { key: 'portfolioTargets', label: 'Targets & Tax' },
@@ -203,7 +208,7 @@ const ALL_TAB_GROUPS = [
   { key: 'payments', label: 'Payments & Cards', icon: '💳', description: 'Currencies, Payment Methods, Credit Cards', tabs: ['currencies', 'paymentMethods'] },
   { key: 'people', label: 'People', icon: '👥', description: 'Household Members', tabs: ['members'] },
   { key: 'data', label: 'Data & Backup', icon: '☁️', description: 'Sync Status & Export', tabs: ['database', 'export'] },
-  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
+  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Goals, Insurance, Reminders, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioGoals', 'portfolioInsurance', 'portfolioReminders', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
 // The shared edition is Household only: no currencies / payment methods / credit cards (all travel & card features).
@@ -216,6 +221,9 @@ const TAB_ENABLED = {
   paymentMethods: FEATURES.cards,
   security: FEATURES.pin,
   portfolioNetWorth: FEATURES.portfolio,
+  portfolioGoals: FEATURES.portfolio,
+  portfolioInsurance: FEATURES.portfolio,
+  portfolioReminders: FEATURES.portfolio,
   portfolioSip: FEATURES.portfolio,
   portfolioLimits: FEATURES.portfolio,
   portfolioTargets: FEATURES.portfolio,
@@ -383,8 +391,24 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
     downloadTextFile('splitkhata-card-transactions.csv', toCsv(rows, CARD_TRANSACTION_CSV_COLUMNS), 'text/csv');
   }
 
-  function handleExportFullBackup() {
+  const [backingUp, setBackingUp] = useState(false);
+  async function handleExportFullBackup() {
+    // The Portfolio is read when asked for. A backup that silently lacked it would look complete, so a failure stops it.
+    let portfolio = null;
+    if (FEATURES.portfolio && Platform.OS === 'web') {
+      setBackingUp(true);
+      try {
+        portfolio = portfolioForBackup(await getPortfolioDocs());
+      } catch (err) {
+        reportError(err, 'Could not read the portfolio for the backup');
+        notify('Backup Not Made', 'The Portfolio could not be read. Check your connection and try again.');
+        return;
+      } finally {
+        setBackingUp(false);
+      }
+    }
     const json = buildFullBackupJson({
+      ...(portfolio ? { portfolio } : {}),
       householdEntries,
       travelEntries,
       trips: dbTrips,
@@ -2271,6 +2295,9 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
           )}
 
           {activeTab === 'portfolioNetWorth' && <PortfolioSettingsNetWorth />}
+          {activeTab === 'portfolioGoals' && <PortfolioSettingsGoals />}
+          {activeTab === 'portfolioInsurance' && <PortfolioSettingsInsurance />}
+          {activeTab === 'portfolioReminders' && <PortfolioSettingsReminders />}
           {activeTab === 'portfolioSip' && <PortfolioSettingsSip />}
           {activeTab === 'portfolioLimits' && <PortfolioSettingsLimits />}
           {activeTab === 'portfolioTargets' && <PortfolioSettingsTargets />}
@@ -2314,13 +2341,14 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                 <Text className="font-body-semibold text-sm text-ink">Full Backup</Text>
                 <Text className="font-body text-xs text-muted-text">
                   Every entry, trip, card, transaction, category, currency, member, payment method, guest, budget,
-                  and recurring rule as one JSON file.
+                  and recurring rule{FEATURES.portfolio ? ', and the Portfolio (fund prices aside),' : ''} as one JSON file.
                 </Text>
                 <Pressable
                   onPress={handleExportFullBackup}
+                  disabled={backingUp}
                   className="self-start min-h-10 px-3.5 rounded-lg border border-ledger-green/40 bg-ledger-green/10 items-center justify-center"
                 >
-                  <Text className="font-body-semibold text-xs text-ledger-green">Download Full Backup (JSON)</Text>
+                  <Text className="font-body-semibold text-xs text-ledger-green">{backingUp ? 'Preparing…' : 'Download Full Backup (JSON)'}</Text>
                 </Pressable>
               </View>
             </View>

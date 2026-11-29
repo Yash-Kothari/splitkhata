@@ -51,8 +51,14 @@ export function itemValue(item, prices, today) {
       return a + Number(h.units) * (nav || Number(h.nav) || 0);
     }, 0);
   }
-  // A loan's monthly figure is what you repay, so it brings the balance down.
-  const added = months * monthly;
+  // A loan's monthly figure is what you repay, so it brings the balance down. With the interest rate and the instalment
+  // known, each month repays what is left of the instalment after that month's interest.
+  let added = months * monthly;
+  if (item.kind === 'loan' && item.interest > 0 && item.emi > 0) {
+    let owed = base;
+    for (let m = 0; m < months && owed > 0; m += 1) owed -= Math.max(0, item.emi - (owed * item.interest) / 1200);
+    added = base - Math.max(0, owed);
+  }
   const value = item.kind === 'loan' ? -Math.max(0, base - added) : base + added;
   // Profit and loss, where what was paid for it is known (gold only for now).
   const paid = item.kind === 'gold' ? Number(item.paid) || 0 : 0;
@@ -192,6 +198,16 @@ export function checkItem(draft, { prices = /** @type {Prices} */ ({}), previous
   const amount = number(draft.amount);
   if (amount == null) return { ok: false, error: kind === 'loan' ? 'Enter the amount still owed.' : 'Enter the balance.' };
   item.amount = amount;
+  if (kind === 'loan') {
+    const interest = String(draft.interest ?? '').trim() ? number(draft.interest) : null;
+    const emi = String(draft.emi ?? '').trim() ? number(draft.emi) : null;
+    if (String(draft.interest ?? '').trim() && !(interest > 0 && interest < 50)) return { ok: false, error: 'The interest rate must be a percentage a year, such as 7.9.' };
+    if (String(draft.emi ?? '').trim() && !(emi > 0)) return { ok: false, error: 'The monthly instalment must be a number above zero.' };
+    if (interest) item.interest = interest;
+    if (emi) item.emi = emi;
+    // The instalment and rate work out what is repaid, so a typed figure would only disagree with them.
+    if (interest && emi) delete item.monthly;
+  }
   return { ok: true, item };
 }
 
