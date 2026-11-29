@@ -18,7 +18,7 @@ export const kindLabel = (kind) => KINDS.find(([k]) => k === kind)?.[1] || 'Othe
 // Kinds that grow by a regular contribution.
 export const MONTHLY_KINDS = ['epf', 'nps', 'ppf', 'other', 'loan'];
 // Days after which an entry is due another look.
-export const STALE_DAYS = { epf: 100, nps: 100, gold: 180, ppf: 180, fd: 365, savings: 35, other: 180, loan: 35 };
+export const STALE_DAYS = { epf: 100, nps: 365, gold: 180, ppf: 180, fd: 365, savings: 35, other: 180, loan: 35 };
 // Nippon India ETF Gold BeES on AMFI: its NAV moves with the gold price.
 export const GOLD_ETF = { schemeCode: '140088', name: 'Nippon India ETF Gold BeES' };
 

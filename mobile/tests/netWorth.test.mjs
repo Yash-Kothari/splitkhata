@@ -21,6 +21,11 @@ test('EPF adds monthly contributions as an estimate; a loan is owed and comes do
   near(itemValue({ kind: 'loan', amount: 8000, monthly: 5000, asOf: '2026-09-01' }, {}, today).value, 0);
 });
 
+test('NPS is due for an update only after a year', () => {
+  assert.equal(itemValue({ kind: 'nps', amount: 1, asOf: '2025-11-29' }, {}, today).stale, false);
+  assert.equal(itemValue({ kind: 'nps', amount: 1, asOf: '2025-11-28' }, {}, today).stale, true);
+});
+
 test('gold follows the ETF price from the day the rate was typed, and keeps the rate without one', () => {
   const g = { kind: 'gold', grams: 10, rate: 7000, etfBase: 100, asOf: '2026-10-01' };
   near(itemValue(g, { gold: 110 }, today).value, 77000);
