@@ -54,7 +54,11 @@ export function itemValue(item, prices, today) {
   // A loan's monthly figure is what you repay, so it brings the balance down.
   const added = months * monthly;
   const value = item.kind === 'loan' ? -Math.max(0, base - added) : base + added;
-  return { value, live, estimated: added > 0, stale: daysBetween(item.asOf, today) > (STALE_DAYS[item.kind] || 180) };
+  // Profit and loss, where what was paid for it is known (gold only for now).
+  const paid = item.kind === 'gold' ? Number(item.paid) || 0 : 0;
+  const gain = paid > 0 ? value - paid : null;
+  const gainPct = paid > 0 ? (gain / paid) * 100 : null;
+  return { value, live, gain, gainPct, estimated: added > 0, stale: daysBetween(item.asOf, today) > (STALE_DAYS[item.kind] || 180) };
 }
 
 // Everything together, for one person or everyone (`owner` null). `rows` are the portfolio's holdings.
@@ -120,6 +124,11 @@ export function checkItem(draft, { prices = /** @type {Prices} */ ({}), previous
     if (!(rate > 0)) return { ok: false, error: "Enter today's price of one gram." };
     const same = previous?.kind === 'gold' && Number(previous.rate) === rate;
     Object.assign(item, { grams, rate, asOf: same ? previous.asOf : today, etfBase: same ? previous.etfBase || null : Number(prices.gold) || null });
+    if (String(draft.paid ?? '').trim()) {
+      const paid = number(draft.paid);
+      if (!(paid > 0)) return { ok: false, error: 'The amount paid must be a number above zero, or left empty.' };
+      item.paid = paid;
+    }
     return { ok: true, item };
   }
   const holdings = kind === 'nps' ? (draft.holdings || []).filter((h) => h.scheme || String(h.units || '').trim()) : [];

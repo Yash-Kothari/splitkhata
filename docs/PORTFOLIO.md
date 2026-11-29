@@ -187,6 +187,7 @@ each day an entry was saved, used for "since <date>").
   typed balance. The price saved with the entry is used if the service cannot be reached.
 - **Gold:** grams times the price per gram you type, then moved by the Nippon India ETF Gold BeES NAV (mfapi.in) from that
   day. Typing a new rate restarts from there. Gold funds and ETFs already in the portfolio must not be entered again.
+  An optional amount paid (the total for those grams) shows profit and loss; no yearly return, which would need each purchase.
 - Entries are flagged when due (`STALE_DAYS`). Only public scheme codes are sent to the price services.
 
 ## Importing (the only way holdings reach the database)

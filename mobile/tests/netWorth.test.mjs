@@ -33,6 +33,26 @@ test('gold follows the ETF price from the day the rate was typed, and keeps the 
   near(itemValue(g, {}, today).value, 70000);
 });
 
+test('gold shows profit and loss only when the amount paid is known', () => {
+  const g = { kind: 'gold', grams: 20.0928, rate: 12970.54, asOf: today };
+  const paid = itemValue({ ...g, paid: 189881.7 }, {}, today);
+  near(paid.gain, 70732.77);
+  near(paid.gainPct, 37.25);
+  near(itemValue({ ...g, paid: 300000 }, {}, today).gain, -39385.53);
+  assert.equal(itemValue(g, {}, today).gain, null);
+  assert.equal(itemValue({ kind: 'epf', amount: 100, paid: 50, asOf: today }, {}, today).gain, null);
+});
+
+test('checkItem: the amount paid for gold is optional, and changing it keeps the rate date', () => {
+  const previous = { kind: 'gold', grams: 10, rate: 7000, etfBase: 100, asOf: '2026-10-01' };
+  const draft = { kind: 'gold', grams: '10', rate: '7000' };
+  const item = checkItem({ ...draft, paid: '1,89,881.70' }, { previous, today }).item;
+  assert.deepEqual([item.paid, item.asOf], [189881.7, '2026-10-01']);
+  assert.equal('paid' in checkItem({ ...draft, paid: '' }, { previous, today }).item, false);
+  assert.equal(checkItem({ ...draft, paid: '0' }, { previous, today }).ok, false);
+  assert.equal(checkItem({ ...draft, paid: 'abc' }, { previous, today }).ok, false);
+});
+
 test('NPS is units times price, falling back to the price saved with it', () => {
   const nps = { kind: 'nps', asOf: today, holdings: [{ scheme: 'SM1', units: 100, nav: 40 }, { scheme: 'SM2', units: 10, nav: 20 }] };
   near(itemValue(nps, { nps: { SM1: 50 } }, today).value, 5200);
