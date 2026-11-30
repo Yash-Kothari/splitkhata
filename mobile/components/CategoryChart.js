@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Card from './Card';
 import PickerField from './PickerField';
@@ -17,8 +17,8 @@ import {
 
 // RN port of web's CategoryChart.jsx. recharts' PieChart has no RN
 // equivalent, so the donut is hand-drawn on react-native-svg (annular
-// sectors via SVG arc paths) - tapping a slice or a legend row opens the
-// same drilldown modal web opens on click.
+// sectors via SVG arc paths) - tapping a legend row opens the
+// drill-down.
 export default function CategoryChart({ entries, selectedMonth, onMonthChange, availableMonths, ledger, budgets = {}, collapsible = false }) {
   // The passbook's "All Months" choice is shared with this chart: treat it as
   // no month filter. It used to be passed through as the month 'all', which
@@ -64,10 +64,7 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
     return status || null;
   }, [selectedCategory, budgets, data]);
 
-  // Tapping a donut slice opens the drill-down on the phone. On the website
-  // react-native-svg can't take a press on an SVG shape (it logs "Unknown event
-  // handler" and ignores it), so there the legend rows below are the way in.
-  const sliceProps = (category) => (Platform.OS === 'web' ? {} : { onPress: () => setSelectedCategory(category) });
+  // react-native-svg can't take a press on an SVG shape on the web, so the legend rows below open the drill-down.
 
   let cursor = 0;
   const spentTotalCount = data.filter((d) => d.amount > 0).length;
@@ -134,7 +131,6 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
                     key={entry.category}
                     d={donutSlicePath(center, center, innerR, outerR, startAngle, endAngle)}
                     fill={color}
-                    {...sliceProps(entry.category)}
                   />
                 );
               })}

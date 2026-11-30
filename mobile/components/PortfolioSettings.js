@@ -12,7 +12,6 @@ import PortfolioTargets from './PortfolioTargets';
 import PortfolioNetWorthEditor from './PortfolioNetWorthEditor';
 import PortfolioGoalsEditor from './PortfolioGoalsEditor';
 import PortfolioInsuranceEditor from './PortfolioInsuranceEditor';
-import PortfolioReminders from './PortfolioReminders';
 import PortfolioCryptoEditor from './PortfolioCryptoEditor';
 import { cryptoByOwner } from '../lib/crypto';
 import { PortfolioLimitsEditor } from './PortfolioLimits';
@@ -105,11 +104,6 @@ export function PortfolioSettingsInsurance() {
 export function PortfolioSettingsCrypto() {
   const p = usePortfolio({ autoBackfill: false });
   return p.loading ? <Spinner /> : <PortfolioCryptoEditor doc={p.cryptoDoc} />;
-}
-
-export function PortfolioSettingsReminders() {
-  const p = usePortfolio({ autoBackfill: false });
-  return p.loading ? <Spinner /> : <PortfolioReminders policies={p.insuranceDoc?.items} hasSips={Object.values(p.sipPlan || {}).some((v) => Number(v) > 0)} />;
 }
 
 export function PortfolioSettingsData() {

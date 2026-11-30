@@ -1,4 +1,4 @@
-import { Modal, Pressable, ScrollView, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { Modal, Pressable, ScrollView, View, KeyboardAvoidingView } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import Card from './Card';
 import { themeRgba } from '../lib/theme';
@@ -10,7 +10,7 @@ export default function PortfolioSheet({ visible, onClose, children }) {
   const isDark = colorScheme === 'dark';
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
         <Pressable
           onPress={onClose}
           accessibilityLabel="Close"

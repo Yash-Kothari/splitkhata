@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Tabs, Redirect } from 'expo-router';
-import { View, Text, Platform, AppState, useWindowDimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { subscribeToPinConfig, subscribeToRecurringRules, runRecurringGeneration, getTenant } from '../../lib/firebase';
@@ -113,32 +113,18 @@ function PinGateInner({ children }) {
   // Re-lock after time away, not just on the first load - a phone left
   // unlocked on a table stayed unlocked forever otherwise.
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      const onVisibilityChange = () => {
-        if (document.visibilityState === 'hidden') {
-          hiddenAtRef.current = Date.now();
-          return;
-        }
-        if (hiddenAtRef.current == null) return;
-        const hiddenForMs = Date.now() - hiddenAtRef.current;
-        hiddenAtRef.current = null;
-        if (shouldRelockAfterBackground({ lastKnown: lastKnownRef.current, hiddenForMs, platform: 'web' })) setIsLocked(true);
-      };
-      document.addEventListener('visibilitychange', onVisibilityChange);
-      return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-    }
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'background' || state === 'inactive') {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
         hiddenAtRef.current = Date.now();
         return;
       }
-      if (state === 'active' && hiddenAtRef.current != null) {
-        const hiddenForMs = Date.now() - hiddenAtRef.current;
-        hiddenAtRef.current = null;
-        if (shouldRelockAfterBackground({ lastKnown: lastKnownRef.current, hiddenForMs, platform: Platform.OS })) setIsLocked(true);
-      }
-    });
-    return () => subscription.remove();
+      if (hiddenAtRef.current == null) return;
+      const hiddenForMs = Date.now() - hiddenAtRef.current;
+      hiddenAtRef.current = null;
+      if (shouldRelockAfterBackground({ lastKnown: lastKnownRef.current, hiddenForMs })) setIsLocked(true);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [setIsLocked]);
 
   if (!ready || pinConfig === undefined) return null;
@@ -182,17 +168,11 @@ function RecurringRuleRunner() {
   useEffect(() => subscribeToRecurringRules(() => run()), [run]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') {
-      const onVisible = () => {
-        if (document.visibilityState === 'visible') run();
-      };
-      document.addEventListener('visibilitychange', onVisible);
-      return () => document.removeEventListener('visibilitychange', onVisible);
-    }
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') run();
-    });
-    return () => subscription.remove();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [run]);
 
   return null;
@@ -242,7 +222,7 @@ export default function TabsLayout() {
               borderTopColor: themeRgba('ink', isDark, 0.1),
               // The default 49px can't fit the icon pill plus label on web. A set height is used as it is, so the
               // bottom safe margin (a phone's home indicator) has to be added here.
-              ...(Platform.OS === 'web' ? { height: 60 + insets.bottom } : {}),
+              height: 60 + insets.bottom,
             },
             // An explicit lineHeight: the label box was exactly fontSize tall with
             // hidden overflow on web, chopping the descenders (the "y" in Payments).

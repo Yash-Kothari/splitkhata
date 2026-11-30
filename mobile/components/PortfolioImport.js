@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import PortfolioShell from './PortfolioShell';
 import PortfolioPills from './PortfolioPills';
 import DateField from './DateField';
@@ -21,7 +21,6 @@ const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 
 const units = (n) => (n == null ? '-' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 3 }));
 
-// Website only: a phone pastes with a long press in the box (and has no file picker without a new dependency).
 // Both resolve to the text, or null when the browser refuses or the user cancels.
 async function readClipboardText() {
   try {
@@ -154,16 +153,14 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
         </View>
       </View>
 
-      {Platform.OS === 'web' ? (
-        <View className="flex-row flex-wrap gap-2 mb-2">
-          <Pressable onPress={handlePaste} className="min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
-            <Text className="font-body-semibold text-xs text-ink">Paste from Clipboard</Text>
-          </Pressable>
-          <Pressable onPress={handlePickFile} className="min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
-            <Text className="font-body-semibold text-xs text-ink">Choose File</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      <View className="flex-row flex-wrap gap-2 mb-2">
+        <Pressable onPress={handlePaste} className="min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+          <Text className="font-body-semibold text-xs text-ink">Paste from Clipboard</Text>
+        </Pressable>
+        <Pressable onPress={handlePickFile} className="min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+          <Text className="font-body-semibold text-xs text-ink">Choose File</Text>
+        </Pressable>
+      </View>
 
       <TextInput
         value={text}

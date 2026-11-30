@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, Platform, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { View, ScrollView, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import {
   subscribeToExpenses,
   subscribeToCategories,
@@ -144,7 +144,7 @@ export function HouseholdScreen({ topSlot = null }) {
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge={FEATURES.groups ? '👥 Groups' : '🏠 Household Ledger'} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         {/* Balance + reminder live full-width above the two-column shell,
             same stacking as payments.js - BalanceStrip's settle form breaks

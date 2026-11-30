@@ -1,11 +1,10 @@
 import '../global.css';
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import { StatusBar } from 'expo-status-bar';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFonts } from 'expo-font';
 // Each @expo-google-fonts/X package's own root index.js is a barrel that
 // eagerly `require()`s every weight and italic variant as a static asset
@@ -25,7 +24,6 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
 import { IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono/600SemiBold';
 import { IBMPlexMono_700Bold } from '@expo-google-fonts/ibm-plex-mono/700Bold';
-import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider } from '../lib/AuthContext';
 import { topBlurGap } from '../lib/homeScreen';
 import { GroupProvider } from '../lib/GroupContext';
@@ -34,20 +32,13 @@ import { JumpProvider } from '../lib/JumpContext';
 import { SettingsModalProvider, useSettingsModal } from '../lib/SettingsModalContext';
 import ConnectionBanner from '../components/ConnectionBanner';
 import SettingsModal from '../components/SettingsModal';
-import { getStoredColorScheme, hydrateMemoryStorage, setNativeStorageWriter } from '../lib/utils';
+import { getStoredColorScheme } from '../lib/utils';
 import { reportError } from '../lib/errorReporting';
 import { themeColor } from '../lib/theme';
 
-// The one place lib/utils.js's native-storage hooks get wired to a real
-// store - utils.js itself stays import-free (see hydrateMemoryStorage's own
-// comment) so the Node test suite can exercise it with no RN environment.
-const NATIVE_STORAGE_KEY = 'splitkhata_local_storage';
-
-SplashScreen.preventAutoHideAsync().catch(() => {});
-
 // expo-router renders this in place of the route tree when anything below
 // throws while rendering - without it a single bad render blanked the whole
-// app (white screen on web, crash on native) with no way back but a reload.
+// app (a white screen) with no way back but a reload.
 export function ErrorBoundary({ error, retry }) {
   useEffect(() => {
     reportError(error, 'Something crashed');
@@ -111,42 +102,16 @@ export default function RootLayout() {
   // NativeWind's own color scheme starts out following the OS, not this
   // app's per-device preference (see getStoredColorScheme) - applied once
   // up front, above sign-in, so even the sign-in screen and lock screen
-  // pick up the right theme instead of only screens past auth. On native,
-  // that preference has to be read from AsyncStorage first (localStorage
-  // doesn't exist there - see lib/utils.js) before getStoredColorScheme has
-  // anything to return; on web localStorage is already synchronous, so this
-  // resolves immediately either way.
+  // pick up the right theme instead of only screens past auth.
   useEffect(() => {
-    let cancelled = false;
-    async function init() {
-      if (Platform.OS !== 'web') {
-        setNativeStorageWriter((data) => {
-          AsyncStorage.setItem(NATIVE_STORAGE_KEY, JSON.stringify(data)).catch((err) => reportError(err, 'Could not save a device setting'));
-        });
-        try {
-          const raw = await AsyncStorage.getItem(NATIVE_STORAGE_KEY);
-          if (raw) hydrateMemoryStorage(JSON.parse(raw));
-        } catch (err) {
-          reportError(err, 'Could not load saved device settings');
-        }
-      }
-      if (!cancelled) setColorScheme(getStoredColorScheme());
-    }
-    init();
-    return () => {
-      cancelled = true;
-    };
+    setColorScheme(getStoredColorScheme());
   }, [setColorScheme]);
-
-  useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
-  }, [fontsLoaded]);
 
   const navTheme = colorScheme === 'dark' ? DARK_NAV_THEME : LIGHT_NAV_THEME;
 
   if (!fontsLoaded) return null;
 
-  const topGap = Platform.OS === 'web' ? topBlurGap(window) : 0;
+  const topGap = topBlurGap(window);
 
   return (
     // Without this, useSafeAreaInsets() (React Navigation's bottom tab bar

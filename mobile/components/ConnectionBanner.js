@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { subscribeToReportedErrors, clearReportedError } from '../lib/errorReporting';
 import { subscribeToPendingWrites } from '../lib/firebase';
@@ -7,8 +7,8 @@ import { subscribeToPendingWrites } from '../lib/firebase';
 // NetInfo's web probe sends `HEAD /` to the site root every few seconds. On
 // GitHub Pages that root is not this app (it 404s), so the console filled with
 // "Failed to load resource" errors - and nothing reads the probe's result
-// (the banner uses isConnected alone, see below). Switched off on the web.
-if (Platform.OS === 'web') NetInfo.configure({ reachabilityShouldRun: () => false });
+// (the banner uses isConnected alone, see below). Switched off here.
+NetInfo.configure({ reachabilityShouldRun: () => false });
 
 // RN port of web's ConnectionState (src/components/ConnectionState.jsx).
 // Originally scoped to just the "offline" case - Firestore's
@@ -28,8 +28,7 @@ if (Platform.OS === 'web') NetInfo.configure({ reachabilityShouldRun: () => fals
 // more likely explanation.
 //
 // Deliberately keys off isConnected alone, not isInternetReachable -
-// isConnected mirrors navigator.onLine on web (the same signal web's own
-// ConnectionState trusts) and the OS-level adapter state on native.
+// isConnected mirrors navigator.onLine.
 // isInternetReachable comes from NetInfo's own ping-based probe, which
 // reported false here even on a genuinely online connection (confirmed via
 // a live debug build against the deployed site) - almost certainly the
@@ -66,11 +65,7 @@ export default function ConnectionBanner() {
     return (
       <View className="px-4 py-2 bg-mustard/20 border-b border-mustard/40">
         <Text className="font-body-medium text-xs text-ink text-center">
-          {/* The phone app caches in memory only (lib/firebase.js), so queued
-              changes survive only while it stays open - the website keeps them. */}
-          {Platform.OS === 'web'
-            ? `Offline - changes will sync when you reconnect${pendingSuffix}`
-            : `Offline - keep the app open until you're back online, or unsynced changes are lost${pendingSuffix}`}
+          {`Offline - changes will sync when you reconnect${pendingSuffix}`}
         </Text>
       </View>
     );

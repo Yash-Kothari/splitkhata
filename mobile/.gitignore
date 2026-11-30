@@ -9,14 +9,10 @@ dist/
 web-build/
 expo-env.d.ts
 
-# Native
-.kotlin/
-*.orig.*
-*.jks
+# Keys and certificates
 *.p8
 *.p12
 *.key
-*.mobileprovision
 
 # Metro
 .metro-health-check*
@@ -37,6 +33,6 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# leftover native build folders from before the app became web only
 /ios
 /android

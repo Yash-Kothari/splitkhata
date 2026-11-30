@@ -3,9 +3,9 @@ import { portfolioForBackup } from '../lib/portfolio';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
 import GroupPeople from './GroupPeople';
-import { PortfolioSettingsNetWorth, PortfolioSettingsCrypto, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsReminders, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
+import { PortfolioSettingsNetWorth, PortfolioSettingsCrypto, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
 import { notify, confirmAsync } from '../lib/dialogs';
 import { randomUUID } from 'expo-crypto';
 import { useColorScheme } from 'nativewind';
@@ -193,7 +193,6 @@ const TABS = [
   { key: 'portfolioCrypto', label: 'Crypto' },
   { key: 'portfolioGoals', label: 'Goals' },
   { key: 'portfolioInsurance', label: 'Insurance' },
-  { key: 'portfolioReminders', label: 'Phone Reminders' },
   { key: 'portfolioSip', label: 'SIP Plan' },
   { key: 'portfolioLimits', label: 'Limits' },
   { key: 'portfolioTargets', label: 'Targets & Tax' },
@@ -209,7 +208,7 @@ const ALL_TAB_GROUPS = [
   { key: 'payments', label: 'Payments & Cards', icon: '💳', description: 'Currencies, Payment Methods, Credit Cards', tabs: ['currencies', 'paymentMethods'] },
   { key: 'people', label: 'People', icon: '👥', description: 'Household Members', tabs: ['members'] },
   { key: 'data', label: 'Data & Backup', icon: '☁️', description: 'Sync Status & Export', tabs: ['database', 'export'] },
-  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Goals, Insurance, Reminders, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioGoals', 'portfolioInsurance', 'portfolioReminders', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
+  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Goals, Insurance, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioGoals', 'portfolioInsurance', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
 // The shared edition is Household only: no currencies / payment methods / credit cards (all travel & card features).
@@ -225,7 +224,6 @@ const TAB_ENABLED = {
   portfolioCrypto: FEATURES.portfolio,
   portfolioGoals: FEATURES.portfolio,
   portfolioInsurance: FEATURES.portfolio,
-  portfolioReminders: FEATURES.portfolio,
   portfolioSip: FEATURES.portfolio,
   portfolioLimits: FEATURES.portfolio,
   portfolioTargets: FEATURES.portfolio,
@@ -353,19 +351,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
 
   const cardNameById = useMemo(() => Object.fromEntries(creditCards.map((c) => [c.id, c.name || c.id])), [creditCards]);
 
-  // Deliberately web-only, not a gap to fill later: exporting a file to
-  // iOS's share sheet would need expo-sharing (not a dependency) plus its
-  // own native flow, for a case any iPhone user already has an easy way
-  // around - open the same account on splitkhata website and export from
-  // there. `document`/`Blob`/`URL` are real browser globals once
-  // react-native-web compiles this for the website, exactly like the
-  // native-only branches elsewhere in this codebase go the other way
-  // (Platform.OS === 'web' checks in firebase.js).
   function downloadTextFile(filename, content, mimeType) {
-    if (Platform.OS !== 'web') {
-      notify('Export from the Website', 'Exporting isn’t available in the iPhone app. Open Splitkhata in a browser (the same website - your data is already there) and export from Settings there instead.');
-      return;
-    }
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -397,7 +383,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
   async function handleExportFullBackup() {
     // The Portfolio is read when asked for. A backup that silently lacked it would look complete, so a failure stops it.
     let portfolio = null;
-    if (FEATURES.portfolio && Platform.OS === 'web') {
+    if (FEATURES.portfolio) {
       setBackingUp(true);
       try {
         portfolio = portfolioForBackup(await getPortfolioDocs());
@@ -1242,11 +1228,11 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
       <View className="flex-1 bg-black/40 items-center justify-center px-2.5">
         <View
           className="w-full rounded-2xl bg-paper-card border border-ink/15 overflow-hidden"
-          style={{ maxWidth: 576, height: Math.round(windowHeight * 0.92), ...shadowStyle({ color: '#000000', x: 0, y: 20, blur: 30, opacity: 0.25, elevation: 10 }) }}
+          style={{ maxWidth: 576, height: Math.round(windowHeight * 0.92), ...shadowStyle({ color: '#000000', x: 0, y: 20, blur: 30, opacity: 0.25 }) }}
         >
         <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-ink/10 bg-paper/60">
           <View className="flex-row items-center gap-2 flex-1">
@@ -2300,7 +2286,6 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
           {activeTab === 'portfolioCrypto' && <PortfolioSettingsCrypto />}
           {activeTab === 'portfolioGoals' && <PortfolioSettingsGoals />}
           {activeTab === 'portfolioInsurance' && <PortfolioSettingsInsurance />}
-          {activeTab === 'portfolioReminders' && <PortfolioSettingsReminders />}
           {activeTab === 'portfolioSip' && <PortfolioSettingsSip />}
           {activeTab === 'portfolioLimits' && <PortfolioSettingsLimits />}
           {activeTab === 'portfolioTargets' && <PortfolioSettingsTargets />}

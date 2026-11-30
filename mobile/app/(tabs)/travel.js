@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, Platform, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { View, ScrollView, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import {
   subscribeToExpenses,
   subscribeToTrips,
@@ -197,7 +197,7 @@ function TravelScreen() {
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge={selectedTripObj ? `✈️ ${selectedTripObj.name}` : '✈️ Travel'} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         <View className="px-4">
           <TripPicker

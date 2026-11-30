@@ -93,7 +93,7 @@ origins) for testing several accounts side by side.
 ## Known limits / follow-ups
 
 - **Not in the shared edition**: travel, cards, payments, AI Quick Add / Ask / receipt scan, PIN lock,
-  recurring bills, and native (iOS/Android) builds - web only for now.
+  and recurring bills.
 - **Leaving a group** keeps the person's name on past entries so balances still add up; they stay in the group's
   people list and payer pickers. The owner can't leave, and there is no "remove someone" button yet (the rules
   allow it).
