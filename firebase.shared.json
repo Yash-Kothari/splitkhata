@@ -5,7 +5,7 @@
   },
   "hosting": {
     "public": "mobile/dist-shared",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": ["firebase.json", "**/.*"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }]
   },
   "emulators": {
