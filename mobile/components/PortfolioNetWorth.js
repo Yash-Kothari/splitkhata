@@ -9,13 +9,13 @@ import PortfolioNetWorthHistory, { useSaveMonth } from './PortfolioNetWorthHisto
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
-// Everything owned less everything owed: funds and stocks from the Portfolio, the rest from Settings → Portfolio → Net Worth.
-export default function PortfolioNetWorth({ doc, rows, owners, view, today, ready = false, onEdit, collapsible = false }) {
+// Everything owned less everything owed: funds, stocks and crypto from the Portfolio, the rest from Settings → Portfolio → Net Worth.
+export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view, today, ready = false, onEdit, collapsible = false }) {
   const { money, signed } = usePortfolioPrivacy();
   const items = doc?.items || [];
   const prices = useAssetPrices({ gold: items.some((i) => i.kind === 'gold'), nps: items.some((i) => i.holdings?.length) });
-  const n = computeNetWorth({ items, rows, owner: view, prices, today });
-  const people = view ? [view] : [...new Set([...owners, ...items.map((i) => i.owner)])];
+  const n = computeNetWorth({ items, rows, crypto, owner: view, prices, today });
+  const people = view ? [view] : [...new Set([...owners, ...items.map((i) => i.owner), ...crypto.map((c) => c.owner)])];
   const since = changeSince({ log: doc?.log, owners: people, total: n.total, today });
   // A month's figure is saved only from complete prices: every holding valued, and today's gold and NPS prices in hand.
   const priced = (!items.some((i) => i.kind === 'gold') || prices.gold) && (!items.some((i) => i.holdings?.length) || prices.nps);

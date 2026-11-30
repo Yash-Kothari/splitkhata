@@ -28,6 +28,8 @@ import PortfolioGains from '../../components/PortfolioGains';
 import PortfolioDates from '../../components/PortfolioDates';
 import PortfolioHarvest from '../../components/PortfolioHarvest';
 import PortfolioNetWorth from '../../components/PortfolioNetWorth';
+import PortfolioCrypto from '../../components/PortfolioCrypto';
+import { computeCrypto, cryptoByOwner } from '../../lib/crypto';
 import PortfolioEmergencyCover from '../../components/PortfolioEmergencyCover';
 import PortfolioIndexCompare from '../../components/PortfolioIndexCompare';
 import PortfolioMovers from '../../components/PortfolioMovers';
@@ -150,7 +152,11 @@ function PortfolioScreen() {
   } else {
     // What the cards need to look back at an earlier month.
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
-    const summary = <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} />;
+    const coins = computeCrypto(p.cryptoDoc, { owner: p.view, today: todayISO() });
+    const summary = <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} crypto={coins} />;
+    const crypto = coins.rows.length ? (
+      <PortfolioCrypto key="crypto" crypto={coins} multi={coins.rates.length > 1} onEdit={() => openSettings('portfolioCrypto')} collapsible={fold} />
+    ) : null;
     const daily = <DailyPnlChart key="daily" history={p.history} {...past} collapsible={fold} />;
     const value = <ValueChart key="value" history={p.history} {...past} collapsible={fold} />;
     const netWorth = (
@@ -158,6 +164,7 @@ function PortfolioScreen() {
         key="networth"
         doc={p.netWorthDoc}
         rows={p.portfolio.rows}
+        crypto={cryptoByOwner(p.cryptoDoc)}
         owners={p.owners}
         view={p.view}
         today={todayISO()}
@@ -181,9 +188,9 @@ function PortfolioScreen() {
     const columns = {
       // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
       overview: isWide ? (
-        <Columns wide left={[summary, netWorth, sync]} right={[daily, value, month, emergency]} />
+        <Columns wide left={[summary, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
       ) : (
-        <View>{[summary, daily, value, netWorth, month, sync, emergency]}</View>
+        <View>{[summary, daily, value, crypto, netWorth, month, sync, emergency]}</View>
       ),
       funds: (
         <Columns

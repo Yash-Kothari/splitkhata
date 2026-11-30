@@ -82,7 +82,7 @@ function Holdings({ holdings, schemes, navs, onChange }) {
 }
 
 // Settings page: the balances Net Worth cannot work out by itself. The form opens under the list, where it was asked for.
-export default function PortfolioNetWorthEditor({ doc, rows, people }) {
+export default function PortfolioNetWorthEditor({ doc, rows, crypto = [], people }) {
   const [draft, setDraft] = useState(null);
   const [byUnits, setByUnits] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -94,7 +94,7 @@ export default function PortfolioNetWorthEditor({ doc, rows, people }) {
 
   // The whole list is written, with today's totals per person so the card can say how far it has moved.
   async function write(next) {
-    const n = computeNetWorth({ items: next, rows, prices, today });
+    const n = computeNetWorth({ items: next, rows, crypto, prices, today });
     const totals = Object.fromEntries(people.map((p) => [p, Math.round(n.byOwner[p] || 0)]));
     setSaving(true);
     const outcome = await settleOrHandOff(savePortfolioNetWorth({ items: next, log: { ...(doc?.log || {}), [today]: totals } }), (err) => reportError(err, 'Net worth did not save'));
@@ -139,7 +139,7 @@ export default function PortfolioNetWorthEditor({ doc, rows, people }) {
   };
 
   return (
-    <PortfolioShell variant="settings" title="Net Worth" subtitle="Balances outside your funds and stocks. Update them when a statement arrives.">
+    <PortfolioShell variant="settings" title="Net Worth" subtitle="Balances outside your funds, stocks and crypto. Update them when a statement arrives.">
       {items.length === 0 ? <Text className="font-body text-xs text-muted-text">Nothing added yet.</Text> : null}
       {items.map((item) => (
         <View key={item.id} className="flex-row items-center gap-2 border-b border-ink/10 pb-2">

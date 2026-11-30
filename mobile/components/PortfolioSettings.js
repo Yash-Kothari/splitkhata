@@ -13,6 +13,8 @@ import PortfolioNetWorthEditor from './PortfolioNetWorthEditor';
 import PortfolioGoalsEditor from './PortfolioGoalsEditor';
 import PortfolioInsuranceEditor from './PortfolioInsuranceEditor';
 import PortfolioReminders from './PortfolioReminders';
+import PortfolioCryptoEditor from './PortfolioCryptoEditor';
+import { cryptoByOwner } from '../lib/crypto';
 import { PortfolioLimitsEditor } from './PortfolioLimits';
 import { NavCheckResult } from './PortfolioSyncCard';
 
@@ -80,7 +82,7 @@ export function PortfolioSettingsNetWorth() {
       </View>
     );
   }
-  return <PortfolioNetWorthEditor doc={p.netWorthDoc} rows={p.portfolio.rows} people={people} />;
+  return <PortfolioNetWorthEditor doc={p.netWorthDoc} rows={p.portfolio.rows} crypto={cryptoByOwner(p.cryptoDoc)} people={people} />;
 }
 
 const Spinner = () => (
@@ -98,6 +100,11 @@ export function PortfolioSettingsInsurance() {
   const p = usePortfolio({ autoBackfill: false });
   const people = useMemo(() => importPeople(p.owners), [p.owners]);
   return p.loading ? <Spinner /> : <PortfolioInsuranceEditor doc={p.insuranceDoc} people={people} />;
+}
+
+export function PortfolioSettingsCrypto() {
+  const p = usePortfolio({ autoBackfill: false });
+  return p.loading ? <Spinner /> : <PortfolioCryptoEditor doc={p.cryptoDoc} />;
 }
 
 export function PortfolioSettingsReminders() {
@@ -123,6 +130,7 @@ export function PortfolioSettingsData() {
         existing={{ catalog: p.catalogDoc, overlap: p.overlapData, sip: p.sipDoc, state: p.stateDoc }}
         people={people}
         heldKeys={p.portfolio.rows.map((r) => r.key)}
+        cryptoDoc={p.cryptoDoc}
         snapshots={p.snapshots}
         navByCode={p.navByCode}
         sipPlan={p.sipPlan}
