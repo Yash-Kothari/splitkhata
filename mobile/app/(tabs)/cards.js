@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView } from 'react-native';
 import {
   subscribeToCreditCards,
   subscribeToCardTransactions,
@@ -69,10 +69,6 @@ function CardsScreen() {
   const [showMilestones, setShowMilestones] = useState(true);
   const [showCaps, setShowCaps] = useState(true);
   const { open: openSettings } = useSettingsModal();
-  // Tailwind's order-* classes only apply on the website - see
-  // household.js for the same pattern and the reasoning.
-  const { width } = useWindowDimensions();
-  const nativeStacked = Platform.OS !== 'web' && width < 1024;
   const { pendingDeletes, handleDelete, handleUndo, pendingDeleteList } = useUndoDelete(deleteCardTransaction, (err) =>
     reportError(err, 'Could not delete transaction'),
   );
@@ -188,7 +184,7 @@ function CardsScreen() {
     <View className="flex-1 bg-paper">
       <AppHeader badge="💳 Cards" />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         <View className="px-4">
           {dueReminders.length > 0 && (
@@ -237,7 +233,7 @@ function CardsScreen() {
         {/* Two-column shell above 1024px - see household.js for the same
             pattern and the reasoning behind the order-* stacking. */}
         {selectedCard && (
-          <View className="flex-col lg:flex-row" style={nativeStacked ? { gap: 20, flexDirection: 'column-reverse' } : { gap: 20 }}>
+          <View className="flex-col lg:flex-row" style={{ gap: 20 }}>
             <View className="order-2 lg:order-1 lg:flex-1 px-4">
               <CardTransactionForm key={selectedCard.id} card={selectedCard} cardTxns={cardTxns} onSaveError={(err) => reportError(err, 'Could not save transaction')} />
 

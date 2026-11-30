@@ -121,7 +121,7 @@ export default function AppHeader({ badge }) {
                 top: accountMenuAnchor.y + accountMenuAnchor.height + 6,
                 left: Math.max(8, accountMenuAnchor.x + accountMenuAnchor.width - 176),
                 width: 176,
-                ...shadowStyle({ color: '#000000', x: 0, y: 8, blur: 16, opacity: 0.2, elevation: 8 }),
+                ...shadowStyle({ color: '#000000', x: 0, y: 8, blur: 16, opacity: 0.2 }),
               }}
             >
               {user?.email ? (

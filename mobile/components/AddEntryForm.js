@@ -643,7 +643,7 @@ export default function AddEntryForm({
             onPress={handleSubmit}
             disabled={saving || !f.amount || f.customSplitInvalid || f.inputInvalid}
             className={`mt-3 min-h-11 rounded-xl bg-ledger-green items-center justify-center ${!saving && (!f.amount || f.customSplitInvalid || f.inputInvalid) ? 'opacity-40' : ''}`}
-            style={shadowStyle({ color: '#000000', x: 0, y: 1, blur: 2, opacity: 0.05, elevation: 1 })}
+            style={shadowStyle({ color: '#000000', x: 0, y: 1, blur: 2, opacity: 0.05 })}
           >
             {saving ? <ActivityIndicator color="white" /> : <Text className="font-body-semibold text-sm text-white">Add to Ledger</Text>}
           </Pressable>

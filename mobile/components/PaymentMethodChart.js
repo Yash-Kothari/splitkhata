@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Card from './Card';
 import SpendDrilldownModal from './SpendDrilldownModal';
@@ -31,10 +31,7 @@ export default function PaymentMethodChart({ entries, ledger, collapsible = fals
     () => (selectedMethod ? getPaymentMethodEntries(entries, null, ledger, selectedMethod) : []),
     [entries, ledger, selectedMethod],
   );
-  // A slice can be tapped on the phone; react-native-svg can't take a press on a shape on the website, so there the
-  // legend rows are the way in.
-  const sliceProps = (method) => (Platform.OS === 'web' ? {} : { onPress: () => setSelectedMethod(method) });
-
+  // react-native-svg can't take a press on an SVG shape on the web, so the legend rows open the drill-down.
   const [cardWidth, setCardWidth] = useState(0);
   const donutSize = cardWidth > 0 ? Math.max(MIN_DONUT_SIZE, Math.min(cardWidth - 32, MAX_DONUT_SIZE)) : MIN_DONUT_SIZE;
   const outerR = donutSize * OUTER_R_RATIO;
@@ -82,7 +79,6 @@ export default function PaymentMethodChart({ entries, ledger, collapsible = fals
                   key={entry.method}
                   d={donutSlicePath(center, center, innerR, outerR, startAngle, endAngle)}
                   fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]}
-                  {...sliceProps(entry.method)}
                 />
               ))}
             </Svg>

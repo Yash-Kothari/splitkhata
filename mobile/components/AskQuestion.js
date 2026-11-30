@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { usePathname } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -116,16 +116,15 @@ export default function AskQuestion() {
       <Pressable
         onPress={() => setOpen((v) => !v)}
         className="absolute right-4 w-14 h-14 rounded-full bg-ledger-green items-center justify-center"
-        style={{ bottom: 96 + safeBottom, ...shadowStyle({ color: '#000000', x: 0, y: 2, blur: 4, opacity: 0.2, elevation: 6 }) }}
+        style={{ bottom: 96 + safeBottom, ...shadowStyle({ color: '#000000', x: 0, y: 2, blur: 4, opacity: 0.2 }) }}
       >
         <Text style={{ fontSize: 22 }}>{open ? '✕' : '✨'}</Text>
       </Pressable>
 
       {open && (
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className="absolute left-4 right-4 md:left-auto md:w-96 rounded-2xl bg-paper-card border border-ink/15 overflow-hidden"
-          style={{ bottom: 160 + safeBottom, maxHeight: '60%', ...shadowStyle({ color: '#000000', x: 0, y: 4, blur: 12, opacity: 0.15, elevation: 8 }) }}
+          style={{ bottom: 160 + safeBottom, maxHeight: '60%', ...shadowStyle({ color: '#000000', x: 0, y: 4, blur: 12, opacity: 0.15 }) }}
         >
           <View className="px-4 py-3 border-b border-ink/10 flex-row items-center justify-between bg-paper/60">
             <View className="flex-1">

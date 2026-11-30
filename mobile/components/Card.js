@@ -9,7 +9,7 @@ import { shadowStyle } from '../lib/shadow';
 // contained halo rather than a strongly offset drop shadow). RN has no
 // spread-radius equivalent, so this is tuned by eye to the same soft,
 // close-in look rather than translated value-for-value.
-export const cardShadow = shadowStyle({ color: themeColor('ink', false), x: 0, y: 8, blur: 20, opacity: 0.16, elevation: 4 });
+export const cardShadow = shadowStyle({ color: themeColor('ink', false), x: 0, y: 8, blur: 20, opacity: 0.16 });
 
 export default function Card({ children, className = '', style, noShadow = false, ...props }) {
   return (

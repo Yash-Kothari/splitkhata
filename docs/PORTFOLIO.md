@@ -139,7 +139,7 @@ All of these use the same holdings, NAVs and overlap data, and fold on a phone l
   three cases and the money put in (always in future rupees). It is not a forecast.
 - **Hide amounts.** One switch (remembered on this device) that turns every rupee amount and unit count on the tab
   into dots; percentages stay.
-- **Export CSV (Settings).** The holdings table (with an Owner column) as a CSV (a download on the website, the share sheet on a phone).
+- **Export CSV (Settings).** The holdings table (with an Owner column) as a CSV download.
 
 Daily P&L uses the units held at the previous close, so a day's own SIP purchase never counts as profit. The value
 chart before the first snapshot assumes that snapshot's units (it says so under the chart).
@@ -253,14 +253,7 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. "Current SIPs" is the daily
   plan times 21.
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
-  after which it costs nothing and sends no reminders. Policy numbers are not stored.
-
-## Phone reminders
-
-Local notifications in the iPhone app only (`lib/reminders.native.js`, planned by `lib/reminderPlan.js`): card bills, the
-monthly CAS, weekly SIP money, premiums. Chosen per device in Settings, scheduled up to 120 days ahead (at most 60) and
-refreshed whenever the Portfolio tab or that page is opened. Push notifications are switched off in the config plugin, so no
-paid Apple account is needed. Adding or changing the native module needs a new iOS build.
+  after which it costs nothing. Policy numbers are not stored.
 
 ## Backup
 

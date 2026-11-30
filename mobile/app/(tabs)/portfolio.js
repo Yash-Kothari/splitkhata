@@ -37,7 +37,6 @@ import PortfolioPnlCalendar from '../../components/PortfolioPnlCalendar';
 import PortfolioLoanPlanner from '../../components/PortfolioLoanPlanner';
 import PortfolioGoals from '../../components/PortfolioGoals';
 import PortfolioInsurance from '../../components/PortfolioInsurance';
-import useReminderSync from '../../lib/useReminderSync';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -93,8 +92,6 @@ function PortfolioScreen() {
     setJSON(VIEW_KEY, next);
   };
   const p = usePortfolio({ view });
-  // Phone reminders are rescheduled from the latest dates whenever this tab is looked at (nothing on the website).
-  useReminderSync({ policies: p.insuranceDoc?.items, hasSips: Object.values(p.sipPlan || {}).some((v) => Number(v) > 0), ready: !p.loading });
   const { open: openSettings } = useSettingsModal();
   const { width } = useWindowDimensions();
   // Same rule as the other tabs: above 1024px there is room for two columns and the charts stay open; on a phone they fold.

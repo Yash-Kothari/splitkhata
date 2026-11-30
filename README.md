@@ -12,12 +12,12 @@ A shared expense tracker for two people. Log an expense, say who paid, split it 
 - **Charts**: monthly spend by payer, category donut with month filter
 - **Entry list**: passbook-style rows, filtered by month, search filter, deletable with undo
 - **Export & backup**: CSV per ledger or a full JSON backup of everything, from Settings
-- **Real-time sync**: Firebase Firestore keeps both partners in sync instantly, on the website and the native app
+- **Real-time sync**: Firebase Firestore keeps both partners in sync instantly across their devices
 - **Responsive shell**: a two-column layout with a top nav above 1024px; a single-column, bottom-tab layout on phones
 
 ## Stack
 
-- Expo / React Native, built for both the native iOS app and the website (via `expo export --platform web`)
+- Expo / React Native, built as a website (via `expo export --platform web`) that can be added to a phone's Home Screen
 - NativeWind (Tailwind for React Native)
 - Firebase Firestore
 
@@ -29,8 +29,6 @@ The app lives in `mobile/` - see `mobile/README.md` for that project's own setup
 cd mobile
 npm install
 npm run web       # website, via react-native-web
-# or
-npm start         # Expo dev server, for the native app in a simulator/device
 ```
 
 ## License

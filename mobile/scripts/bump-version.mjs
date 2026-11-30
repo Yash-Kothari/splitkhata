@@ -1,8 +1,6 @@
 // Usage: node scripts/bump-version.mjs <major|minor|patch>
 // Keeps package.json, package-lock.json and app.json in step; the app shows
-// this number under the "Splitkhata" header (see lib/version.js). Also
-// increments the native build numbers (iOS buildNumber, Android versionCode),
-// which were never set, so every native build reported itself as build 1.
+// this number under the "Splitkhata" header (see lib/version.js).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const kind = process.argv[2];
@@ -34,12 +32,6 @@ if (existsSync(lockPath)) {
 
 const app = readJson(appPath);
 app.expo.version = next;
-app.expo.ios = app.expo.ios || {};
-const build = (Number(app.expo.ios.buildNumber) || 0) + 1;
-app.expo.ios.buildNumber = String(build);
-app.expo.android = app.expo.android || {};
-app.expo.android.versionCode = build;
 writeJson(appPath, app);
 
 console.log(next);
-console.log(`build ${build}`);

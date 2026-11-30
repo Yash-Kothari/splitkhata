@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { notify } from '../../lib/dialogs';
 import {
   subscribeToExpenses,
@@ -273,7 +273,7 @@ function PaymentsScreen() {
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge="💰 Payments" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         {/* BalanceStrip and RewardPointsCard both have their own internal
             sm:-breakpoint layouts (settlement forms meant to spread across

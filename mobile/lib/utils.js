@@ -1685,31 +1685,9 @@ export function computeBudgetAlerts(categoryTotals, budgets) {
     .map((s) => ({ ...s, status: s.pctUsed >= 1 ? 'over' : 'warning' }));
 }
 
-// Local storage helpers. `localStorage` only exists on web - on native this
-// used to fall through to `memoryStorage` with nothing else backing it, so
-// every value stored this way (theme, and whatever else calls getItem/
-// setItem below) reset on every app launch (a fresh JS context = a fresh,
-// empty memoryStorage). Fixed by letting something outside this file - see
-// hydrateMemoryStorage/setNativeStorageWriter - read/write a real native
-// store (AsyncStorage) into/out of this same in-memory object. This module
-// deliberately has zero imports (it's exercised directly by the Node test
-// suite, no RN environment), so it can't reach for a native module itself;
-// app/_layout.js wires the native side in at startup instead.
-let memoryStorage = {};
-let nativeStorageWriter = null;
-
-// Called once at startup (native only) with whatever was last persisted,
-// before anything reads through getItem - see app/_layout.js.
-export function hydrateMemoryStorage(data) {
-  memoryStorage = { ...memoryStorage, ...(data || {}) };
-}
-
-// Called once at startup (native only) to receive every future write, so
-// setItem can persist beyond this session without importing AsyncStorage
-// directly.
-export function setNativeStorageWriter(fn) {
-  nativeStorageWriter = fn;
-}
+// Where there is no localStorage (the Node tests, or a browser that refuses it),
+// values are kept in memory for the session.
+const memoryStorage = {};
 
 function getItem(key) {
   try {
@@ -1732,7 +1710,6 @@ function setItem(key, value) {
     // fallback
   }
   memoryStorage[key] = value;
-  nativeStorageWriter?.(memoryStorage);
 }
 
 // Per-device, not synced via Firestore like the household's shared settings
@@ -1780,14 +1757,11 @@ export function decideInitialLock({ lastKnown, snapshot }) {
   return { locked: isEnabled, config: isEnabled ? config : null, trustworthy: true };
 }
 
-// Whether returning to the foreground after being hidden for `hiddenForMs`
-// should re-lock an already-unlocked session. Native gets a much shorter
-// leash than the website (60s vs 5min) - a phone left on a table unlocked
-// is a bigger exposure than a laptop tab.
-export function shouldRelockAfterBackground({ lastKnown, hiddenForMs, platform = 'web' }) {
+// Whether returning to the page after it was hidden for `hiddenForMs` should
+// re-lock an already-unlocked session.
+export function shouldRelockAfterBackground({ lastKnown, hiddenForMs }) {
   if (!isPinConfigEnabled(lastKnown)) return false;
-  const thresholdMs = platform === 'web' ? 5 * 60 * 1000 : 60 * 1000;
-  return hiddenForMs >= thresholdMs;
+  return hiddenForMs >= 5 * 60 * 1000;
 }
 
 export const HOUSEHOLD_BUDGETS_KEY = 'splitkhata_household_budgets';

@@ -64,8 +64,6 @@ import {
   setPaymentReminderConfig,
   getStoredColorScheme,
   setStoredColorScheme,
-  hydrateMemoryStorage,
-  setNativeStorageWriter,
   generateGroupId,
   getUnsettledSinceDate,
   computePaymentReminder,
@@ -1326,11 +1324,7 @@ test('getPaymentReminderConfig/setPaymentReminderConfig round-trip through stora
   assert.deepEqual(getPaymentReminderConfig(), { enabled: false, amountThreshold: 5000 });
 });
 
-// P1-13: this test file has no `localStorage` global (plain Node, not a DOM
-// environment), so getItem/setItem already exercise the same memoryStorage
-// fallback path native does - the exact path that used to reset every value
-// on every app launch until hydrateMemoryStorage/setNativeStorageWriter
-// let app/_layout.js back it with real (AsyncStorage) persistence.
+// No `localStorage` here (plain Node), so these use the in-memory fallback.
 test('getStoredColorScheme/setStoredColorScheme round-trip, including the new "system" option', () => {
   setStoredColorScheme('dark');
   assert.equal(getStoredColorScheme(), 'dark');
@@ -1343,20 +1337,6 @@ test('getStoredColorScheme/setStoredColorScheme round-trip, including the new "s
 test('setStoredColorScheme coerces an unrecognized value to "light"', () => {
   setStoredColorScheme('not-a-real-scheme');
   assert.equal(getStoredColorScheme(), 'light');
-});
-
-test('hydrateMemoryStorage seeds values as if they were already persisted, before any setItem call', () => {
-  hydrateMemoryStorage({ 'household-ledger-color-scheme': 'dark' });
-  assert.equal(getStoredColorScheme(), 'dark');
-});
-
-test('setNativeStorageWriter is called with the full in-memory store on every write, for app/_layout.js to persist', () => {
-  const writes = [];
-  setNativeStorageWriter((data) => writes.push(data));
-  setStoredColorScheme('dark');
-  assert.ok(writes.length > 0, 'the writer fired at least once');
-  assert.equal(writes[writes.length - 1]['household-ledger-color-scheme'], 'dark');
-  setNativeStorageWriter(null);
 });
 
 test('generateGroupId returns distinct, prefixed ids each call (P1-14 installment grouping)', () => {
@@ -3775,17 +3755,15 @@ test('decideInitialLock: a config with enabled true but no pin at all never lock
   assert.equal(result.locked, false);
 });
 
-test('shouldRelockAfterBackground: native re-locks after 60s hidden, the website after 5 minutes', () => {
+test('shouldRelockAfterBackground: re-locks after 5 minutes hidden', () => {
   const lastKnown = { enabled: true, pinHash: 'h' };
-  assert.equal(shouldRelockAfterBackground({ lastKnown, hiddenForMs: 30 * 1000, platform: 'ios' }), false);
-  assert.equal(shouldRelockAfterBackground({ lastKnown, hiddenForMs: 61 * 1000, platform: 'ios' }), true);
-  assert.equal(shouldRelockAfterBackground({ lastKnown, hiddenForMs: 4 * 60 * 1000, platform: 'web' }), false);
-  assert.equal(shouldRelockAfterBackground({ lastKnown, hiddenForMs: 6 * 60 * 1000, platform: 'web' }), true);
+  assert.equal(shouldRelockAfterBackground({ lastKnown, hiddenForMs: 4 * 60 * 1000 }), false);
+  assert.equal(shouldRelockAfterBackground({ lastKnown, hiddenForMs: 6 * 60 * 1000 }), true);
 });
 
 test('shouldRelockAfterBackground: never re-locks when the PIN was never enabled', () => {
-  assert.equal(shouldRelockAfterBackground({ lastKnown: null, hiddenForMs: 999999, platform: 'ios' }), false);
-  assert.equal(shouldRelockAfterBackground({ lastKnown: { enabled: false }, hiddenForMs: 999999, platform: 'ios' }), false);
+  assert.equal(shouldRelockAfterBackground({ lastKnown: null, hiddenForMs: 999999 }), false);
+  assert.equal(shouldRelockAfterBackground({ lastKnown: { enabled: false }, hiddenForMs: 999999 }), false);
 });
 
 test('pickDefaultTrip - only the trip in progress today, boundaries included', () => {

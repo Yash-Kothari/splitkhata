@@ -9,9 +9,10 @@ rule here and the code disagree, the code is right: fix this page.
 ## 1. What this is
 
 A shared household, travel and credit-card expense ledger for two people.
-**One codebase** (`mobile/`, Expo / React Native) builds the iPhone app and, via
+**One codebase** (`mobile/`, Expo / React Native) builds, via
 `expo export --platform web`, the website on GitHub Pages
-(`https://yash-kothari.github.io/splitkhata/`). There is no separate web app and
+(`https://yash-kothari.github.io/splitkhata/`). There is no native iPhone or Android app
+(phones use the website added to the Home Screen): never add native-only code. There is no separate web app and
 no `src/` or `/legacy` tree. Never recreate one or mirror changes into one.
 
 | Path | What lives there |
@@ -75,12 +76,9 @@ npm run web          # website via react-native-web (port 8081)
    `ui-debug.log` / `firebase-debug.log` files.
 
 Environment variables (`mobile/.env`, never committed; template in `.env.example`):
-`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`,
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`,
 `EXPO_PUBLIC_USE_FIRESTORE_EMULATOR`, `EXPO_PUBLIC_SENTRY_DSN`. In CI these come
 from GitHub Actions secrets.
-
-Long native builds (`expo run:ios`): run them with a bounded timeout or poll them,
-and kill them if stuck. Never leave one running unattended.
 
 ---
 
@@ -148,14 +146,14 @@ and kill them if stuck. Never leave one running unattended.
 - **Platform guards** (enforced by `tests/static-guards.test.mjs`):
   - No `Alert.alert` outside `lib/dialogs.js`. It is a silent no-op on the website. Use
     `notify()` and `confirmAsync()`.
-  - No `crypto.randomUUID` (missing on Hermes). Use `expo-crypto`.
+  - No `crypto.randomUUID`; use `randomUUID` from `expo-crypto`.
   - The service worker must stay same-origin, GET-only and navigation-aware.
 - **No presses on SVG shapes.** react-native-svg can't take `onPress` on a shape on the website:
   it logs "Unknown event handler" and the tap never fires. Put an invisible `Pressable` over the
   shape (the bar chart does this) or use a legend row.
 - **Shadows go through `shadowStyle()`** (`lib/shadow.js`), never raw `shadowColor`/`shadowOffset`/
   `shadowOpacity`/`shadowRadius`. react-native-web deprecated those and warns; the helper emits
-  `boxShadow` on the web and the native props on the phone. Use `style.pointerEvents`, not the
+  `boxShadow`. Use `style.pointerEvents`, not the
   `pointerEvents` prop.
 - **One commit per save, and don't wait on the server for long.** An entry and the card
   transaction it carries are written together (`addExpenseWithCard`, `addExpensesBatch`,
@@ -265,7 +263,7 @@ local testing predicted.
   `tracesSampleRate: 0`. It is enabled **only in a real production build**
   (`DSN set and __DEV__ false`). Local and dev runs never report, so testing can't
   pollute real errors. Session replay is 10% of sessions and 100% of sessions with an
-  error, and only records in a native build, not on the website.
+  error. The recording part of that library does nothing on a website.
 - **User-visible errors:** every failed load or save goes through
   `reportError(err, 'what failed')` (`lib/errorReporting.js`). It shows in the
   `ConnectionBanner`, keeps a short newest-first history, and forwards to Sentry.
@@ -279,8 +277,7 @@ local testing predicted.
   been asked for (open a screen once online to have its data offline) and queues
   writes until you're back online. The fonts are bundled, so they work offline.
   Sign-in (the first time), the Portfolio NAV refresh and the AI features (Quick Add,
-  receipt scan, digests, Ask) still need internet. The **native phone app has no
-  offline copy** (memory cache only). The cache name is `splitkhata-offline-v2`;
+  receipt scan, digests, Ask) still need internet. The cache name is `splitkhata-offline-v2`;
   changing caching behaviour means changing that name.
 - **After every deploy, reload the site twice.** The service worker serves the old
   version once while it updates in the background.
@@ -290,8 +287,7 @@ local testing predicted.
 ## 9. Versioning, commits and deploy
 
 - **Bump the version on every push:** `node scripts/bump-version.mjs <major|minor|patch>`
-  from `mobile/`. It updates `package.json`, `package-lock.json` and `app.json`
-  and the iOS/Android build numbers. The number shows under the app title.
+  from `mobile/`. It updates `package.json`, `package-lock.json` and `app.json`. The number shows under the app title.
   - **patch**: a fix or small tweak
   - **minor**: a new feature or a large internal change (v3.1.0 was the shared entry form)
   - **major**: a big redesign or a breaking data change
@@ -312,7 +308,7 @@ local testing predicted.
 - **Dependabot** (`.github/dependabot.yml`) opens weekly, grouped PRs on Mondays: Expo SDK
   patch releases (one PR), our own libraries (firebase, Sentry, NativeWind, react-native-web,
   fonts: minor and patch), the root Firebase tooling, and GitHub Actions. It deliberately
-  **ignores** `react`, `react-native` and every native package Expo pins, plus the majors of
+  **ignores** `react`, `react-native` and the libraries Expo pins, plus the majors of
   `tailwindcss`, `typescript`, `eslint` and `firebase`. Those move only with an Expo SDK
   upgrade (`npx expo install --fix`), by hand. Each PR is checked by `ci.yml`; merge only
   when it is green. Merging to `main` deploys the site, so reload twice afterwards.

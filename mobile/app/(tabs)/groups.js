@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
@@ -108,7 +108,7 @@ function GroupList() {
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge="👥 Groups" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
           <View className="px-4" style={{ gap: 12 }}>
             <Card className="px-4 py-4">

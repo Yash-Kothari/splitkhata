@@ -1,4 +1,4 @@
-import { View, Text, ActivityIndicator, Pressable, Platform } from 'react-native';
+import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { themeColor } from '../lib/theme';
 
@@ -16,11 +16,9 @@ export default function StartupWait() {
           <Text className="font-body text-xs text-muted-text text-center mt-1">
             This is taking longer than usual. Check your connection, and that nothing is blocking firebaseapp.com or google.com, then try again.
           </Text>
-          {Platform.OS === 'web' ? (
-            <Pressable onPress={() => window.location.reload()} className="mt-4 px-4 min-h-10 rounded-xl border border-ink/15 items-center justify-center">
-              <Text className="font-body-semibold text-sm text-ink">Reload</Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={() => window.location.reload()} className="mt-4 px-4 min-h-10 rounded-xl border border-ink/15 items-center justify-center">
+            <Text className="font-body-semibold text-sm text-ink">Reload</Text>
+          </Pressable>
         </>
       ) : null}
     </View>

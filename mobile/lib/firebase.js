@@ -1,22 +1,8 @@
-import { Platform } from 'react-native';
 import { reportError } from './errorReporting';
 import { IS_SHARED_EDITION } from './edition';
 import { initializeApp } from 'firebase/app';
-// firebase/auth's own package.json exports map has no "react-native"
-// condition (only node/browser/default), so it resolves to the web build
-// and silently lacks getReactNativePersistence - importing straight from
-// the underlying @firebase/auth package instead, whose exports map does
-// declare "react-native" and re-exports the full shared auth API plus the
-// RN persistence helper. getReactNativePersistence itself throws on web
-// (AsyncStorage-backed persistence is meaningless in a browser, which
-// already has its own storage), so auth init below branches on Platform.
 import {
   initializeAuth,
-  // @ts-expect-error - getReactNativePersistence is a real, documented
-  // export of @firebase/auth's "react-native" build (see above), but TS's
-  // own module resolution here picks a different conditional export whose
-  // .d.ts doesn't declare it - a types-only gap, not a runtime one.
-  getReactNativePersistence,
   browserLocalPersistence,
   browserPopupRedirectResolver,
   browserSessionPersistence,
@@ -32,7 +18,6 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
-  memoryLocalCache,
   connectFirestoreEmulator,
   collection,
   addDoc,
@@ -52,7 +37,6 @@ import {
   runTransaction,
   FieldPath,
 } from 'firebase/firestore';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_CATEGORIES as CATEGORIES,
   DEFAULT_TRAVEL_CATEGORIES as TRAVEL_CATEGORIES,
@@ -100,33 +84,19 @@ const firebaseConfig = IS_SHARED_EDITION ? sharedFirebaseConfig : adminFirebaseC
 const ALLOWED_EMAILS = new Set(BUILDING_SHARED ? [] : ['yash.sk.kothari@gmail.com', 'kruti.v.sheth@gmail.com']);
 
 const app = initializeApp(firebaseConfig);
-// Web: no popupRedirectResolver here on purpose. getAuth() installs one, and on startup the SDK
+// No popupRedirectResolver here on purpose. getAuth() installs one, and on startup the SDK
 // then waits for Google's hidden sign-in iframe (firebaseapp.com/__/auth/iframe) before it will
 // say whether you are signed in - always for the redirect check, and proactively on Safari and
 // phones. This app only ever signs in with a popup, so that wait bought nothing, and when the
 // iframe never answers (Safari blocking third-party frames, a content blocker) the app stayed
 // blank forever. The resolver is handed to signInWithPopup at the moment you sign in instead.
 // Persistence is the list getAuth() would have used.
-const auth =
-  Platform.OS === 'web'
-    ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] })
-    : initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
-// persistentLocalCache is backed by IndexedDB, which only exists in a real
-// browser - on true React Native (Hermes, no DOM globals) the SDK detects
-// its absence, logs a fallback warning, and downgrades to a memory cache
-// anyway, so ask for that directly there instead of taking the noisy detour.
-// This does mean native doesn't get a cache that survives a full app
-// restart while offline the way the web build does (verified against a real
-// iOS Simulator build, not just the type definitions) - the plain firebase
-// JS SDK's persistent cache is a web-only feature; true native persistence
-// would need @react-native-firebase/firestore instead, a larger swap not
-// worth it just for this. Web still gets the real persistent cache matching
-// enableIndexedDbPersistence behavior (src/firebase.js).
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
 const dbInstance = initializeFirestore(app, {
   // Multi-tab: with the default single-tab manager, a second open tab (or an
   // old page still closing during a reload) failed to get the IndexedDB lock
   // with failed-precondition and silently fell back to a memory-only cache.
-  localCache: Platform.OS === 'web' ? persistentLocalCache({ tabManager: persistentMultipleTabManager() }) : memoryLocalCache(),
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 
 // A count of writes still in flight, for ConnectionBanner to show "N changes
@@ -479,15 +449,9 @@ export function subscribeToAuth(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
-// Web uses signInWithPopup, which needs a browser popup RN doesn't have.
-// The sign-in screen instead runs an expo-auth-session Google OAuth flow and
-// hands the resulting id_token here to finish the same Firebase Auth login
-// the web app gets, checked against the same firestore.rules allowlist.
-// Web only: Firebase's own popup flow, which returns through the project's
-// firebaseapp.com auth handler instead of the site's own address - the
-// expo-auth-session redirect goes to the bare origin (yash-kothari.github.io,
-// a 404 - the app lives under /splitkhata) and can never complete there. The one exception is an iPhone
-// Home Screen app, where this pop-up never reports back: see lib/googleRedirect.js.
+// Firebase's own pop-up flow, which returns through the project's firebaseapp.com auth handler. The one exception is an
+// iPhone Home Screen app, where the pop-up never reports back: it signs in with the id_token from lib/googleRedirect.js,
+// checked against the same firestore.rules allowlist.
 export async function signInWithGooglePopup() {
   return signInWithPopup(auth, new GoogleAuthProvider(), browserPopupRedirectResolver);
 }
