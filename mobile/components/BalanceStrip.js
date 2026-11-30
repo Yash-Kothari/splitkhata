@@ -23,6 +23,10 @@ import {
   findBalanceIssues,
   buildPaymentInstruments,
 } from '../lib/utils';
+import { FEATURES, IS_SHARED_EDITION, LEDGER_NAME } from '../lib/edition';
+
+// How a ledger with three or more people is matched up (see computeSettlements).
+const BALANCE_ORDER = { keepOrder: IS_SHARED_EDITION };
 
 // RN port of web's BalanceStrip.jsx - household net balance, or (ledger=
 // 'travel') a trip summary: guest settlements, reward points, total spend,
@@ -40,14 +44,17 @@ export default function BalanceStrip({
 }) {
   const isTravel = ledger === 'travel';
   const balanceEntries = useMemo(() => (isTravel ? excludeCashSpend(entries) : entries), [entries, isTravel]);
-  const balance = useMemo(() => computeBalance(balanceEntries, ledger, dbMembers), [balanceEntries, ledger, dbMembers]);
-  const ledgerLabel = isTravel ? 'Travel' : 'Household';
+  const balance = useMemo(
+    () => computeBalance(balanceEntries, ledger, dbMembers, 'amount', BALANCE_ORDER),
+    [balanceEntries, ledger, dbMembers],
+  );
+  const ledgerLabel = isTravel ? 'Travel' : LEDGER_NAME;
   // Once a third person is on this ledger (a trip guest, or a household
   // with more than two members), there's no single honest "X owes Y" figure
   // any more - see web's BalanceStrip.jsx for the full reasoning.
   const hasMultipleMembers = dbMembers.length > 2;
   const settlements = useMemo(
-    () => (hasMultipleMembers ? computeSettlements(balanceEntries, ledger, dbMembers) : null),
+    () => (hasMultipleMembers ? computeSettlements(balanceEntries, ledger, dbMembers, 'amount', BALANCE_ORDER) : null),
     [hasMultipleMembers, balanceEntries, ledger, dbMembers],
   );
   // Nothing owed: no Settle Up button (it is for paying off what is owed). With three or more people
@@ -137,7 +144,7 @@ export default function BalanceStrip({
     setAmount(balance.status === 'settled' ? '' : balance.amount.toFixed(2));
     setSettlePayer(defaultPayer);
     setSettleOwedBy(defaultOwedBy);
-    setSettlePaymentMethod(paymentMethodOptions[0] || 'Cash');
+    setSettlePaymentMethod(FEATURES.cards ? paymentMethodOptions[0] || 'Cash' : '');
     setDate(todayISO());
     setNote('');
     setSettling(true);
@@ -150,6 +157,8 @@ export default function BalanceStrip({
       [...balanceEntries, { amount: parsedAmount, payer: settlePayer, owedBy: settleOwedBy, splitType: 'settlement', split: true, ledger }],
       ledger,
       dbMembers,
+      'amount',
+      BALANCE_ORDER,
     );
   }, [balanceEntries, parsedAmount, settlePayer, settleOwedBy, ledger, dbMembers]);
 
@@ -263,7 +272,7 @@ export default function BalanceStrip({
       <View className="flex-col sm:flex-row sm:items-start sm:justify-between" style={{ gap: 16 }}>
       <View className="sm:flex-1">
       <Text className="font-display text-lg text-ink mb-1">
-        {isTravel ? 'Trip Summary' : 'Household Net Balance'}
+        {isTravel ? 'Trip Summary' : `${LEDGER_NAME} Net Balance`}
       </Text>
 
       {hasMultipleMembers ? (
@@ -542,14 +551,16 @@ export default function BalanceStrip({
 
           <View className="flex-row flex-wrap mb-3" style={{ gap: 12 }}>
             <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Paid by" value={settlePayer} options={dbMembers} onChange={setSettlePayer} />
+              <PickerField label="Paid By" value={settlePayer} options={dbMembers} onChange={setSettlePayer} />
             </View>
             <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Paid to" value={settleOwedBy} options={dbMembers} onChange={setSettleOwedBy} />
+              <PickerField label="Paid To" value={settleOwedBy} options={dbMembers} onChange={setSettleOwedBy} />
             </View>
-            <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Payment Method" value={settlePaymentMethod} options={paymentMethodOptions} onChange={setSettlePaymentMethod} />
-            </View>
+            {FEATURES.cards ? (
+              <View className="w-full sm:w-[calc(33.333%-8px)]">
+                <PickerField label="Payment Method" value={settlePaymentMethod} options={paymentMethodOptions} onChange={setSettlePaymentMethod} />
+              </View>
+            ) : null}
           </View>
           {settlePayer && settleOwedBy && settlePayer === settleOwedBy && (
             <Text className="font-body text-xs text-stamp-red mb-3">"Paid by" and "Paid to" can't be the same person.</Text>

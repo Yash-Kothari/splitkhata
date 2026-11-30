@@ -39,7 +39,7 @@ export default function GroupPeople() {
       setName('');
       setEmail('');
     } catch (err) {
-      notify('Could not add', err?.message || 'Something went wrong.');
+      notify('Could Not Add', err?.message || 'Something went wrong.');
     } finally {
       setSaving(false);
     }
@@ -56,7 +56,7 @@ export default function GroupPeople() {
       await leaveGroup(me);
       selectGroup(null);
     } catch (err) {
-      notify('Could not leave', err?.message || 'Something went wrong.');
+      notify('Could Not Leave', err?.message || 'Something went wrong.');
     }
   }
 
@@ -65,7 +65,7 @@ export default function GroupPeople() {
       await renameGroup(newName);
       setNewName('');
     } catch (err) {
-      notify('Could not rename', err?.message || 'Something went wrong.');
+      notify('Could Not Rename', err?.message || 'Something went wrong.');
     }
   }
 
@@ -87,7 +87,7 @@ export default function GroupPeople() {
         <Text className="font-body text-2xs text-muted-text mt-1">A one-to-one ledger always has exactly these two people.</Text>
       ) : (
         <View className="mt-2">
-          <Text className={label}>Add a person</Text>
+          <Text className={label}>Add a Person</Text>
           <View className="flex-row gap-2 mb-1">
             <TextInput value={name} onChangeText={setName} placeholder="Name" className={`${input} flex-1`} />
           </View>
@@ -105,14 +105,14 @@ export default function GroupPeople() {
             </Pressable>
           </View>
           <Text className="font-body text-2xs text-muted-text mt-1.5">
-            They need to sign in to Splitkhata with that Google account to see this group. Until then they appear here as pending.
+            They need to sign in to Splitkhata with that Google account to see this group.
           </Text>
         </View>
       )}
 
       {!isDirect && isOwner ? (
         <View className="mt-4">
-          <Text className={label}>Rename group</Text>
+          <Text className={label}>Rename Group</Text>
           <View className="flex-row gap-2">
             <TextInput value={newName} onChangeText={setNewName} placeholder={activeGroup.name} className={`${input} flex-1`} />
             <Pressable onPress={handleRename} disabled={!newName.trim()} className="h-11 px-5 rounded-xl border border-ink/15 items-center justify-center disabled:opacity-50">
@@ -124,7 +124,7 @@ export default function GroupPeople() {
 
       {!isDirect && !isOwner ? (
         <Pressable onPress={handleLeave} className="mt-4 self-start px-3 py-2 rounded-lg border border-stamp-red/40">
-          <Text className="font-body-semibold text-xs text-stamp-red">Leave group</Text>
+          <Text className="font-body-semibold text-xs text-stamp-red">Leave Group</Text>
         </Pressable>
       ) : null}
     </View>

@@ -9,6 +9,7 @@ import { useEntryForm } from '../lib/useEntryForm';
 import { updateExpense, updateExpenseWithCard } from '../lib/firebase';
 import { settleOrHandOff } from '../lib/saveHandoff';
 import { reportError } from '../lib/errorReporting';
+import { FEATURES } from '../lib/edition';
 import {
   parseCustomShares,
   inferCardRewardFields,
@@ -261,14 +262,16 @@ export default function EditEntryRow({
             />
           </View>
 
-          <View className="w-full sm:w-[calc(50%-7px)] lg:w-[calc(33.333%-9.333px)]">
-            <PickerField
-              label="Payment Method"
-              value={paymentMethod}
-              options={[{ value: '', label: 'None' }, ...f.paymentMethodOptions]}
-              onChange={f.setPaymentMethod}
-            />
-          </View>
+          {FEATURES.cards ? (
+            <View className="w-full sm:w-[calc(50%-7px)] lg:w-[calc(33.333%-9.333px)]">
+              <PickerField
+                label="Payment Method"
+                value={paymentMethod}
+                options={[{ value: '', label: 'None' }, ...f.paymentMethodOptions]}
+                onChange={f.setPaymentMethod}
+              />
+            </View>
+          ) : null}
 
           <View className="w-full lg:w-[calc(33.333%-9.333px)]">
             <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1">Note (optional)</Text>

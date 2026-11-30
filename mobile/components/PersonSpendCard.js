@@ -6,6 +6,7 @@ import PickerField from './PickerField';
 import FoldHeader from './FoldHeader';
 import { computeMemberTotalsForPeriod, getAvailableYears, getDefaultYear, formatCurrency, getMonthKey, todayISO, PERSON_COLORS } from '../lib/utils';
 import { themeColor } from '../lib/theme';
+import { LEDGER_NAME } from '../lib/edition';
 
 // P1-16: "how much have I actually spent" and "how does this year break down
 // per person" - the household ledger only ever showed a net balance (who
@@ -44,7 +45,7 @@ export default function PersonSpendCard({ entries, members, deviceMemberName, co
   return (
     <Card className="p-4 mb-4">
       <FoldHeader
-        title="Household Spending"
+        title={`${LEDGER_NAME} Spending`}
         subtitle="Each person's share of what was spent"
         summary={`${myShare != null ? `My share ${formatCurrency(myShare)} this month · ` : ''}${selectedYear}: ${formatCurrency(yearTotal)}`}
         collapsible={collapsible}
@@ -69,7 +70,7 @@ export default function PersonSpendCard({ entries, members, deviceMemberName, co
 
       {!isOpen ? null : yearTotal === 0 ? (
         <View className="border-2 border-dashed border-ink/20 rounded-xl py-8 items-center justify-center bg-paper/50">
-          <Text className="font-body text-sm text-muted-text text-center px-4">No household expenses recorded in {selectedYear}.</Text>
+          <Text className="font-body text-sm text-muted-text text-center px-4">No {LEDGER_NAME.toLowerCase()} expenses recorded in {selectedYear}.</Text>
         </View>
       ) : (
         <View style={{ gap: 10 }}>

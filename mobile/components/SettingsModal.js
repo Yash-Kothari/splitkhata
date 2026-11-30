@@ -1,4 +1,4 @@
-import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
+import { FEATURES, IS_SHARED_EDITION, LEDGER_NAME } from '../lib/edition';
 import { portfolioForBackup } from '../lib/portfolio';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
@@ -212,7 +212,7 @@ const ALL_TAB_GROUPS = [
   { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Financial Health, Goals, Insurance, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioHealth', 'portfolioGoals', 'portfolioInsurance', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
-// The shared edition is Household only: no currencies / payment methods / credit cards (all travel & card features).
+// The shared edition has only group ledgers: no currencies / payment methods / credit cards (all travel & card features).
 const HOME_TAB = '__home__';
 // Which settings tabs exist in this edition, and which of those edit a group's data (and so need one open).
 const TAB_ENABLED = {
@@ -364,7 +364,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
   }
 
   function handleExportHouseholdCsv() {
-    downloadTextFile('splitkhata-household.csv', toCsv(householdEntries, LEDGER_CSV_COLUMNS), 'text/csv');
+    downloadTextFile(`splitkhata-${LEDGER_NAME.toLowerCase()}.csv`, toCsv(householdEntries, LEDGER_CSV_COLUMNS), 'text/csv');
   }
 
   function handleExportTravelCsv() {
@@ -865,7 +865,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
     const docs = categories.rawDocs.filter((d) => d.name && (d.ledger === 'travel') === isTravel);
     const counts = countUsage(isTravel ? travelEntries : householdEntries, (e) => (e.category || '').trim().toLowerCase());
     const rows = rankByUsage(docs.map((d) => ({ id: d.id, name: d.name })), counts, (r) => r.name.trim().toLowerCase());
-    setOrderPreview({ collection: 'categories', title: `${isTravel ? 'Travel' : 'Household'} categories`, rows });
+    setOrderPreview({ collection: 'categories', title: `${isTravel ? 'Travel' : LEDGER_NAME} categories`, rows });
   }
   function previewMethodOrder() {
     const instruments = buildPaymentInstruments(paymentMethodsData.rawDocs, creditCards);
@@ -1302,26 +1302,28 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
               <Text className="font-body-semibold text-sm text-ink mb-0.5">Manage Categories Database</Text>
               <Text className="font-body text-xs text-muted-text mb-3">Categories stored here are synchronized in real-time across devices.</Text>
 
-              <View className="flex-row gap-2 mb-3">
-                <Pressable
-                  onPress={() => setCategoryLedger('household')}
-                  className={`flex-1 min-h-9 rounded-lg items-center justify-center border ${categoryLedger === 'household' ? 'bg-ledger-green border-ledger-green' : 'border-ink/15 bg-paper'}`}
-                >
-                  <Text className={`font-body-semibold text-xs ${categoryLedger === 'household' ? 'text-white' : 'text-ink'}`}>🏠 Household</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setCategoryLedger('travel')}
-                  className={`flex-1 min-h-9 rounded-lg items-center justify-center border ${categoryLedger === 'travel' ? 'bg-ledger-green border-ledger-green' : 'border-ink/15 bg-paper'}`}
-                >
-                  <Text className={`font-body-semibold text-xs ${categoryLedger === 'travel' ? 'text-white' : 'text-ink'}`}>✈️ Travel</Text>
-                </Pressable>
-              </View>
+              {FEATURES.travel ? (
+                <View className="flex-row gap-2 mb-3">
+                  <Pressable
+                    onPress={() => setCategoryLedger('household')}
+                    className={`flex-1 min-h-9 rounded-lg items-center justify-center border ${categoryLedger === 'household' ? 'bg-ledger-green border-ledger-green' : 'border-ink/15 bg-paper'}`}
+                  >
+                    <Text className={`font-body-semibold text-xs ${categoryLedger === 'household' ? 'text-white' : 'text-ink'}`}>🏠 Household</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setCategoryLedger('travel')}
+                    className={`flex-1 min-h-9 rounded-lg items-center justify-center border ${categoryLedger === 'travel' ? 'bg-ledger-green border-ledger-green' : 'border-ink/15 bg-paper'}`}
+                  >
+                    <Text className={`font-body-semibold text-xs ${categoryLedger === 'travel' ? 'text-white' : 'text-ink'}`}>✈️ Travel</Text>
+                  </Pressable>
+                </View>
+              ) : null}
 
               <View className="flex-row gap-2 mb-3">
                 <TextInput
                   value={newCatName}
                   onChangeText={setNewCatName}
-                  placeholder={`New ${categoryLedger} category name...`}
+                  placeholder={`New ${categoryLedger === 'travel' ? 'travel' : LEDGER_NAME.toLowerCase()} category name...`}
                   className={`${input} flex-1 mb-0 h-11`}
                 />
                 <Pressable onPress={handleAddCategory} disabled={addingCat || !newCatName.trim()} className="h-11 px-5 rounded-xl bg-ledger-green items-center justify-center disabled:opacity-50">
@@ -1373,7 +1375,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
             <View>
               <Text className="font-body-semibold text-sm text-ink mb-0.5">Overall Monthly Budget</Text>
               <Text className="font-body text-xs text-muted-text mb-3">
-                Optional - a single whole-month cap across every category, on top of (not instead of) the per-category limits below. Feeds This Month's Forecast on the Household tab.
+                Optional - a single whole-month cap across every category, on top of (not instead of) the per-category limits below. Feeds This Month's Forecast {IS_SHARED_EDITION ? 'in the group' : 'on the Household tab'}.
               </Text>
               <View className="flex-row gap-2 mb-5">
                 <TextInput
@@ -1401,7 +1403,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                 )}
               </View>
 
-              <Text className="font-body-semibold text-sm text-ink mb-0.5">Household Category Budgets</Text>
+              <Text className="font-body-semibold text-sm text-ink mb-0.5">{LEDGER_NAME} Category Budgets</Text>
               <Text className="font-body text-xs text-muted-text mb-3">
                 Pick a category and set a monthly limit - it applies every month, not just this one. Nothing is flagged until you set one. Warns at 80% of the limit, alerts once it's exceeded.
               </Text>
@@ -1431,7 +1433,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                 </>
               )}
               {categories.household.length === 0 && (
-                <Text className="font-body text-xs text-muted-text mb-3">No household categories yet - add some in the Categories tab first.</Text>
+                <Text className="font-body text-xs text-muted-text mb-3">No {LEDGER_NAME.toLowerCase()} categories yet - add some in the Categories tab first.</Text>
               )}
               {categories.household.length > 0 && unbudgetedCategories.length === 0 && (
                 <Text className="font-body text-xs text-muted-text mb-3">Every category already has a budget set.</Text>
@@ -2277,7 +2279,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                 </View>
                 <Text className="font-body text-xs text-muted-text">
                   {hasFirebase
-                    ? 'Your expense entries, categories, currencies, and members are synchronized live across all active devices.'
+                    ? `Your expense entries, categories, ${IS_SHARED_EDITION ? '' : 'currencies, '}and members are synchronized live across all active devices.`
                     : 'Your entries, categories, currencies, and members are only saved on this device. Ask whoever set up the app to help connect it to shared cloud storage so everyone sees the same data.'}
                 </Text>
               </View>
@@ -2299,7 +2301,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                 <Text className="font-body-semibold text-sm text-ink mb-0.5">Export & Backup</Text>
                 <Text className="font-body text-xs text-muted-text">
                   This is the only copy of this data. Download it periodically, and definitely before making any
-                  large change - a CSV per ledger for spreadsheets, or a full JSON backup of everything.
+                  large change - a CSV {FEATURES.travel ? 'per ledger ' : ''}for spreadsheets, or a full JSON backup of everything{IS_SHARED_EDITION ? ' in this group' : ''}.
                 </Text>
               </View>
               <View className="p-4 rounded-xl border border-ink/15 bg-paper gap-2.5">
@@ -2310,29 +2312,35 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                     disabled={householdEntries.length === 0}
                     className="min-h-10 px-3.5 rounded-lg bg-ledger-green items-center justify-center disabled:opacity-50"
                   >
-                    <Text className="font-body-semibold text-xs text-white">Household CSV ({householdEntries.length})</Text>
+                    <Text className="font-body-semibold text-xs text-white">{LEDGER_NAME} CSV ({householdEntries.length})</Text>
                   </Pressable>
-                  <Pressable
-                    onPress={handleExportTravelCsv}
-                    disabled={travelEntries.length === 0}
-                    className="min-h-10 px-3.5 rounded-lg bg-ledger-green items-center justify-center disabled:opacity-50"
-                  >
-                    <Text className="font-body-semibold text-xs text-white">Travel CSV ({travelEntries.length})</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={handleExportCardsCsv}
-                    disabled={cardTransactions.length === 0}
-                    className="min-h-10 px-3.5 rounded-lg bg-ledger-green items-center justify-center disabled:opacity-50"
-                  >
-                    <Text className="font-body-semibold text-xs text-white">Card Transactions CSV ({cardTransactions.length})</Text>
-                  </Pressable>
+                  {FEATURES.travel ? (
+                    <Pressable
+                      onPress={handleExportTravelCsv}
+                      disabled={travelEntries.length === 0}
+                      className="min-h-10 px-3.5 rounded-lg bg-ledger-green items-center justify-center disabled:opacity-50"
+                    >
+                      <Text className="font-body-semibold text-xs text-white">Travel CSV ({travelEntries.length})</Text>
+                    </Pressable>
+                  ) : null}
+                  {FEATURES.cards ? (
+                    <Pressable
+                      onPress={handleExportCardsCsv}
+                      disabled={cardTransactions.length === 0}
+                      className="min-h-10 px-3.5 rounded-lg bg-ledger-green items-center justify-center disabled:opacity-50"
+                    >
+                      <Text className="font-body-semibold text-xs text-white">Card Transactions CSV ({cardTransactions.length})</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
               <View className="p-4 rounded-xl border border-ink/15 bg-paper gap-2.5">
                 <Text className="font-body-semibold text-sm text-ink">Full Backup</Text>
                 <Text className="font-body text-xs text-muted-text">
-                  Every entry, trip, card, transaction, category, currency, member, payment method, guest, budget,
-                  and recurring rule{FEATURES.portfolio ? ', and the Portfolio (fund prices aside),' : ''} as one JSON file.
+                  {IS_SHARED_EDITION
+                    ? "This group's entries, categories, people and budgets"
+                    : `Every entry, trip, card, transaction, category, currency, member, payment method, guest, budget, and recurring rule${FEATURES.portfolio ? ', and the Portfolio (fund prices aside),' : ''}`}{' '}
+                  as one JSON file.
                 </Text>
                 <Pressable
                   onPress={handleExportFullBackup}

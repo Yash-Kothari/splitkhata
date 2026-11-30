@@ -3,6 +3,7 @@ import PickerField from './PickerField';
 import DateField from './DateField';
 import CustomSplitEditor from './CustomSplitEditor';
 import { formatCurrency } from '../lib/utils';
+import { FEATURES } from '../lib/edition';
 
 // The fields of Add Entry and Edit Entry, in one place: change the layout or
 // add a field here and both forms get it. `f` is the object from useEntryForm.
@@ -162,7 +163,7 @@ export default function EntryFormFields({
         </>
         )}
 
-        <View className={FIELD_HALF}>
+        <View className={FEATURES.cards ? FIELD_HALF : FIELD_FULL}>
           <PickerField label="Split Type" value={f.splitType} options={SPLIT_TYPE_OPTIONS} onChange={f.setSplitType} />
         </View>
 
@@ -177,7 +178,7 @@ export default function EntryFormFields({
           </View>
         )}
 
-        {exchange ? null : (
+        {exchange || !FEATURES.cards ? null : (
           <View className={isTravel || f.showTravelMultiplier ? FIELD_HALF : FIELD_FULL}>
             <PickerField
               label="Payment Method"

@@ -42,11 +42,25 @@ fails if that changes.
 
 ## How balances add up across groups
 
-`computePairwiseDebts` (lib/utils.js) is Splitwise's "friend balance": for each split entry every sharer owes
-the payer their part (same classification as a group's own balance, so the two never disagree). The Personal
-tab (`computePersonalBalances` + `usePersonalBalances`) listens to every group you are in, read-only, and sums
-per person by email. **Settle up** records a `settlement` entry in your one-to-one ledger with that person;
-balances add across ledgers, so it reduces the total. Everyone only ever sees groups they are a member of.
+Each group counts on the Personal tab exactly as its own screen lists it: `computePersonalBalances`
+(lib/utils.js) takes the group's "who owes whom" lines (`computeSettlements`, classified the same way as any
+balance) and `usePersonalBalances` listens to every group you are in, read-only, summing per person by email.
+So in a group of three or more, who you owe follows the group's simplified list, not who happened to pay.
+
+In this edition people are matched in **member order** (`keepOrder`), not by amount: paying a line removes
+that line and changes no other. Anything under one paisa counts as settled.
+
+**Settle Up** on the Personal tab records the payment **inside the groups it pays off**
+(`planPersonalSettlement`, saved in one batch), so the group's balance changes too and the same debt cannot be
+paid twice:
+
+- paying the whole balance clears every group with that person, including ones where the debt runs the other way;
+- a part payment goes to the groups owing in that direction, largest first;
+- anything extra goes in the one-to-one ledger;
+- if the groups cancel each other out, **Mark Settled** clears them with no money changing hands.
+
+Because people are recorded on entries by **name**, a group never holds two of the same name: the second "Raj"
+is saved as "Raj 2", and adding someone again never renames them.
 
 ## How accounts are kept apart
 
@@ -71,7 +85,12 @@ balances add across ledgers, so it reduces the total. Everyone only ever sees gr
 4. In the GitHub repo -> Settings -> Secrets and variables -> Actions, add the repo **variables**
    `SHARED_FIREBASE_API_KEY`, `..._AUTH_DOMAIN`, `..._PROJECT_ID`, `..._STORAGE_BUCKET`,
    `..._MESSAGING_SENDER_ID`, `..._APP_ID` and the **secret** `SHARED_FIREBASE_SERVICE_ACCOUNT` (the JSON key).
-5. Actions -> "Deploy shared edition (Firebase Hosting)" -> Run workflow. It tests, builds, then deploys the
+5. For sign-in from an **iPhone Home Screen app** (a pop-up cannot report back there): in Google Cloud console ->
+   APIs & Services -> Credentials, with the shared project selected, open the OAuth client "Web client (auto created
+   by Google Service)". Add `https://<project id>.web.app/` (with the final slash) under **Authorized redirect
+   URIs**, and add its Client ID as the repo **variable** `SHARED_GOOGLE_WEB_CLIENT_ID`. A build without the
+   variable still signs in from a browser tab, but not from the Home Screen icon.
+6. Actions -> "Deploy shared edition (Firebase Hosting)" -> Run workflow. It tests, builds, then deploys the
    rules, the index and the site to the shared project only. It is manual on purpose.
 
 ## Developing locally
@@ -99,11 +118,10 @@ origins) for testing several accounts side by side.
   allow it).
 - **Personal reads every group you are in** (entries + people, live). Fine for a handful of groups; very large
   or very old groups would want a stored summary.
-- **Settle up is per person, not per group**: it records a payment in your one-to-one ledger with them.
 - **Abuse / cost**: anyone with a Google account can create a group and name others in it. Consider Firebase App
   Check and a budget alert before sharing the link widely.
 - **No account/group deletion** yet (rules forbid deleting a group).
 - **Shared computers**: the browser's offline cache keeps a previous account's data on that device until site
   data is cleared (never visible to another account - paths and rules differ - but it is on the disk).
-- The household screen still shows a "Payment method" field (Cash) and a few household-era labels inside a group.
+- No payment methods: there is no way to add any, so the field is hidden and nothing is recorded.
 - Person colours still special-case the names "Yash"/"Kruti" (cosmetic only).

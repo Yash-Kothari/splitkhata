@@ -1,7 +1,7 @@
 # Splitkhata: how we build and ship
 
 The working rules for this project, written from what the repo and our history
-actually do. Versions are those in `mobile/package.json` at **v3.28.0**. When a
+actually do. Versions are those in `mobile/package.json` at **v3.38.1**. When a
 rule here and the code disagree, the code is right: fix this page.
 
 ---
@@ -498,4 +498,7 @@ local testing predicted.
 - Firestore gotcha: a listener inside a group started before the server has the group doc is rejected and dropped
   for good - wait for `pending` to clear (see `subscribeToMyGroups`, `usePersonalBalances`).
 - People are identified across groups by **email**; entries still store the member's **name**, so the balance engine
-  is shared with the admin app. `computePairwiseDebts` / `computePersonalBalances` (lib/utils.js) add balances up.
+  is shared with the admin app, and a group never holds two of the same name (`uniqueMemberName`).
+- The Personal tab and a group's own screen must never disagree: both use `computeSettlements` with `keepOrder`,
+  and a Personal-tab payment is saved inside the groups it pays off (`planPersonalSettlement`), never only in the
+  one-to-one ledger. Wording that differs between editions goes through `lib/edition.js` (`LEDGER_NAME`, `FEATURES`).

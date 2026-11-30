@@ -1,4 +1,4 @@
-import { FEATURES } from '../lib/edition';
+import { FEATURES, LEDGER_NAME } from '../lib/edition';
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Modal, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -108,7 +108,8 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
       router.push('/travel');
     } else {
       setPendingJump({ ledger: 'household', monthKey: getMonthKey(entry.date), entryId: entry.id });
-      router.push('/household');
+      // The shared edition shows this ledger inside the open group.
+      router.push(FEATURES.groups ? '/groups' : '/household');
     }
     setTerm('');
     clearFilters();
@@ -127,7 +128,7 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
             <TextInput
               value={term}
               onChangeText={setTerm}
-              placeholder="Search all entries - any ledger, any trip..."
+              placeholder={FEATURES.travel ? 'Search all entries - any ledger, any trip...' : "Search this group's entries..."}
               autoFocus
               className="flex-1 font-body text-sm text-ink"
               style={{ outlineStyle: 'none' }}
@@ -145,9 +146,11 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
               <View className="w-[calc(50%-4px)]">
                 <PickerField label="Category" value={categoryFilter || 'Any category'} options={['Any category', ...categoryOptions]} onChange={(v) => setCategoryFilter(v === 'Any category' ? '' : v)} />
               </View>
-              <View className="w-full">
-                <PickerField label="Payment method" value={paymentMethodFilter || 'Any method'} options={['Any method', ...paymentMethodOptions]} onChange={(v) => setPaymentMethodFilter(v === 'Any method' ? '' : v)} />
-              </View>
+              {FEATURES.cards ? (
+                <View className="w-full">
+                  <PickerField label="Payment Method" value={paymentMethodFilter || 'Any method'} options={['Any method', ...paymentMethodOptions]} onChange={(v) => setPaymentMethodFilter(v === 'Any method' ? '' : v)} />
+                </View>
+              ) : null}
               <View className="w-[calc(50%-4px)]">
                 <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1">From</Text>
                 <DateField value={dateFrom} onChange={setDateFrom} className="font-body-medium text-sm text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper" />
@@ -167,7 +170,7 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
           <ScrollView keyboardShouldPersistTaps="handled">
             {term.trim() === '' && !hasActiveFilters ? (
               <Text className="font-body text-sm text-muted-text text-center px-5 py-8">
-                Start typing, or set a filter above, to search across household and travel expenses.
+                Start typing, or set a filter above, to search {FEATURES.travel ? 'across household and travel expenses' : "this group's expenses"}.
               </Text>
             ) : results.length === 0 ? (
               <Text className="font-body text-sm text-muted-text text-center px-5 py-8">No entries match.</Text>
@@ -189,7 +192,7 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
                         </Text>
                         <View className="px-1.5 py-0.5 rounded bg-ledger-green/15">
                           <Text className="font-body-medium text-2xs text-ledger-green">
-                            {isTravel ? `✈️ ${entry.tripName || 'Travel'}` : '🏠 Household'}
+                            {isTravel ? `✈️ ${entry.tripName || 'Travel'}` : `${FEATURES.groups ? '👥' : '🏠'} ${LEDGER_NAME}`}
                           </Text>
                         </View>
                       </View>

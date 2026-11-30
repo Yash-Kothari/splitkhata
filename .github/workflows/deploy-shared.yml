@@ -1,6 +1,6 @@
 name: Deploy shared edition (Firebase Hosting)
 
-# Manual only. This publishes the SHARED edition (Household only, one private household per Google
+# Manual only. This publishes the SHARED edition (Personal and Groups, for anyone with a Google
 # account) to its OWN Firebase project. It never runs on push and never touches the main site's
 # GitHub Pages deploy (deploy.yml) or the admin Firebase project. Setup: docs/SHARED_EDITION.md.
 on:
@@ -43,6 +43,8 @@ jobs:
           EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.SHARED_FIREBASE_STORAGE_BUCKET }}
           EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.SHARED_FIREBASE_MESSAGING_SENDER_ID }}
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.SHARED_FIREBASE_APP_ID }}
+          # Sign-in from the iPhone Home Screen app (lib/googleRedirect.js). Without it that sign-in never finishes.
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.SHARED_GOOGLE_WEB_CLIENT_ID }}
           EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
 
       - uses: google-github-actions/auth@v3

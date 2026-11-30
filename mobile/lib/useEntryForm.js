@@ -22,6 +22,7 @@ import {
   todayISO,
 } from './utils';
 import { formatCashBreakdown, priceCashPurchase } from './tripCash';
+import { FEATURES } from './edition';
 
 // The state and rules shared by Add Entry and Edit Entry, so the two forms
 // can't drift apart: the same fields, the same defaults logic, the same
@@ -93,9 +94,9 @@ export function useEntryForm({
   );
   // An old entry may have no payment method at all - keep that as-is rather
   // than silently stamping "Cash" on save.
-  const paymentMethod = isEdit
-    ? paymentChoice
-    : [paymentChoice, lastEntry?.paymentMethod].find((m) => m && paymentMethodOptions.includes(m)) || paymentMethodOptions[0] || 'Cash';
+  const addedWith = [paymentChoice, lastEntry?.paymentMethod].find((m) => m && paymentMethodOptions.includes(m)) || paymentMethodOptions[0] || 'Cash';
+  // An edition without payment methods (no way to add any) records none.
+  const paymentMethod = isEdit ? paymentChoice : FEATURES.cards ? addedWith : '';
   const selectedInstrument = instruments.find((i) => i.label === paymentMethod) || null;
 
   const [category, setCategory] = useState(entry?.category ?? (categories[0] || 'Groceries'));

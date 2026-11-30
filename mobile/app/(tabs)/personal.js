@@ -5,8 +5,8 @@ import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
-import { createGroup, addExpenseToGroup } from '../../lib/firebase';
-import { directGroupId, memberNameForEmail, formatCurrency, parseAmountInput, todayISO, isValidISODate } from '../../lib/utils';
+import { createGroup, addExpensesToGroups } from '../../lib/firebase';
+import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
@@ -29,11 +29,11 @@ function Summary({ owedToMe, iOwe, net }) {
       </Text>
       <View className="flex-row mt-3" style={{ gap: 12 }}>
         <View className="flex-1 rounded-xl border border-ink/10 bg-paper px-3 py-2">
-          <Text className="font-body text-2xs text-muted-text">You are owed</Text>
+          <Text className="font-body text-2xs text-muted-text">You Are Owed</Text>
           <Text className="font-mono-bold text-sm text-ledger-green">{formatCurrency(owedToMe)}</Text>
         </View>
         <View className="flex-1 rounded-xl border border-ink/10 bg-paper px-3 py-2">
-          <Text className="font-body text-2xs text-muted-text">You owe</Text>
+          <Text className="font-body text-2xs text-muted-text">You Owe</Text>
           <Text className="font-mono-bold text-sm text-stamp-red">{formatCurrency(iOwe)}</Text>
         </View>
       </View>
@@ -41,7 +41,7 @@ function Summary({ owedToMe, iOwe, net }) {
   );
 }
 
-function PersonRow({ person, onSettle, onAddExpense, directReady }) {
+function PersonRow({ person, directId, onSettle, onAddExpense, directReady }) {
   const [open, setOpen] = useState(false);
   const [settling, setSettling] = useState(false);
   const [amount, setAmount] = useState('');
@@ -50,6 +50,15 @@ function PersonRow({ person, onSettle, onAddExpense, directReady }) {
   const [saving, setSaving] = useState(false);
   const owes = person.net > 0;
   const settled = person.net === 0;
+  const hasOpenGroups = person.perGroup.some((g) => g.net !== 0);
+  // Owing in one group what is owed in another: nothing to pay, but each group still shows its debt.
+  const cancelsOut = settled && hasOpenGroups;
+  const placeName = (groupId) => {
+    const group = person.perGroup.find((g) => g.groupId === groupId);
+    return !group || group.kind === 'direct' ? 'Directly' : group.groupName;
+  };
+  const paying = cancelsOut ? 0 : parseAmountInput(amount) || 0;
+  const plan = settling && (cancelsOut || paying > 0) ? planPersonalSettlement(person, paying, directId) : [];
 
   function startSettle() {
     setAmount(String(Math.abs(person.net)));
@@ -59,15 +68,14 @@ function PersonRow({ person, onSettle, onAddExpense, directReady }) {
   }
 
   async function handleSave() {
-    const parsed = parseAmountInput(amount);
-    if (!parsed || parsed <= 0) return notify('Enter an amount', 'Type how much was paid.');
-    if (!isValidISODate(date)) return notify('Check the date', 'Pick a valid date.');
+    if (!cancelsOut && !(paying > 0)) return notify('Check the Amount', 'Type how much was paid.');
+    if (!isValidISODate(date)) return notify('Check the Date', 'Pick a valid date.');
     setSaving(true);
     try {
-      await onSettle(person, parsed, date, note.trim());
+      await onSettle(person, paying, date, note.trim());
       setSettling(false);
     } catch (err) {
-      notify('Could not save', err?.message || String(err));
+      notify('Could Not Save', err?.message || String(err));
     } finally {
       setSaving(false);
     }
@@ -83,16 +91,21 @@ function PersonRow({ person, onSettle, onAddExpense, directReady }) {
           <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>{person.name}</Text>
           <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>{person.email}</Text>
         </View>
-        <Text className={`font-mono-bold text-sm ${settled ? 'text-muted-text' : owes ? 'text-ledger-green' : 'text-stamp-red'}`}>
-          {settled ? 'settled up' : owes ? `owes you ${formatCurrency(person.net)}` : `you owe ${formatCurrency(-person.net)}`}
-        </Text>
+        {settled ? (
+          <Text className="font-body text-xs text-muted-text ml-3">settled up</Text>
+        ) : (
+          <View className="items-end ml-3">
+            <Text className="font-body text-2xs text-muted-text">{owes ? 'owes you' : 'you owe'}</Text>
+            <Text className={`font-mono-bold text-sm ${owes ? 'text-ledger-green' : 'text-stamp-red'}`}>{formatCurrency(Math.abs(person.net))}</Text>
+          </View>
+        )}
       </Pressable>
 
       {open ? (
         <View className="px-3.5 pb-3 pt-1 border-t border-ink/10">
           {person.perGroup.map((g) => (
-            <View key={g.groupId} className="flex-row justify-between py-1">
-              <Text className="font-body text-xs text-muted-text" numberOfLines={1}>{g.kind === 'direct' ? 'Directly' : g.groupName}</Text>
+            <View key={g.groupId} className="flex-row justify-between py-1" style={{ gap: 12 }}>
+              <Text className="font-body text-xs text-muted-text flex-1" numberOfLines={1}>{g.kind === 'direct' ? 'Directly' : g.groupName}</Text>
               <Text className={`font-mono-medium text-xs ${g.net === 0 ? 'text-muted-text' : g.net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
                 {g.net === 0 ? 'settled' : g.net > 0 ? `owes you ${formatCurrency(g.net)}` : `you owe ${formatCurrency(-g.net)}`}
               </Text>
@@ -102,23 +115,32 @@ function PersonRow({ person, onSettle, onAddExpense, directReady }) {
           {settling ? (
             <View className="mt-3">
               <Text className="font-body text-xs text-muted-text mb-2">
-                {owes ? `${person.name} paid you back.` : `You paid ${person.name} back.`} This records a payment, not an expense.
+                {cancelsOut
+                  ? 'What you owe each other cancels out across groups. This marks each group settled; no money changes hands.'
+                  : `${owes ? `${person.name} paid you back.` : `You paid ${person.name} back.`} This records a payment, not an expense, in the groups it pays off.`}
               </Text>
               <View className="flex-row" style={{ gap: 8 }}>
-                <View className="flex-1">
-                  <Text className={label}>Amount (₹)</Text>
-                  <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" className={input} />
-                </View>
+                {cancelsOut ? null : (
+                  <View className="flex-1">
+                    <Text className={label}>Amount (₹)</Text>
+                    <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" className={input} />
+                  </View>
+                )}
                 <View className="flex-1">
                   <Text className={label}>Date</Text>
                   <DateField value={date} onChange={setDate} className={input} />
                 </View>
               </View>
-              <Text className={`${label} mt-2`}>Note (optional)</Text>
+              <Text className={`${label} mt-2`}>Note (Optional)</Text>
               <TextInput value={note} onChangeText={setNote} placeholder="UPI, cash..." className={input} />
+              {plan.map((line) => (
+                <Text key={line.groupId} className="font-body text-xs text-muted-text mt-1.5">
+                  {placeName(line.groupId)}: {line.theyPaid ? `${person.name} pays you` : `you pay ${person.name}`} {formatCurrency(line.amount)}
+                </Text>
+              ))}
               <View className="flex-row gap-2 mt-3">
                 <Pressable onPress={handleSave} disabled={saving} className="px-4 py-2.5 rounded-lg bg-ledger-green disabled:opacity-50">
-                  <Text className="font-body-semibold text-xs text-white">{saving ? 'Saving...' : 'Record payment'}</Text>
+                  <Text className="font-body-semibold text-xs text-white">{saving ? 'Saving...' : cancelsOut ? 'Mark Settled' : 'Record Payment'}</Text>
                 </Pressable>
                 <Pressable onPress={() => setSettling(false)} className="px-4 py-2.5 rounded-lg border border-ink/15">
                   <Text className="font-body-semibold text-xs text-muted-text">Cancel</Text>
@@ -127,13 +149,13 @@ function PersonRow({ person, onSettle, onAddExpense, directReady }) {
             </View>
           ) : (
             <View className="flex-row gap-2 mt-3">
-              {!settled ? (
+              {hasOpenGroups ? (
                 <Pressable onPress={startSettle} className="px-3.5 py-2 rounded-lg bg-ledger-green">
-                  <Text className="font-body-semibold text-xs text-white">Settle up</Text>
+                  <Text className="font-body-semibold text-xs text-white">Settle Up</Text>
                 </Pressable>
               ) : null}
               <Pressable onPress={() => onAddExpense(person)} className="px-3.5 py-2 rounded-lg border border-ink/15">
-                <Text className="font-body-semibold text-xs text-ink">{directReady ? 'Add expense' : 'Add expense together'}</Text>
+                <Text className="font-body-semibold text-xs text-ink">{directReady ? 'Add Expense' : 'Add Expense Together'}</Text>
               </Pressable>
             </View>
           )}
@@ -171,14 +193,15 @@ function PersonalScreen() {
       return { id, myName: memberNameForEmail(docs, me) || myNameAnywhere(), theirName: memberNameForEmail(docs, otherEmail) || otherName };
     }
     const mine = myNameAnywhere();
+    const theirs = uniqueMemberName(otherName, [mine]);
     await createGroup({
       id,
       kind: 'direct',
-      name: `${mine} & ${otherName}`,
+      name: `${mine} & ${theirs}`,
       owner: { uid: user.uid, email: me, name: mine },
-      others: [{ name: otherName, email: otherEmail }],
+      others: [{ name: theirs, email: otherEmail }],
     });
-    return { id, myName: mine, theirName: otherName };
+    return { id, myName: mine, theirName: theirs };
   }
 
   async function handleAddPerson() {
@@ -192,7 +215,7 @@ function PersonalScreen() {
       selectGroup(id);
       router.push('/groups');
     } catch (err) {
-      notify('Could not add', err?.message || 'Something went wrong.');
+      notify('Could Not Add', err?.message || 'Something went wrong.');
     } finally {
       setAdding(false);
     }
@@ -204,26 +227,38 @@ function PersonalScreen() {
       selectGroup(id);
       router.push('/groups');
     } catch (err) {
-      notify('Could not open', err?.message || 'Something went wrong.');
+      notify('Could Not Open', err?.message || 'Something went wrong.');
     }
   }
 
-  // Recording a payment goes in the one-to-one ledger with that person; balances add up across ledgers,
-  // so it reduces what they owe you (or you owe them) overall.
+  // The payment is entered in the groups it pays off (planPersonalSettlement), so each group's balance
+  // changes with it and the same debt can't be settled a second time there.
   async function handleSettle(person, amount, date, note) {
-    const { id, myName, theirName } = await ensureDirect(person.email, person.name);
-    const theyPaid = person.net > 0;
-    await addExpenseToGroup(id, {
-      amount,
-      payer: theyPaid ? theirName : myName,
-      owedBy: theyPaid ? myName : theirName,
-      splitType: 'settlement',
-      split: true,
-      category: 'Settlement',
-      note,
-      date,
-      ledger: 'household',
+    const directId = directGroupId(me, person.email);
+    const plan = planPersonalSettlement(person, amount, directId);
+    const direct = plan.some((line) => line.groupId === directId) ? await ensureDirect(person.email, person.name) : null;
+    const partOf = plan.length > 1 && amount > 0 ? `Part of a ${formatCurrency(amount)} payment` : '';
+    const lines = plan.map((line) => {
+      const docs = groupData[line.groupId]?.memberDocs;
+      const myName = line.groupId === directId ? direct.myName : memberNameForEmail(docs, me);
+      const theirName = line.groupId === directId ? direct.theirName : memberNameForEmail(docs, person.email);
+      return {
+        groupId: line.groupId,
+        entry: {
+          amount: line.amount,
+          payer: line.theyPaid ? theirName : myName,
+          owedBy: line.theyPaid ? myName : theirName,
+          splitType: 'settlement',
+          split: true,
+          category: 'Settlement',
+          note: [note, partOf].filter(Boolean).join(' · '),
+          date,
+          ledger: 'household',
+        },
+      };
     });
+    // Not awaited: offline it is queued, and the form must not sit waiting for a connection.
+    addExpensesToGroups(lines).catch((err) => notify('Could Not Save', err?.message || String(err)));
   }
 
   return (
@@ -247,6 +282,7 @@ function PersonalScreen() {
                   <PersonRow
                     key={p.email}
                     person={p}
+                    directId={directGroupId(me, p.email)}
                     onSettle={handleSettle}
                     onAddExpense={handleAddExpense}
                     directReady={(groups || []).some((g) => g.id === directGroupId(me, p.email))}
@@ -256,7 +292,7 @@ function PersonalScreen() {
             </Card>
 
             <Card className="px-4 py-4">
-              <Text className="font-display text-lg text-ink mb-1">Split with someone</Text>
+              <Text className="font-display text-lg text-ink mb-1">Split with Someone</Text>
               <Text className="font-body text-xs text-muted-text mb-3">
                 Add a person by Gmail to keep a one-to-one tab with them, outside any group. They need to sign in with that Google account to see it.
               </Text>

@@ -14,6 +14,9 @@
 export const EDITION = process.env.EXPO_PUBLIC_EDITION === 'shared' ? 'shared' : 'admin';
 export const IS_SHARED_EDITION = EDITION === 'shared';
 
+// What the screens call the ledger that household.js shows: in the shared edition it is the open group.
+export const LEDGER_NAME = IS_SHARED_EDITION ? 'Group' : 'Household';
+
 export const FEATURES = {
   travel: !IS_SHARED_EDITION,
   cards: !IS_SHARED_EDITION,

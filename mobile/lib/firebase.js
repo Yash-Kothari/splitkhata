@@ -41,6 +41,7 @@ import {
   DEFAULT_CATEGORIES as CATEGORIES,
   DEFAULT_TRAVEL_CATEGORIES as TRAVEL_CATEGORIES,
   DEFAULT_PERSONS as PERSONS,
+  uniqueMemberName,
   DEFAULT_CURRENCIES as CURRENCIES,
   DEFAULT_PAYMENT_METHODS as PAYMENT_METHODS,
   normalizeLedger,
@@ -380,6 +381,9 @@ export async function createGroup({ name, kind = 'group', owner, others = [], id
     if (!people.some((p) => p.email === email)) people.push({ name: String(o.name || '').trim() || email.split('@')[0], email });
   }
   if (people.length > MAX_GROUP_MEMBERS) throw new Error(`A group can have at most ${MAX_GROUP_MEMBERS} people.`);
+  people.forEach((p, i) => {
+    p.name = uniqueMemberName(p.name, people.slice(0, i).map((other) => other.name));
+  });
   const groupRef = id ? doc(dbInstance, 'groups', id) : doc(collection(dbInstance, 'groups'));
   await track(
     setDoc(groupRef, { ownerUid: owner.uid, memberEmails: people.map((p) => p.email), name: String(name).trim(), kind, createdAt: serverTimestamp() }),
@@ -403,7 +407,15 @@ export async function addGroupMember({ name, email }) {
     if (emails.length >= MAX_GROUP_MEMBERS) throw new Error(`A group can have at most ${MAX_GROUP_MEMBERS} people.`);
     tx.update(ref, { memberEmails: [...emails, clean] });
   });
-  await setDoc(doc(col('members'), clean), { name: String(name || '').trim() || clean.split('@')[0], email: clean, createdAt: serverTimestamp() }, { merge: true });
+  await addMemberDocIfMissing(clean, String(name || '').trim() || clean.split('@')[0]);
+}
+
+// The person record for an email in the open group. One that exists is never renamed (past entries carry
+// that name), and a new one never takes a name already in use.
+async function addMemberDocIfMissing(email, name) {
+  const people = (await getDocs(col('members'))).docs.map((d) => d.data());
+  if (people.some((p) => p.email === email)) return;
+  await setDoc(doc(col('members'), email), { name: uniqueMemberName(name, people.map((p) => p.name)), email, createdAt: serverTimestamp() });
 }
 
 // A non-owner leaves the open group. Their name stays on past entries, so balances still add up.
@@ -424,11 +436,8 @@ export async function renameGroup(name) {
 // creation was interrupted, or one they were added to by someone else).
 export async function ensureOwnMemberDoc(user) {
   const email = String(user.email).toLowerCase();
-  const ref = doc(col('members'), email);
-  const existing = await getDoc(ref);
-  if (existing.exists()) return;
   const first = (user.displayName || email.split('@')[0]).trim().split(/\s+/)[0];
-  await setDoc(ref, { name: first.charAt(0).toUpperCase() + first.slice(1), email, createdAt: serverTimestamp() });
+  await addMemberDocIfMissing(email, first.charAt(0).toUpperCase() + first.slice(1));
 }
 
 // Read-only listeners on a specific group (not necessarily the open one) - the Personal tab adds up
@@ -437,12 +446,17 @@ export function subscribeToGroupExpenses(groupId, onData, onError) {
   const q = query(col('expenses', groupId), where('ledger', '==', 'household'), orderBy('date', 'desc'));
   return onSnapshot(q, (snapshot) => onData(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
 }
+// Same order as the open group's own list (subscribeToMembers): who is matched with whom depends on it.
 export function subscribeToGroupMembers(groupId, onData, onError) {
-  return onSnapshot(col('members', groupId), (snapshot) => onData(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  const q = query(col('members', groupId), orderBy('createdAt', 'asc'));
+  return onSnapshot(q, (snapshot) => onData(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
 }
-export async function addExpenseToGroup(groupId, entry) {
-  const docRef = await track(addDoc(col('expenses', groupId), { ...entry, createdAt: serverTimestamp() }), 'Could not save entry');
-  return docRef.id;
+// One payment recorded across several groups (the Personal tab's Settle Up), all or nothing.
+// lines: [{ groupId, entry }].
+export async function addExpensesToGroups(lines) {
+  const batch = writeBatch(dbInstance);
+  lines.forEach(({ groupId, entry }) => batch.set(doc(col('expenses', groupId)), { ...entry, createdAt: serverTimestamp() }));
+  await track(batch.commit(), 'Could not record the payment');
 }
 
 export function subscribeToAuth(callback) {

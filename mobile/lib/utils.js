@@ -456,31 +456,6 @@ export function directGroupId(emailA, emailB) {
   return `direct~${a}~${b}`;
 }
 
-// Who owes whom, exactly (Splitwise's "friend balance"): for every split entry, each person who shared
-// it owes the payer their part. Same classification as computeBalance/computeSettlements, so a group's
-// own screen and the Personal tab can't disagree. Result: { debtor: { creditor: paise } } - shared splits
-// are fractional paise here; callers round once, at the end.
-export function computePairwiseDebts(entries, members) {
-  const debts = {};
-  const add = (debtor, creditor, paise) => {
-    if (!paise || debtor === creditor) return;
-    debts[debtor] = debts[debtor] || {};
-    debts[debtor][creditor] = (debts[debtor][creditor] || 0) + paise;
-  };
-  for (const entry of entries || []) {
-    if (!entry || !entry.split) continue;
-    const c = classifyEntryForBalance(entry, members);
-    if (c.skip) continue;
-    if (c.kind === 'shared') {
-      const share = c.valuePaise / c.splitSet.length;
-      c.splitSet.forEach((m) => add(m, c.payer, share));
-    } else {
-      Object.entries(c.debits).forEach(([m, paise]) => add(m, c.payer, paise));
-    }
-  }
-  return debts;
-}
-
 // The member (by name) a signed-in email is, in one group's member docs ({ name, email }).
 export function memberNameForEmail(memberDocs, email) {
   const lower = String(email || '').toLowerCase();
@@ -499,8 +474,9 @@ export function groupDisplayName(group, myEmail, memberDocs) {
 
 /**
  * The Personal tab: your net position with every person you share a group with, added up across all of
- * them. groupsData: [{ id, name, kind, entries, memberDocs }]. Amounts are rupees; positive means they
- * owe you, negative means you owe them.
+ * them. Each group counts exactly as its own screen lists it (computeSettlements, in member order), so
+ * the two can't disagree. groupsData: [{ id, name, kind, entries, memberDocs }], memberDocs oldest first.
+ * Amounts are rupees; positive means they owe you, negative means you owe them.
  * @param {Array<{id: string, name?: string, kind?: string, entries: any[], memberDocs: Array<{name?: string, email?: string}>}>} groupsData
  * @param {string} myEmail
  */
@@ -511,11 +487,15 @@ export function computePersonalBalances(groupsData, myEmail) {
     const docs = (g.memberDocs || []).filter((m) => m.name);
     const mine = docs.find((m) => String(m.email || '').toLowerCase() === me);
     if (!mine) continue;
-    const debts = computePairwiseDebts(g.entries || [], docs.map((m) => m.name));
+    const lines = computeSettlements(g.entries || [], 'household', docs.map((m) => m.name), 'amount', { keepOrder: true });
     for (const other of docs) {
       const otherEmail = String(other.email || '').toLowerCase();
       if (!otherEmail || otherEmail === me) continue;
-      const paise = Math.round((debts[other.name]?.[mine.name] || 0) - (debts[mine.name]?.[other.name] || 0));
+      const paise = lines.reduce((sum, line) => {
+        if (line.debtor === other.name && line.creditor === mine.name) return sum + toPaise(line.amount);
+        if (line.debtor === mine.name && line.creditor === other.name) return sum - toPaise(line.amount);
+        return sum;
+      }, 0);
       const entry = byEmail.get(otherEmail) || { email: otherEmail, name: other.name, paise: 0, perGroup: [] };
       entry.paise += paise;
       entry.perGroup.push({ groupId: g.id, groupName: g.name || '', kind: g.kind || 'group', net: paise / 100 });
@@ -528,6 +508,50 @@ export function computePersonalBalances(groupsData, myEmail) {
   const owedToMe = people.reduce((sum, p) => sum + (p.net > 0 ? p.net : 0), 0);
   const iOwe = people.reduce((sum, p) => sum + (p.net < 0 ? -p.net : 0), 0);
   return { people, owedToMe, iOwe, net: owedToMe - iOwe };
+}
+
+/**
+ * Where a payment made from the Personal tab has to be recorded: in the groups it pays off, so each
+ * group's own balance changes with it. Paying the whole balance (or more) clears every group, including
+ * ones where the debt runs the other way, and anything extra goes in the one-to-one ledger. A part
+ * payment goes to the groups owing in that direction, largest first. The lines always add up to `amount`
+ * in the direction of the balance.
+ * @param {{ net: number, perGroup: Array<{ groupId: string, net: number }> }} person net > 0: they owe you
+ * @param {number} amount rupees actually paid (0 when the groups cancel each other out)
+ * @param {string} directId the one-to-one ledger with this person (it need not exist yet)
+ * @returns {Array<{ groupId: string, amount: number, theyPaid: boolean }>}
+ */
+export function planPersonalSettlement(person, amount, directId) {
+  // Paise, signed: positive is money from them to you.
+  const open = person.perGroup.map((g) => ({ groupId: g.groupId, paise: toPaise(g.net) })).filter((g) => g.paise);
+  const total = open.reduce((sum, g) => sum + g.paise, 0);
+  const way = Math.sign(total) || 1;
+  let left = toPaise(amount);
+  const record = new Map();
+  if (left >= Math.abs(total)) {
+    open.forEach((g) => record.set(g.groupId, g.paise));
+    record.set(directId, (record.get(directId) || 0) + way * (left - Math.abs(total)));
+  } else {
+    open
+      .filter((g) => Math.sign(g.paise) === way)
+      .sort((a, b) => Math.abs(b.paise) - Math.abs(a.paise) || a.groupId.localeCompare(b.groupId))
+      .forEach((g) => {
+        const part = Math.min(left, Math.abs(g.paise));
+        record.set(g.groupId, way * part);
+        left -= part;
+      });
+  }
+  return [...record].filter(([, paise]) => paise).map(([groupId, paise]) => ({ groupId, amount: Math.abs(paise) / 100, theyPaid: paise > 0 }));
+}
+
+// A name nobody else in the group has: entries record people by name, so two people sharing one would
+// share one balance. "Raj" becomes "Raj 2".
+export function uniqueMemberName(name, takenNames = []) {
+  const taken = new Set(takenNames.map((n) => String(n || '').trim().toLowerCase()));
+  const base = String(name || '').trim();
+  let candidate = base;
+  for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) candidate = `${base} ${n}`;
+  return candidate;
 }
 
 // Entries the balance maths had to leave out, and why - surfaced in the UI
@@ -550,8 +574,9 @@ export function findBalanceIssues(entries, members) {
  * @param {'household'|'travel'} ledger
  * @param {string[]} dynamicMembers
  * @param {string} valueField
+ * @param {{ keepOrder?: boolean }} [options] see computeSettlements
  */
-export function computeBalance(entries = [], ledger, dynamicMembers = DEFAULT_PERSONS, valueField = 'amount') {
+export function computeBalance(entries = [], ledger, dynamicMembers = DEFAULT_PERSONS, valueField = 'amount', { keepOrder = false } = {}) {
   const members = dynamicMembers && dynamicMembers.length > 0 ? dynamicMembers : DEFAULT_PERSONS;
   const { netByMemberScaled, scale } = computeNetByMemberScaled(entries, ledger, members, valueField);
 
@@ -564,7 +589,7 @@ export function computeBalance(entries = [], ledger, dynamicMembers = DEFAULT_PE
     const p0NetScaled = netByMemberScaled[members[0]];
     const p1NetScaled = netByMemberScaled[members[1]];
 
-    if (p0NetScaled === 0) {
+    if (keepOrder ? Math.abs(p0NetScaled) < scale : p0NetScaled === 0) {
       return { status: 'settled', amount: 0, debtor: null, creditor: null };
     }
 
@@ -588,7 +613,7 @@ export function computeBalance(entries = [], ledger, dynamicMembers = DEFAULT_PE
   // 3+ members: the largest single transfer from computeSettlements. The
   // largest creditor's whole net used to be reported as one debt, which
   // overstated it whenever more than one person owed them.
-  const [first] = computeSettlements(entries, ledger, members, valueField);
+  const [first] = computeSettlements(entries, ledger, members, valueField, { keepOrder });
   if (!first) return { status: 'settled', amount: 0, debtor: null, creditor: null };
   return { status: 'owes', amount: first.amount, debtor: first.debtor, creditor: first.creditor };
 }
@@ -602,7 +627,18 @@ export function computeBalance(entries = [], ledger, dynamicMembers = DEFAULT_PE
 // repeatedly match whoever currently owes the most against whoever is
 // currently owed the most. For exactly 2 members this always produces the
 // same single settlement (or none) as computeBalance.
-export function computeSettlements(entries = [], ledger, dynamicMembers = DEFAULT_PERSONS, valueField = 'amount') {
+//
+// `keepOrder` (shared edition) matches people in member order instead of by amount, and leaves out
+// anything under one paisa. Paying any line then removes exactly that line and changes no other, which
+// the Personal tab needs: by amount, a payment can re-sort the list and bring the same two people back.
+/**
+ * @param {Entry[]} entries
+ * @param {'household'|'travel'} ledger
+ * @param {string[]} dynamicMembers
+ * @param {string} valueField
+ * @param {{ keepOrder?: boolean }} [options]
+ */
+export function computeSettlements(entries = [], ledger, dynamicMembers = DEFAULT_PERSONS, valueField = 'amount', { keepOrder = false } = {}) {
   const members = dynamicMembers && dynamicMembers.length > 0 ? dynamicMembers : DEFAULT_PERSONS;
   const { netByMemberScaled, scale } = computeNetByMemberScaled(entries, ledger, members, valueField);
 
@@ -613,8 +649,10 @@ export function computeSettlements(entries = [], ledger, dynamicMembers = DEFAUL
     if (net > 0) creditors.push({ member: m, amount: net });
     else if (net < 0) debtors.push({ member: m, amount: -net });
   }
-  creditors.sort((a, b) => b.amount - a.amount);
-  debtors.sort((a, b) => b.amount - a.amount);
+  if (!keepOrder) {
+    creditors.sort((a, b) => b.amount - a.amount);
+    debtors.sort((a, b) => b.amount - a.amount);
+  }
 
   const settlements = [];
   let ci = 0;
@@ -623,7 +661,7 @@ export function computeSettlements(entries = [], ledger, dynamicMembers = DEFAUL
     const c = creditors[ci];
     const d = debtors[di];
     const transfer = Math.min(c.amount, d.amount);
-    if (transfer > 0) {
+    if (keepOrder ? transfer >= scale : transfer > 0) {
       settlements.push({ debtor: d.member, creditor: c.member, amount: transfer / (100 * scale) });
     }
     c.amount -= transfer;

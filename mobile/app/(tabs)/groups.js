@@ -99,7 +99,7 @@ function GroupList() {
       setName('');
       selectGroup(id);
     } catch (err) {
-      notify('Could not create the group', err?.message || 'Something went wrong.');
+      notify('Could Not Create the Group', err?.message || 'Something went wrong.');
     } finally {
       setCreating(false);
     }
@@ -112,9 +112,9 @@ function GroupList() {
         <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
           <View className="px-4" style={{ gap: 12 }}>
             <Card className="px-4 py-4">
-              <Text className="font-display text-lg text-ink mb-1">Start a group</Text>
+              <Text className="font-display text-lg text-ink mb-1">Start a Group</Text>
               <Text className="font-body text-xs text-muted-text mb-3">A flat, a trip, a dinner - anything you split with other people. You add them next.</Text>
-              <Text className={label}>Group name</Text>
+              <Text className={label}>Group Name</Text>
               <View className="flex-row gap-2">
                 <TextInput value={name} onChangeText={setName} placeholder="e.g. Flat 4B, Goa trip" className={`${input} flex-1`} />
                 <Pressable onPress={handleCreate} disabled={creating || !name.trim()} className="h-11 px-5 rounded-xl bg-ledger-green items-center justify-center disabled:opacity-50">
@@ -124,7 +124,7 @@ function GroupList() {
             </Card>
 
             <Card className="px-4 py-4">
-              <Text className="font-display text-lg text-ink mb-2">Your groups</Text>
+              <Text className="font-display text-lg text-ink mb-2">Your Groups</Text>
               {groups === null ? (
                 <Text className="font-body text-sm text-muted-text">Loading...</Text>
               ) : shared.length === 0 ? (
