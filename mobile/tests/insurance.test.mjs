@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonthsISO, nextDue, premiumsLeft, summariseInsurance, checkPolicy } from '../lib/insurance.js';
+import { addMonthsISO, nextDue, premiumsLeft, summariseInsurance, upcomingPremiums, checkPolicy } from '../lib/insurance.js';
 
 test('the next premium date rolls forward and keeps month ends', () => {
   assert.equal(addMonthsISO('2026-01-31', 1), '2026-02-28');
@@ -35,4 +35,18 @@ test('premiums stop after the last one', () => {
   const draft = { premium: '10', due: '2026-12-30' };
   assert.equal(checkPolicy({ ...draft, until: '2026-12-01' }).ok, false);
   assert.equal(checkPolicy({ ...draft, until: '' }).item.until, undefined);
+});
+
+test('upcomingPremiums gives the soonest due, all that share the date, and nothing once paid up', () => {
+  const items = [
+    { id: 'a', owner: 'Yash', premium: 1, frequency: 'yearly', due: '2027-02-01' },
+    { id: 'b', owner: 'Yash', premium: 2, frequency: 'quarterly', due: '2026-12-30' },
+    { id: 'c', owner: 'Kruti', premium: 3, frequency: 'yearly', due: '2026-12-30' },
+    { id: 'd', owner: 'Yash', premium: 4, frequency: 'yearly', due: '2020-01-01', until: '2021-01-01' },
+  ];
+  const today = '2026-11-30';
+  assert.deepEqual(upcomingPremiums({ items, today }).map((p) => [p.id, p.days]), [['b', 30], ['c', 30]]);
+  assert.deepEqual(upcomingPremiums({ items, owner: 'Yash', today }).map((p) => p.id), ['b']);
+  assert.deepEqual(upcomingPremiums({ items: [items[3]], today }), []);
+  assert.deepEqual(upcomingPremiums({ today }), []);
 });

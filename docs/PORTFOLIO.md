@@ -255,6 +255,9 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
   after which it costs nothing. Policy numbers are not stored.
 
+Overview shows a **Next Premium Due** card (`upcomingPremiums`) under the summary: the soonest premium, with every policy
+due that day, its amount and the days left (red within 14). It is not drawn once no premium is left.
+
 ## Backup
 
 Settings -> Export -> Full Backup includes the `portfolio` collection apart from fund prices, which can be fetched again.
