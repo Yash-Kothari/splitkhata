@@ -19,6 +19,7 @@ Folio numbers and PAN are never stored; only fund id, units and average cost.
 | `targets` | `{ mix: { equity, international, debt, gold } \| null, slabPct }`, set in Settings |
 | `limits` | `{ items: [{ id, metric: 'adani'\|'amc'\|'category'\|'stock'\|'fund', name?, max }] }`, the concentration caps you saved |
 | `networth` | `{ items: [...], log: { 'YYYY-MM-DD': { [owner]: total } } }`, the hand-kept balances (see Net worth) |
+| `crypto` | `{ people: { [owner]: { asOf, usdtInr, items } } }`, coins on an exchange (see Crypto) |
 | `overlap` | `{ asOf, asOfDate: 'YYYY-MM-DD', holdings: { [holdingsKey]: { [stock]: weightPct } }, names, groups: { adani: [...] }, futures }` |
 | `snap_<date>_<source>[_<Owner>]` | one snapshot: `{ date, source: 'kite'\|'cas'\|'kite_stocks'\|'manual', owner?, positions: { [fundKey]: { units, avgCost } } }`. Yash's keep the plain id; anyone else's carries their name so two people's imports on one day never overwrite each other |
 | `trade_<date>_<id>` | a purchase or sale you recorded by hand: `{ fundKey, kind: 'buy'\|'sell', date, units, amount }` |
@@ -211,6 +212,28 @@ of the people in view is left out of their combined line.
 Ready money (liquid, overnight and money market funds, plus Savings balances) divided by the average Household spend of the
 last 3, 6 or 12 full months (`lib/emergencyCover.js`). For one person it is their share of the entries and their own money.
 Loan repayments from Net Worth can be added, for when they are not recorded as expenses. Trips are not counted.
+
+## Crypto
+
+Coins held on an exchange (Binance) are kept apart from the funds and stocks (`lib/crypto.js`, tested in
+`tests/crypto.test.mjs`), so they never enter the mutual-fund P&L, XIRR, tax, overlap, limits or SIP figures. They are
+counted in **Net Worth** (its own Crypto part) and shown as a **Crypto** card on Overview, with a Crypto line and a
+With Crypto total under the summary. The headline Current Value, Total P&L and Day Change stay funds and stocks only.
+
+- **Document `crypto`:** `{ people: { [owner]: { asOf, usdtInr, items: [{ asset, qty, priceUsdt, wallets, invested? }] } } }`.
+- **Prices change only on import.** Each import carries every coin's price in USDT; the rupee value of one USDT is in the
+  file or typed in the preview (the last one is filled in). The card says the prices' date and warns after 7 days.
+- **Import file** (Settings -> Portfolio -> Import & Export, made by Claude in `portfolio-private/`):
+  `{ "source": "crypto", "owner": "Yash", "asOf": "YYYY-MM-DD", "usdtInr": 0, "holdings": [{ "asset", "qty", "priceUsdt", "wallet?", "invested?" }] }`
+  (leave `usdtInr` out to type it). It is that person's complete list: a coin missing from it is removed, and one coin in
+  two wallets becomes one line. Invested amounts typed earlier are kept, and the preview asks you to check them where the
+  quantity changed.
+- **Settings -> Portfolio -> Crypto:** the rupee rate and the amount invested in each coin. P&L counts only coins with an
+  amount.
+- **Getting the figures** (a Claude session with Binance's MCP server, `https://agent.binance.com/mcp/agentic`): grant
+  only the Account permission and use read tools only; never trade, transfer or move anything. As seen on 30 Nov 2026 the
+  main account's Spot list was readable (`LD` rows look like Flexible Earn); its Funding, Locked Earn, staking and
+  futures wallets, cost basis, trade history and an INR price were not.
 
 ## P&L views
 

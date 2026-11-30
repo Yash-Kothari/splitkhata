@@ -12,6 +12,8 @@ import { parseImport, diffForPreview, buildImportWrites, DEFAULT_OWNER } from '.
 import { parseTransactions } from '../lib/portfolioLedger';
 import { parseFundInfo } from '../lib/portfolioInsights';
 import PortfolioExtraImport from './PortfolioExtraImport';
+import PortfolioCryptoImport from './PortfolioCryptoImport';
+import { parseCrypto } from '../lib/crypto';
 
 const input = 'font-mono text-xs text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper';
 
@@ -48,7 +50,7 @@ function pickTextFile() {
 
 // Paste what you were given, see exactly what will change, then confirm. This is the only way holdings reach the
 // database: the signed-in user presses Confirm here (see docs/PORTFOLIO.md).
-export default function PortfolioImport({ funds, existing = {}, people = [DEFAULT_OWNER], heldKeys = null, snapshots, navByCode, sipPlan, sipSchedule = null, trades = [], variant = 'settings', onClose }) {
+export default function PortfolioImport({ funds, existing = {}, people = [DEFAULT_OWNER], heldKeys = null, cryptoDoc = null, snapshots, navByCode, sipPlan, sipSchedule = null, trades = [], variant = 'settings', onClose }) {
   const [text, setText] = useState('');
   // null until you tap a name: then the file says whose it is (a setup file names its owner), else the default person.
   const [chosen, setChosen] = useState(null);
@@ -57,7 +59,7 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
   const [imported, setImported] = useState(null);
 
   const today = todayISO();
-  // A transaction history or a fund-details file, told apart by its `source`; anything else is a holdings file.
+  // A transaction history, fund-details or crypto file, told apart by its `source`; anything else is a holdings file.
   const extra = useMemo(() => {
     let json;
     try {
@@ -68,6 +70,7 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
     const list = existing.catalog?.funds || funds;
     if (json?.source === 'transactions') return { kind: 'transactions', parsed: parseTransactions(json, { funds: list, owner: chosen, people, today }) };
     if (json?.source === 'fundinfo') return { kind: 'fundinfo', parsed: parseFundInfo(json, { funds: list }) };
+    if (json?.source === 'crypto') return { kind: 'crypto', parsed: parseCrypto(json, { owner: chosen, people, today }) };
     return null;
   }, [text, existing.catalog, funds, chosen, people, today]);
   const extraPreview = useMemo(
@@ -82,7 +85,7 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
     [text, extra, asOf, funds, existing.catalog, chosen, people, heldKeys, today],
   );
   // A name is highlighted only when it is where the file will go: none while a setup file still needs a person.
-  const shownOwner = chosen || (parsed?.ok ? parsed.payload.owner : parsed?.needsOwner ? null : DEFAULT_OWNER);
+  const shownOwner = chosen || (extra?.kind === 'crypto' && extra.parsed.ok ? extra.parsed.owner : parsed?.ok ? parsed.payload.owner : parsed?.needsOwner ? null : DEFAULT_OWNER);
   const preview = useMemo(() => {
     if (!parsed?.ok) return [];
     const p = parsed.payload;
@@ -135,7 +138,7 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
     <PortfolioShell
       variant={variant}
       title="Update Holdings"
-      subtitle="Paste the setup file the first time, then the holdings, transaction history or fund details file Claude makes. Nothing is saved until you confirm."
+      subtitle="Paste the setup file the first time, then the holdings, transaction history, fund details or crypto file Claude makes. Nothing is saved until you confirm."
     >
       {people.length > 1 ? (
         <View>
@@ -219,7 +222,18 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
         </View>
       ) : null}
 
-      {extra ? (
+      {extra?.kind === 'crypto' ? (
+        <PortfolioCryptoImport
+          key={text}
+          parsed={extra.parsed}
+          doc={cryptoDoc}
+          onDone={(message) => {
+            setImported(message);
+            setText('');
+            setChosen(null);
+          }}
+        />
+      ) : extra ? (
         <PortfolioExtraImport
           kind={extra.kind}
           parsed={extra.parsed}

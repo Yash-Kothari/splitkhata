@@ -50,6 +50,7 @@ import {
   orderBy,
   writeBatch,
   runTransaction,
+  FieldPath,
 } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -918,6 +919,12 @@ export async function savePortfolioNetWorth({ items, log }) {
 // This month's net worth per person, saved by the app as the Portfolio tab is looked at: { owner: { d, v } }.
 export async function savePortfolioNetWorthMonth(month, values) {
   await track(setDoc(docAt('portfolio', 'networth'), { months: { [month]: values } }, { merge: true }), 'Could not save this month’s net worth');
+}
+
+// One person's coins on the exchange, replaced whole; anyone else's stay as they are.
+export async function savePortfolioCrypto(owner, data) {
+  const fields = { mergeFields: [new FieldPath('people', owner), 'updatedAt'] };
+  await track(setDoc(docAt('portfolio', 'crypto'), { people: { [owner]: data }, updatedAt: serverTimestamp() }, fields), 'Could not save the crypto holdings');
 }
 
 // Goals and insurance policies, each one list typed in Settings.

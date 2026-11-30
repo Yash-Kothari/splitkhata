@@ -67,13 +67,14 @@ export function itemValue(item, prices, today) {
   return { value, live, gain, gainPct, estimated: added > 0, stale: daysBetween(item.asOf, today) > (STALE_DAYS[item.kind] || 180) };
 }
 
-// Everything together, for one person or everyone (`owner` null). `rows` are the portfolio's holdings.
-/** @param {{ items?: any[], rows?: any[], owner?: string | null, prices?: Prices, today: string }} input */
-export function computeNetWorth({ items = [], rows = [], owner = null, prices = {}, today }) {
+// Everything together, for one person or everyone (`owner` null). `rows` are the portfolio's holdings, `crypto` one
+// { owner, value } per person (see crypto.js).
+/** @param {{ items?: any[], rows?: any[], crypto?: any[], owner?: string | null, prices?: Prices, today: string }} input */
+export function computeNetWorth({ items = [], rows = [], crypto = [], owner = null, prices = {}, today }) {
   const mine = (x) => !owner || ownerOf(x) === owner;
   const entries = items.filter(mine).map((item) => ({ ...item, ...itemValue(item, prices, today) }));
   const parts = Object.fromEntries(
-    [['funds', 'Mutual Funds'], ['stocks', 'Stocks'], ...KINDS].map(([key, label]) => [key, { key, label: key === 'loan' ? 'Loans' : label, value: 0 }]),
+    [['funds', 'Mutual Funds'], ['stocks', 'Stocks'], ['crypto', 'Crypto'], ...KINDS].map(([key, label]) => [key, { key, label: key === 'loan' ? 'Loans' : label, value: 0 }]),
   );
   const byOwner = {};
   const add = (kind, who, value) => {
@@ -81,6 +82,7 @@ export function computeNetWorth({ items = [], rows = [], owner = null, prices = 
     byOwner[who] = (byOwner[who] || 0) + value;
   };
   for (const r of rows.filter(mine)) add(isStock(r) ? 'stocks' : 'funds', ownerOf(r), r.value || 0);
+  for (const c of crypto.filter(mine)) add('crypto', ownerOf(c), c.value || 0);
   for (const e of entries) add(e.kind, ownerOf(e), e.value);
   const used = Object.values(parts).filter((p) => Math.abs(p.value) >= 0.5);
   const total = used.reduce((a, p) => a + p.value, 0);

@@ -33,13 +33,15 @@ function Tile({ label, amount, pct, stacked }) {
 }
 
 // Headline numbers: what it is worth now, what you put in, and how it did overall and on the last trading day.
-export default function PortfolioSummary({ portfolio, view = null }) {
+export default function PortfolioSummary({ portfolio, view = null, crypto = null }) {
   const { total, byGroup, byKind, byOwner, navDate, rows } = portfolio;
   const hasStocks = byKind?.stocks?.count > 0;
   const people = Object.keys(byOwner || {});
   const { money, hidden, toggle } = usePortfolioPrivacy();
   const { width } = useWindowDimensions();
   const stacked = width < 560;
+  // A percentage for crypto only when it covers every coin listed, so one coin's gain never reads as the whole holding's.
+  const cryptoPct = crypto && !crypto.unknownCost.length ? crypto.pnlPct : null;
   return (
     <Card className="p-4 mb-4">
       <View className="flex-row items-start justify-between gap-2">
@@ -101,6 +103,20 @@ export default function PortfolioSummary({ portfolio, view = null }) {
               <Text className={`font-mono text-xs w-16 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
             </View>
           ))}
+        {crypto?.value >= 1 ? (
+          <View className="border-t border-ink/10 mt-1.5 pt-1.5">
+            <View className="flex-row items-center justify-between gap-3 py-1">
+              <Text className="font-body text-sm text-ink flex-1">Crypto</Text>
+              <Text className="font-mono text-sm text-ink">{money(crypto.value)}</Text>
+              <Text className={`font-mono text-xs w-16 text-right ${gainClass(cryptoPct || 0)}`}>{cryptoPct == null ? '-' : signedPct(cryptoPct)}</Text>
+            </View>
+            <View className="flex-row items-center justify-between gap-3 py-1">
+              <Text className="font-body-semibold text-sm text-ink flex-1">With Crypto</Text>
+              <Text className="font-mono-bold text-sm text-ink">{money(total.value + crypto.value)}</Text>
+              <View className="w-16" />
+            </View>
+          </View>
+        ) : null}
       </View>
     </Card>
   );

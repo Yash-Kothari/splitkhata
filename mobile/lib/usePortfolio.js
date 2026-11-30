@@ -306,6 +306,7 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     targets,
     slabPct,
     netWorthDoc: docs?.networth || null,
+    cryptoDoc: docs?.crypto || null,
     goalsDoc: docs?.goals || null,
     insuranceDoc: docs?.insurance || null,
     allPriced,
