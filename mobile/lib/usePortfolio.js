@@ -309,6 +309,7 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     cryptoDoc: docs?.crypto || null,
     goalsDoc: docs?.goals || null,
     insuranceDoc: docs?.insurance || null,
+    healthDoc: docs?.health || null,
     allPriced,
     assetMix,
     fees,

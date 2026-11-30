@@ -13,6 +13,7 @@ import PortfolioNetWorthEditor from './PortfolioNetWorthEditor';
 import PortfolioGoalsEditor from './PortfolioGoalsEditor';
 import PortfolioInsuranceEditor from './PortfolioInsuranceEditor';
 import PortfolioCryptoEditor from './PortfolioCryptoEditor';
+import PortfolioHealthEditor from './PortfolioHealthEditor';
 import { cryptoByOwner } from '../lib/crypto';
 import { PortfolioLimitsEditor } from './PortfolioLimits';
 import { NavCheckResult } from './PortfolioSyncCard';
@@ -104,6 +105,11 @@ export function PortfolioSettingsInsurance() {
 export function PortfolioSettingsCrypto() {
   const p = usePortfolio({ autoBackfill: false });
   return p.loading ? <Spinner /> : <PortfolioCryptoEditor doc={p.cryptoDoc} />;
+}
+
+export function PortfolioSettingsHealth() {
+  const p = usePortfolio({ autoBackfill: false });
+  return p.loading ? <Spinner /> : <PortfolioHealthEditor doc={p.healthDoc} />;
 }
 
 export function PortfolioSettingsData() {

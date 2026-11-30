@@ -891,6 +891,18 @@ export async function savePortfolioCrypto(owner, data) {
   await track(setDoc(docAt('portfolio', 'crypto'), { people: { [owner]: data }, updatedAt: serverTimestamp() }, fields), 'Could not save the crypto holdings');
 }
 
+// Monthly pay and assumptions for the Health section, replaced whole; the saved months beside them stay.
+export async function savePortfolioHealth({ income, settings }) {
+  const fields = { mergeFields: ['income', 'settings', 'updatedAt'] };
+  await track(setDoc(docAt('portfolio', 'health'), { income, settings, updatedAt: serverTimestamp() }, fields), 'Could not save the settings');
+}
+
+// This month's health scores for one person (or everyone), saved by the app as the section is looked at.
+export async function savePortfolioHealthMonth(month, who, record) {
+  const fields = { mergeFields: [new FieldPath('months', month, who)] };
+  await track(setDoc(docAt('portfolio', 'health'), { months: { [month]: { [who]: record } } }, fields), 'Could not save this month’s health figures');
+}
+
 // Goals and insurance policies, each one list typed in Settings.
 export async function savePortfolioList(id, items) {
   await track(setDoc(docAt('portfolio', id), { items, updatedAt: serverTimestamp() }), 'Could not save');

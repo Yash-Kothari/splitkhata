@@ -37,6 +37,7 @@ import PortfolioPnlCalendar from '../../components/PortfolioPnlCalendar';
 import PortfolioLoanPlanner from '../../components/PortfolioLoanPlanner';
 import PortfolioGoals from '../../components/PortfolioGoals';
 import PortfolioInsurance from '../../components/PortfolioInsurance';
+import PortfolioHealth from '../../components/PortfolioHealth';
 import PortfolioNextPremium from '../../components/PortfolioNextPremium';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
@@ -45,12 +46,13 @@ import PortfolioTradeForm from '../../components/PortfolioTradeForm';
 import { DailyPnlChart, ValueChart } from '../../components/PortfolioCharts';
 
 // The tab only shows things; changing anything (the SIP plan, the limits, new holdings) is a setting and lives in Settings ->
-// Portfolio. Recording a trade is a quick action on the fund list, in a pop-up. Four short sections instead of one long page.
+// Portfolio. Recording a trade is a quick action on the fund list, in a pop-up. Five short sections instead of one long page.
 const SECTIONS = [
   { key: 'overview', label: 'Overview' },
   { key: 'funds', label: 'Funds' },
   { key: 'insights', label: 'Insights' },
   { key: 'plan', label: 'Plan' },
+  { key: 'health', label: 'Health' },
 ];
 
 // Two columns on a wide screen (like Household's main area and side rail), one column on a phone.
@@ -186,6 +188,7 @@ function PortfolioScreen() {
     );
     const columns = {
       // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
+      health: <PortfolioHealth p={p} today={todayISO()} wide={isWide} columns={Columns} onEdit={() => openSettings('portfolioHealth')} />,
       overview: isWide ? (
         <Columns wide left={[summary, premium, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
       ) : (
