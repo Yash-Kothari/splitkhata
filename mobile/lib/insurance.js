@@ -68,6 +68,12 @@ export function summariseInsurance({ items = [], owner = null, today }) {
   return { policies, cover, yearly: policies.reduce((a, p) => a + p.yearly, 0) };
 }
 
+// The premium or premiums due soonest (several may share a date), or none when every policy is paid up.
+export function upcomingPremiums({ items = [], owner = null, today }) {
+  const { policies } = summariseInsurance({ items, owner, today });
+  return policies.filter((p) => p.next && p.next === policies[0].next);
+}
+
 const number = (v) => {
   const t = String(v ?? '').replace(/[\s,]/g, '');
   return /^(\d+(\.\d+)?|\.\d+)$/.test(t) ? Number(t) : null;

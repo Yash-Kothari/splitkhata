@@ -37,6 +37,7 @@ import PortfolioPnlCalendar from '../../components/PortfolioPnlCalendar';
 import PortfolioLoanPlanner from '../../components/PortfolioLoanPlanner';
 import PortfolioGoals from '../../components/PortfolioGoals';
 import PortfolioInsurance from '../../components/PortfolioInsurance';
+import PortfolioNextPremium from '../../components/PortfolioNextPremium';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -151,6 +152,7 @@ function PortfolioScreen() {
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
     const coins = computeCrypto(p.cryptoDoc, { owner: p.view, today: todayISO() });
     const summary = <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} crypto={coins} />;
+    const premium = <PortfolioNextPremium key="premium" doc={p.insuranceDoc} view={p.view} today={todayISO()} />;
     const crypto = coins.rows.length ? (
       <PortfolioCrypto key="crypto" crypto={coins} multi={coins.rates.length > 1} onEdit={() => openSettings('portfolioCrypto')} collapsible={fold} />
     ) : null;
@@ -185,9 +187,9 @@ function PortfolioScreen() {
     const columns = {
       // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
       overview: isWide ? (
-        <Columns wide left={[summary, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
+        <Columns wide left={[summary, premium, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
       ) : (
-        <View>{[summary, daily, value, crypto, netWorth, month, sync, emergency]}</View>
+        <View>{[summary, premium, daily, value, crypto, netWorth, month, sync, emergency]}</View>
       ),
       funds: (
         <Columns
