@@ -258,6 +258,29 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 Overview shows a **Next Premium Due** card (`upcomingPremiums`) under the summary: the soonest premium, with every policy
 due that day, its amount and the days left (red within 14). It is not drawn once no premium is left.
 
+## Health
+
+The tab's **Health** section (`lib/health.js`, tested in `tests/health.test.mjs`; `components/PortfolioHealth*.js`;
+`lib/useHealthData.js` loads the expense and card records only while it is open). It shows arithmetic on what is recorded,
+not advice. With one investor the section has its own **person | person | Both** switcher; otherwise the tab's switcher.
+
+- **Document `health`:** `{ income: { [person]: monthly take-home }, settings: { multiple, returnPct, inflationPct,
+  coverYears, taxPct, addEmi, includeTrips }, months: { 'YYYY-MM': { [person | 'Both']: { d, v: scores } } } }`. Pay and
+  assumptions are set in **Settings -> Portfolio -> Financial Health** (defaults: 25 times, 10%, 6%, 10 years, 12.5%).
+- **Spending:** full months only, from Household (a person's share) and, unless switched off, trips (shared with each
+  trip's guests, cash counted once as on the Travel tab).
+- **Health Scorecard:** savings rate (20%+), emergency cover (6 months+, same choice as the Overview card), instalments to
+  pay (40% or less), debt to assets (50% or less), life cover to need (100%+), a health policy recorded. This month's
+  figures are saved when the section is viewed with complete prices.
+- **Savings Rate:** pay less spending and loan instalments over the last 3 full months, using today's pay for each.
+- **Financial Independence:** months until assets less loans reach the multiple of a year's spending; assets grow at the
+  return, the target and monthly additions (SIPs x 21, EPF/NPS and other monthly amounts) rise with inflation.
+- **Cover Check:** loans plus N years of spending against `term` and `life` policies; health policies listed apart.
+- **Everything You Own:** by asset (NPS split by scheme letter E/C/G) and by how soon it can be used.
+- **Next 30 Days:** premiums, loan instalments, billed unpaid card bills and weekday SIPs against the savings entered.
+- **Prepay or Invest:** a lump sum either prepays the loan (freed instalments invested) or is invested, compared on the
+  original end date after tax on gains, with the return at which they match.
+
 ## Backup
 
 Settings -> Export -> Full Backup includes the `portfolio` collection apart from fund prices, which can be fetched again.

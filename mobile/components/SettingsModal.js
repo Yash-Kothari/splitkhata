@@ -3,7 +3,7 @@ import { portfolioForBackup } from '../lib/portfolio';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
 import GroupPeople from './GroupPeople';
-import { PortfolioSettingsNetWorth, PortfolioSettingsCrypto, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
+import { PortfolioSettingsNetWorth, PortfolioSettingsCrypto, PortfolioSettingsHealth, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -191,6 +191,7 @@ const TABS = [
   { key: 'security', label: '🔒 Security PIN' },
   { key: 'portfolioNetWorth', label: 'Net Worth' },
   { key: 'portfolioCrypto', label: 'Crypto' },
+  { key: 'portfolioHealth', label: 'Financial Health' },
   { key: 'portfolioGoals', label: 'Goals' },
   { key: 'portfolioInsurance', label: 'Insurance' },
   { key: 'portfolioSip', label: 'SIP Plan' },
@@ -208,7 +209,7 @@ const ALL_TAB_GROUPS = [
   { key: 'payments', label: 'Payments & Cards', icon: '💳', description: 'Currencies, Payment Methods, Credit Cards', tabs: ['currencies', 'paymentMethods'] },
   { key: 'people', label: 'People', icon: '👥', description: 'Household Members', tabs: ['members'] },
   { key: 'data', label: 'Data & Backup', icon: '☁️', description: 'Sync Status & Export', tabs: ['database', 'export'] },
-  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Goals, Insurance, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioGoals', 'portfolioInsurance', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
+  { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Financial Health, Goals, Insurance, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioHealth', 'portfolioGoals', 'portfolioInsurance', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
 // The shared edition is Household only: no currencies / payment methods / credit cards (all travel & card features).
@@ -222,6 +223,7 @@ const TAB_ENABLED = {
   security: FEATURES.pin,
   portfolioNetWorth: FEATURES.portfolio,
   portfolioCrypto: FEATURES.portfolio,
+  portfolioHealth: FEATURES.portfolio,
   portfolioGoals: FEATURES.portfolio,
   portfolioInsurance: FEATURES.portfolio,
   portfolioSip: FEATURES.portfolio,
@@ -2284,6 +2286,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
 
           {activeTab === 'portfolioNetWorth' && <PortfolioSettingsNetWorth />}
           {activeTab === 'portfolioCrypto' && <PortfolioSettingsCrypto />}
+          {activeTab === 'portfolioHealth' && <PortfolioSettingsHealth />}
           {activeTab === 'portfolioGoals' && <PortfolioSettingsGoals />}
           {activeTab === 'portfolioInsurance' && <PortfolioSettingsInsurance />}
           {activeTab === 'portfolioSip' && <PortfolioSettingsSip />}
