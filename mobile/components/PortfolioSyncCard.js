@@ -121,7 +121,7 @@ export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasS
         ) : null}
         <Tile label="NAVs Up To" value={sync.navDate ? formatShortDate(sync.navDate) : 'None yet'}>
           {backfill.running ? (
-            <Chip level="stale">Updating {backfill.done}/{backfill.total}</Chip>
+            <Chip level="stale">Updating...</Chip>
           ) : navCurrent ? (
             <Chip level="fresh">Up to date</Chip>
           ) : (

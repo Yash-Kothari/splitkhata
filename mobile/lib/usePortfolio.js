@@ -233,25 +233,36 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
       let done = 0;
       let failed = 0;
       let updated = 0;
+      // Fetched first, saved together at the end: saving fund by fund redrew every number on the tab each time.
+      const fetched = [];
       const worker = async () => {
         for (let item = queue.shift(); item; item = queue.shift()) {
           try {
             const series = await fetchScheme(item.schemeCode, item.from, todayISO());
             const { byYear, count } = newNavPointsByYear(series, item.from, todayISO());
-            if (count > 0) {
-              await savePortfolioNavs(item.schemeCode, byYear);
-              updated += 1;
-            }
+            if (count > 0) fetched.push({ code: item.schemeCode, byYear });
           } catch (err) {
             failed += 1;
             if (failed === 1) reportError(err, 'Could not fetch the latest NAVs');
           }
           done += 1;
-          setBackfill((b) => ({ ...b, done, failed, updated }));
           await sleep(250);
         }
       };
       await Promise.all(Array.from({ length: Math.min(CONCURRENCY, plan.length) }, worker));
+      await Promise.all(
+        fetched.map(({ code, byYear }) =>
+          savePortfolioNavs(code, byYear).then(
+            () => {
+              updated += 1;
+            },
+            (err) => {
+              failed += 1;
+              if (failed === 1) reportError(err, 'Could not save the latest NAVs');
+            },
+          ),
+        ),
+      );
       // A failed run is not marked as checked, so the next open tries again.
       if (failed === 0) await markPortfolioNavFetched().catch((err) => reportError(err, 'Could not save the NAV check time'));
       setBackfill({ running: false, done, total: plan.length, failed, updated, manual: force, lastRunAt: Date.now() });
