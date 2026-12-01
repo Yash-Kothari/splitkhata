@@ -3,11 +3,23 @@
     "rules": "firestore.shared.rules",
     "indexes": "firestore.indexes.json"
   },
-  "hosting": {
-    "public": "mobile/dist-shared",
-    "ignore": ["firebase.json", "**/.*"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }]
-  },
+  "hosting": [
+    {
+      "site": "splitkhata-app",
+      "public": "mobile/dist-shared",
+      "ignore": ["firebase.json", "**/.*"],
+      "rewrites": [{ "source": "**", "destination": "/index.html" }]
+    },
+    {
+      "site": "splitkhata-shared",
+      "public": "mobile/dist-shared",
+      "ignore": ["firebase.json", "**/.*"],
+      "redirects": [
+        { "source": "/", "destination": "https://splitkhata-app.web.app/", "type": 302 },
+        { "source": "/:path*", "destination": "https://splitkhata-app.web.app/:path", "type": 302 }
+      ]
+    }
+  ],
   "emulators": {
     "firestore": { "port": 8090 },
     "auth": { "port": 9199 },

@@ -122,7 +122,20 @@ test('shared edition: security rules keep groups apart, and the admin rules are 
 
 test('shared edition: hosting uploads the whole build, including fonts under assets/node_modules', () => {
   const { hosting } = JSON.parse(readFileSync(join(repoRoot, 'firebase.shared.json'), 'utf8'));
-  assert.ok(!hosting.ignore.some((pattern) => pattern.includes('node_modules')), 'Expo writes fonts and icons to assets/node_modules/...; ignoring it serves the page in their place');
+  for (const site of hosting) {
+    assert.ok(!site.ignore.some((pattern) => pattern.includes('node_modules')), 'Expo writes fonts and icons to assets/node_modules/...; ignoring it serves the page in their place');
+  }
+});
+
+test('shared edition: the app is served at its own address and the first address only forwards to it', () => {
+  const { hosting } = JSON.parse(readFileSync(join(repoRoot, 'firebase.shared.json'), 'utf8'));
+  const [app, old] = ['splitkhata-app', 'splitkhata-shared'].map((name) => hosting.find((h) => h.site === name));
+  assert.ok(app.rewrites && !app.redirects, 'the app itself must not forward anywhere');
+  // The front page needs its own line: "/:path*" does not match "/".
+  assert.deepEqual(old.redirects.map((r) => [r.source, r.destination]), [
+    ['/', `https://${app.site}.web.app/`],
+    ['/:path*', `https://${app.site}.web.app/:path`],
+  ]);
 });
 
 test('shared edition: the shared build carries no admin identifiers (they compile out)', () => {

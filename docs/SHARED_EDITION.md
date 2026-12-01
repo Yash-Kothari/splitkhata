@@ -1,7 +1,7 @@
 # Shared edition (Splitwise-style)
 
 A version of Splitkhata anyone can sign into with their own Google account to split expenses with other
-registered people. Two tabs:
+registered people, at <https://splitkhata-app.web.app>. Two tabs:
 
 - **Personal** - what you owe or are owed, **per person, added up across every group and one-to-one tab**.
   Tap a person to see the groups behind the number, **Settle up** (records a payment) or **Add expense**
@@ -95,14 +95,16 @@ is saved as "Raj 2", and adding someone again never renames them.
 
 1. Create a new Firebase project (not `splitkhata-96cbd`). Enable **Authentication -> Google** and
    **Firestore** (production mode). Add a **Web app** and copy its config.
-2. In Authentication -> Settings -> Authorized domains, add the Hosting domain.
+2. The site's address is a Hosting site of its own (`splitkhata-app`, created with
+   `firebase hosting:sites:create`), named in `firebase.shared.json`; the project's default site only forwards to it.
+   In Authentication -> Settings -> Authorized domains, add `splitkhata-app.web.app`.
 3. Create a service account (roles: Firebase Admin + Service Usage Consumer), download its JSON key.
 4. In the GitHub repo -> Settings -> Secrets and variables -> Actions, add the repo **variables**
    `SHARED_FIREBASE_API_KEY`, `..._AUTH_DOMAIN`, `..._PROJECT_ID`, `..._STORAGE_BUCKET`,
    `..._MESSAGING_SENDER_ID`, `..._APP_ID` and the **secret** `SHARED_FIREBASE_SERVICE_ACCOUNT` (the JSON key).
 5. For sign-in from an **iPhone Home Screen app** (a pop-up cannot report back there): in Google Cloud console ->
    APIs & Services -> Credentials, with the shared project selected, open the OAuth client "Web client (auto created
-   by Google Service)". Add `https://<project id>.web.app/` (with the final slash) under **Authorized redirect
+   by Google Service)". Add `https://splitkhata-app.web.app/` (with the final slash) under **Authorized redirect
    URIs**, and add its Client ID as the repo **variable** `SHARED_GOOGLE_WEB_CLIENT_ID`. A build without the
    variable still signs in from a browser tab, but not from the Home Screen icon.
 6. Every push to `main` then publishes it: the "Deploy both apps" workflow tests, checks the shared rules, builds,
