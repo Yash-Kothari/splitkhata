@@ -1387,13 +1387,24 @@ export function formatMonthLabel(monthKey) {
   return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
 }
 
-export function getAvailableMonths(entries = []) {
+// The months the passbook can show: this month first, then earlier months newest first, then upcoming months (instalments
+// and bills dated ahead) nearest first - so one far-off instalment never pushes today out of sight.
+export function getAvailableMonths(entries = [], today = new Date()) {
+  const current = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   const months = new Set(entries.map((e) => getMonthKey(e.date)).filter(Boolean));
-  const sorted = [...months].sort().reverse();
-  const now = new Date();
-  const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  if (!sorted.includes(current)) sorted.unshift(current);
-  return sorted;
+  months.add(current);
+  const past = [...months].filter((m) => m < current).sort().reverse();
+  const upcoming = [...months].filter((m) => m > current).sort();
+  return [current, ...past, ...upcoming];
+}
+
+// The passbook's order: pinned entries first, then newest date first, and within a date the one created last first.
+// An entry still waiting for the server has no creation time yet, and it is the newest of all.
+export function comparePassbookEntries(a, b) {
+  if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+  const byDate = (b.date || '').localeCompare(a.date || '');
+  if (byDate !== 0) return byDate;
+  return (b.createdAt ?? '9999').localeCompare(a.createdAt ?? '9999');
 }
 
 // Adds `months` calendar months to an ISO date string, clamping the day to

@@ -33,6 +33,7 @@ import { SettingsModalProvider, useSettingsModal } from '../lib/SettingsModalCon
 import ConnectionBanner from '../components/ConnectionBanner';
 import ViewAsBanner from '../components/ViewAsBanner';
 import SettingsModal from '../components/SettingsModal';
+import ConfirmHost from '../components/ConfirmHost';
 import { getStoredColorScheme, resolveColorScheme } from '../lib/utils';
 import { reportError } from '../lib/errorReporting';
 import { themeColor } from '../lib/theme';
@@ -157,6 +158,7 @@ export default function RootLayout() {
               {/* One instance for the whole app, not one per tab - see
                   SettingsModalContext for why this used to be up to 4. */}
               <RootSettingsModal />
+              <ConfirmHost />
             </SettingsModalProvider>
           </JumpProvider>
         </LockProvider>

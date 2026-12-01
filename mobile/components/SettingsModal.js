@@ -726,6 +726,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
     const ok = await confirmAsync({
       title: 'Delete this recurring bill?',
       message: 'Entries it already created stay. No new ones will be made.',
+      confirmLabel: 'Delete',
     });
     if (!ok) return;
     try {
@@ -946,6 +947,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
     confirmAsync({
       title: `Delete member "${name}"?`,
       message: `Deletes the member. If any entries, cards, or payment methods still reference "${name}", this is blocked - rename them instead.`,
+      confirmLabel: 'Delete',
     }).then((ok) => {
       if (ok) deleteMemberFromDb(name, membersData.rawDocs).catch((err) => reportError(err, 'Could not delete member'));
     });
@@ -1119,6 +1121,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
     confirmAsync({
       title: `Delete "${card.name}"?`,
       message: "Its transactions and billing cycle history will stay in storage but won't be reachable from the app anymore.",
+      confirmLabel: 'Delete',
     }).then((ok) => {
       if (ok) deleteCreditCardFromDb(card.id).catch((err) => setCardMessage(`Failed to delete: ${err?.message || err}`));
     });

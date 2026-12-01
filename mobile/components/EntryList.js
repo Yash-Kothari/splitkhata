@@ -9,7 +9,7 @@ import { cardShadow } from './Card';
 import { notify, confirmAsync } from '../lib/dialogs';
 import { deleteInstallmentGroup, updateExpense } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
-import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth } from '../lib/utils';
+import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth, comparePassbookEntries } from '../lib/utils';
 import { themeRgba, themeColor } from '../lib/theme';
 
 // Rows drawn at once. "All Months" and long trips can hold hundreds of entries; drawing every
@@ -333,10 +333,7 @@ export default function EntryList({
           if (a.id === activeHighlightId) return -1;
           if (b.id === activeHighlightId) return 1;
         }
-        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
-        const dateCmp = b.date.localeCompare(a.date);
-        if (dateCmp !== 0) return dateCmp;
-        return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+        return comparePassbookEntries(a, b);
       });
   }, [entries, searchTerm, selectedMonth, isTravel, pendingDeletes, excludePaymentEntries, activeHighlightId]);
 

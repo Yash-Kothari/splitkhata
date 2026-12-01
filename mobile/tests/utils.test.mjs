@@ -75,6 +75,8 @@ import {
   listPeople,
   describeEntrySplit,
   exampleEntry,
+  getAvailableMonths,
+  comparePassbookEntries,
   setStoredColorScheme,
   generateGroupId,
   getUnsettledSinceDate,
@@ -4805,4 +4807,24 @@ test('exampleEntry is made from the signed-in name, then the Gmail, with a plain
   for (const user of [null, {}, { displayName: 'अमित' }]) {
     assert.deepEqual(exampleEntry(user), { name: 'e.g. Bunty', email: 'e.g. bunty@gmail.com' });
   }
+});
+
+test('getAvailableMonths puts this month first, then earlier months, then upcoming ones nearest first', () => {
+  const entries = [
+    { date: '2027-10-05' }, { date: '2026-09-01' }, { date: '2026-11-30' }, { date: '2027-01-15' }, { date: '2026-11-02' }, { date: '' },
+  ];
+  assert.deepEqual(getAvailableMonths(entries, new Date(2026, 11, 2)), ['2026-12', '2026-11', '2026-09', '2027-01', '2027-10']);
+  assert.deepEqual(getAvailableMonths([{ date: '2026-12-10' }], new Date(2026, 11, 2)), ['2026-12']);
+  assert.deepEqual(getAvailableMonths([], new Date(2026, 0, 31)), ['2026-01']);
+});
+
+test('comparePassbookEntries: pinned, then newest date, then newest created, with a not-yet-saved entry newest', () => {
+  const list = [
+    { id: 'old', date: '2026-12-01', createdAt: '2026-12-01T09:00:00Z' },
+    { id: 'late', date: '2026-12-01', createdAt: '2026-12-01T20:00:00Z' },
+    { id: 'newer-day', date: '2026-12-02', createdAt: '2026-12-02T01:00:00Z' },
+    { id: 'unsaved', date: '2026-12-01', createdAt: null },
+    { id: 'pinned-old', date: '2026-10-01', createdAt: '2026-10-01T00:00:00Z', pinned: true },
+  ];
+  assert.deepEqual([...list].sort(comparePassbookEntries).map((e) => e.id), ['pinned-old', 'newer-day', 'unsaved', 'late', 'old']);
 });
