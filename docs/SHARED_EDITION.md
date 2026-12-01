@@ -91,6 +91,10 @@ To add yourself: Firebase console -> the shared project -> Firestore -> Start co
 your Google email in lowercase -> save (it needs no particular fields). Delete the record to remove the access. No
 account can add, change or list these records from the app. Reload the app after adding it.
 
+**Open Their App (Read Only)** on a person's page shows the whole app as they see it, under a "Viewing as" banner with
+Exit. `AuthContext` hands the screens that person as the signed-in user, and every Firestore write in `lib/firebase.js`
+is refused while `setReadOnly` is on (a guard test keeps all writes behind it; the rules refuse them as well).
+
 Viewing other people's data leaves a copy in that browser's offline cache, so use it on your own device.
 
 ## How accounts are kept apart

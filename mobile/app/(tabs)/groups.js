@@ -4,7 +4,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
-import { createGroup, subscribeToMembers, ensureOwnMemberDoc } from '../../lib/firebase';
+import { createGroup, subscribeToMembers, ensureOwnMemberDoc, isReadOnly } from '../../lib/firebase';
 import { groupDisplayName, waitForSave, EXAMPLE_GROUP } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
@@ -37,7 +37,7 @@ function GroupHeader() {
         (data) => {
           const docs = data.rawDocs || [];
           setMemberDocs(docs);
-          if (docs.length && !docs.some((m) => String(m.email || '').toLowerCase() === me)) {
+          if (docs.length && !isReadOnly() && !docs.some((m) => String(m.email || '').toLowerCase() === me)) {
             ensureOwnMemberDoc(user).catch((err) => reportError(err, 'Could not add you to the group'));
           }
         },

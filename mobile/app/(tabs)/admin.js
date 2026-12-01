@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useGroup } from '../../lib/GroupContext';
+import { useAuth } from '../../lib/AuthContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { subscribeToAllGroups, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
 import { listPeople, describeEntrySplit, groupDisplayName, computeSettlements, formatCurrency, formatDayMonth } from '../../lib/utils';
@@ -75,9 +76,20 @@ function useAllMembers(groups) {
 function PersonView({ person, groups, onBack, onOpenGroup }) {
   const theirs = useMemo(() => groups.filter((g) => (g.memberEmails || []).includes(person.email)), [groups, person.email]);
   const { loading, people, owedToMe, iOwe, net, groupData } = usePersonalBalances(theirs, person.email);
+  const { startViewAs } = useAuth();
+  const router = useRouter();
   return (
     <>
       <Back label="Everyone" onPress={onBack} />
+      <Pressable
+        onPress={() => {
+          startViewAs({ email: person.email, name: person.name });
+          router.replace('/personal');
+        }}
+        className="min-h-11 rounded-xl bg-ledger-green items-center justify-center px-4"
+      >
+        <Text className="font-body-semibold text-sm text-white">Open Their App (Read Only)</Text>
+      </Pressable>
       <Card className="px-4 py-4">
         <Text className={`${caption} mb-1`}>Viewing as {person.name}</Text>
         <Text className="font-body text-xs text-muted-text mb-2">{person.email}</Text>
@@ -198,7 +210,7 @@ function AdminScreen() {
       <>
         <Card className="px-4 py-4">
           <Text className="font-display text-lg text-ink mb-1">People ({people.length})</Text>
-          <Text className="font-body text-xs text-muted-text mb-3">Tap someone to see the app as they do. Nothing here can be changed.</Text>
+          <Text className="font-body text-xs text-muted-text mb-3">Tap someone to see their balances, or open the whole app as they see it. Nothing can be changed.</Text>
           {people.map((p) => (
             <Row key={p.email} title={p.name} detail={`${p.email} · ${countOf(p.groupCount, 'group or tab', 'groups and tabs')}`} onPress={() => setPersonEmail(p.email)} />
           ))}

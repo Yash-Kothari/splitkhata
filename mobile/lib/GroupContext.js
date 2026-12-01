@@ -17,8 +17,10 @@ const GroupContext = createContext({
 });
 
 export function GroupProvider({ children }) {
-  const { user, allowed } = useAuth();
+  const { user, realUser, allowed } = useAuth();
   const email = IS_SHARED_EDITION && allowed ? String(user?.email || '').toLowerCase() : '';
+  // Being the admin is about the real account, even while viewing as someone else.
+  const realEmail = IS_SHARED_EDITION && allowed ? String(realUser?.email || '').toLowerCase() : '';
   // Kept with the email they were loaded for, so a different account never briefly sees the previous one's list.
   const [loaded, setLoaded] = useState({ email: '', groups: null });
   const [groupId, setGroupId] = useState(null);
@@ -35,10 +37,15 @@ export function GroupProvider({ children }) {
   // Also kept with its email.
   const [admin, setAdmin] = useState({ email: '', is: false });
   useEffect(() => {
-    if (!email) return undefined;
-    return subscribeToAdmin(email, (is) => setAdmin({ email, is }));
+    if (!realEmail) return undefined;
+    return subscribeToAdmin(realEmail, (is) => setAdmin({ email: realEmail, is }));
+  }, [realEmail]);
+  const isAdmin = realEmail && admin.email === realEmail ? admin.is : null;
+
+  // Another person's groups (viewing as them) never keep the previous person's open group.
+  useEffect(() => {
+    setGroupId(null);
   }, [email]);
-  const isAdmin = email && admin.email === email ? admin.is : null;
 
   const [deletingId, setDeletingId] = useState(null);
   const mine = loaded.email === email && email ? loaded.groups : null;

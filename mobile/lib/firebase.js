@@ -20,11 +20,11 @@ import {
   persistentMultipleTabManager,
   connectFirestoreEmulator,
   collection,
-  addDoc,
-  deleteDoc,
-  updateDoc,
+  addDoc as rawAddDoc,
+  deleteDoc as rawDeleteDoc,
+  updateDoc as rawUpdateDoc,
   deleteField,
-  setDoc,
+  setDoc as rawSetDoc,
   doc,
   getDocs,
   getDocsFromServer,
@@ -34,8 +34,8 @@ import {
   query,
   where,
   orderBy,
-  writeBatch,
-  runTransaction,
+  writeBatch as rawWriteBatch,
+  runTransaction as rawRunTransaction,
   FieldPath,
 } from 'firebase/firestore';
 import {
@@ -87,6 +87,32 @@ const sharedFirebaseConfig = {
 const firebaseConfig = IS_SHARED_EDITION ? sharedFirebaseConfig : adminFirebaseConfig;
 
 const ALLOWED_EMAILS = new Set(BUILDING_SHARED ? [] : ['yash.sk.kothari@gmail.com', 'kruti.v.sheth@gmail.com']);
+
+// --- Read only (the owner looking at the app as someone else) -----------------------------------
+// While set, every write below is refused before it leaves this device. firestore.shared.rules refuses them too; this
+// keeps the screens from queuing a change that could never be saved.
+let readOnlyReason = null;
+export function setReadOnly(reason) {
+  readOnlyReason = reason || null;
+}
+export function isReadOnly() {
+  return readOnlyReason !== null;
+}
+const refuseWrite = () => {
+  return Promise.reject(Object.assign(new Error(`Read only: ${readOnlyReason}`), { code: 'read-only' }));
+};
+const setDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawSetDoc, undefined, args));
+const addDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawAddDoc, undefined, args));
+const updateDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawUpdateDoc, undefined, args));
+const deleteDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawDeleteDoc, undefined, args));
+/** @type {typeof rawRunTransaction} */
+const runTransaction = (db, update, options) => (readOnlyReason ? refuseWrite() : rawRunTransaction(db, update, options));
+function writeBatch(db) {
+  const batch = rawWriteBatch(db);
+  const commit = batch.commit.bind(batch);
+  batch.commit = () => (readOnlyReason ? refuseWrite() : commit());
+  return batch;
+}
 
 const app = initializeApp(firebaseConfig);
 // No popupRedirectResolver here on purpose. getAuth() installs one, and on startup the SDK

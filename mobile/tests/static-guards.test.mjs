@@ -113,6 +113,16 @@ test('each edition starts new ledgers with its own categories, one chart colour 
   assert.ok(new Set(colors).size >= shared.length, 'every default category needs a different chart colour');
 });
 
+test('shared edition: every Firestore write in firebase.js goes through the read-only guard', () => {
+  const src = readFileSync(join(root, 'lib', 'firebase.js'), 'utf8');
+  for (const name of ['setDoc', 'addDoc', 'updateDoc', 'deleteDoc', 'runTransaction', 'writeBatch']) {
+    const raw = `raw${name[0].toUpperCase()}${name.slice(1)}`;
+    assert.ok(src.includes(`${name} as ${raw}`), `${name} must be imported as ${raw}`);
+    const named = src.split('\n').filter((line) => line.includes(raw) && !line.trim().startsWith('/**')).length;
+    assert.equal(named, 2, `${raw} may only be named in its import and inside its guard`);
+  }
+});
+
 test('shared edition: the admin screen only reads', async () => {
   const src = readFileSync(join(root, 'app', '(tabs)', 'admin.js'), 'utf8');
   const imported = src.match(/import \{([^}]+)\} from '\.\.\/\.\.\/lib\/firebase';/)[1].split(',').map((n) => n.trim()).filter(Boolean);

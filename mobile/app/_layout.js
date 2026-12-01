@@ -31,6 +31,7 @@ import { LockProvider } from '../lib/LockContext';
 import { JumpProvider } from '../lib/JumpContext';
 import { SettingsModalProvider, useSettingsModal } from '../lib/SettingsModalContext';
 import ConnectionBanner from '../components/ConnectionBanner';
+import ViewAsBanner from '../components/ViewAsBanner';
 import SettingsModal from '../components/SettingsModal';
 import { getStoredColorScheme, resolveColorScheme } from '../lib/utils';
 import { reportError } from '../lib/errorReporting';
@@ -145,6 +146,7 @@ export default function RootLayout() {
               {/* The phone's top and side margins are applied once, here, so the connection banner is inside them too. */}
               <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-paper md:items-center">
                 {topGap ? <View style={{ height: topGap }} /> : null}
+                <ViewAsBanner />
                 <ConnectionBanner />
                 <View className="flex-1 w-full md:max-w-5xl">
                   <ThemeProvider value={navTheme}>

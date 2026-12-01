@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { subscribeToAuth, isAllowedUser, setTenant } from './firebase';
+import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly } from './firebase';
 import { IS_SHARED_EDITION } from './edition';
 
-const AuthContext = createContext({ user: null, allowed: false, initializing: true, slowInit: false });
+const AuthContext = createContext({ user: null, realUser: null, viewAs: null, startViewAs: (_person) => {}, stopViewAs: () => {}, allowed: false, initializing: true, slowInit: false });
 
 // How long startup may wait for "am I signed in?" before the blank screen explains itself.
 const SLOW_INIT_MS = 8000;
@@ -11,11 +11,28 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
   const [slowInit, setSlowInit] = useState(false);
+  // The owner looking at the app as someone else: { email, name }. Everything below sees that person as the signed-in
+  // user, and writes are refused (see setReadOnly in firebase.js).
+  const [viewAs, setViewAs] = useState(null);
+
+  function startViewAs(person) {
+    const email = String(person.email).toLowerCase();
+    setTenant(null);
+    setReadOnly(`viewing as ${person.name}`);
+    setViewAs({ email, name: person.name });
+  }
+  function stopViewAs() {
+    setReadOnly(null);
+    setTenant(null);
+    setViewAs(null);
+  }
 
   useEffect(() => {
     const unsubscribe = subscribeToAuth((u) => {
       // Shared edition: signing out (or in as someone else) must never leave the previous account's open group behind.
       if (IS_SHARED_EDITION) setTenant(null);
+      setReadOnly(null);
+      setViewAs(null);
       setUser(u);
       setInitializing(false);
     });
@@ -29,9 +46,13 @@ export function AuthProvider({ children }) {
   }, [initializing]);
 
   const allowed = isAllowedUser(user);
+  // Not the owner's own account while viewing as someone: just what the screens read.
+  const shownUser = viewAs
+    ? { uid: `view-as:${viewAs.email}`, email: viewAs.email, displayName: viewAs.name, emailVerified: true }
+    : user;
 
   return (
-    <AuthContext.Provider value={{ user, allowed, initializing, slowInit }}>
+    <AuthContext.Provider value={{ user: shownUser, realUser: user, viewAs, startViewAs, stopViewAs, allowed, initializing, slowInit }}>
       {children}
     </AuthContext.Provider>
   );
