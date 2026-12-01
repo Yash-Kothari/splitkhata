@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Splitkhata has moved</title>
+    <script id="redirect">
+      (function () {
+        // The same page at the new address; the front page goes to Household.
+        var path = location.pathname.replace(/^\/splitkhata/, '').replace(/^\/(index\.html)?$/, '/household');
+        location.replace('https://splitkhata-home.web.app' + (path || '/household') + location.search);
+      })();
+    </script>
+    <noscript><meta http-equiv="refresh" content="0; url=https://splitkhata-home.web.app/household" /></noscript>
+  </head>
+  <body style="background: #1a2130; color: #ede6d3; font-family: sans-serif; text-align: center; padding: 48px 24px">
+    <p>Splitkhata has moved to <a style="color: #4fb3a0" href="https://splitkhata-home.web.app/household">splitkhata-home.web.app</a></p>
+  </body>
+</html>

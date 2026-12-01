@@ -23,7 +23,7 @@ so the admin app, its data and its rules are never touched.
 | Data paths | top-level `expenses`, `members`, `settings`... | `groups/{groupId}/expenses`... |
 | Rules file | `firestore.rules` (allowlist) | `firestore.shared.rules` (membership) |
 | Screens | Payments, Household, Travel, Cards, AI | Personal, Groups |
-| Site | GitHub Pages `/splitkhata` | Firebase Hosting root |
+| Site | `splitkhata-home.web.app` | `splitkhata-app.web.app` |
 
 `lib/edition.js` holds the switch and the `FEATURES` flags. Unset (or anything but `shared`) is the admin
 edition, byte-for-byte the previous behaviour - `app.config.js` returns `app.json` untouched, and a guard test
