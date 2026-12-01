@@ -2,7 +2,7 @@
   "name": "splitkhata-mobile",
   "description": "Splitkhata web app",
   "private": true,
-  "version": "3.39.5",
+  "version": "3.39.6",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
@@ -37,6 +37,7 @@
     "web": "expo start --web",
     "web:shared": "EXPO_PUBLIC_EDITION=shared expo start --web",
     "export:shared": "EXPO_PUBLIC_EDITION=shared expo export --platform web --output-dir dist-shared",
+    "export:home": "SITE_AT_ROOT=true expo export --platform web --output-dir dist-home",
     "test:shared-rules": "node scripts/test-shared-rules.mjs",
     "test": "node --test \"tests/**/*.test.mjs\"",
     "test:cov": "node --test --experimental-test-coverage \"tests/**/*.test.mjs\"",

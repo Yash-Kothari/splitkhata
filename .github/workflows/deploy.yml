@@ -1,10 +1,11 @@
 name: Deploy both apps
 
-# One pipeline for both editions. A push to main tests once, then publishes the two apps side by side:
-#   - your own app, to GitHub Pages (admin Firebase project; its database rules are not deployed here);
+# One pipeline for both editions. A push to main tests once, then publishes side by side:
+#   - your own app, to GitHub Pages and to https://splitkhata-home.web.app (the same app and the same admin
+#     Firebase project; its database rules are not deployed here);
 #   - the shared edition (Personal and Groups, for anyone with a Google account) with its database rules,
 #     to its OWN Firebase project. Setup: docs/SHARED_EDITION.md.
-# If one publish fails, the other still goes ahead.
+# If one publish fails, the others still go ahead.
 on:
   push:
     branches: [main]
@@ -91,6 +92,39 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  home:
+    name: Own app (Firebase Hosting)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci
+        working-directory: mobile
+
+      - name: Export your own app for the root address
+        run: npm run export:home
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+          EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
+
+      # This key may only publish the website (role: Firebase Hosting Admin); it cannot read the data.
+      - uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.HOME_FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy the site only
+        run: npx --yes firebase-tools@latest deploy --config firebase.json --only hosting --project splitkhata-96cbd
 
   shared:
     name: Shared app (Firebase Hosting)

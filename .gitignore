@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-shared
+dist-home
 .env
 .env.local
 .DS_Store

@@ -22,12 +22,14 @@ Local testing against the emulators is described in `docs/PROJECT_RULES.md`.
 
 ## Putting it on an iPhone
 
-Open https://yash-kothari.github.io/splitkhata/ in Safari, tap Share, then **Add to Home Screen**.
+Open https://yash-kothari.github.io/splitkhata/ or https://splitkhata-home.web.app/ (the same app and data) in Safari,
+tap Share, then **Add to Home Screen**.
 
 ## Google sign-in
 
 Sign-in is limited to the approved accounts in `firestore.rules`. For the Home Screen app, copy `.env.example` to
 `mobile/.env` and set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to the **Web client** in Google Cloud Console (APIs & Services ->
-Credentials, project `splitkhata-96cbd`), and on that client add `https://yash-kothari.github.io/splitkhata/` (with the
-trailing slash) under **Authorized redirect URIs**. Without it Google answers `redirect_uri_mismatch`. See
+Credentials, project `splitkhata-96cbd`), and on that client add `https://yash-kothari.github.io/splitkhata/` and
+`https://splitkhata-home.web.app/` (with the trailing slash) under **Authorized redirect URIs**. The second address also
+belongs in Authentication -> Settings -> Authorized domains. Without it Google answers `redirect_uri_mismatch`. See
 `lib/googleRedirect.js`.

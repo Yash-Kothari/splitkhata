@@ -104,7 +104,11 @@ test('shared edition: app.config.js leaves the admin build config untouched', as
     assert.equal(factory({ config: base }).experiments.baseUrl, '/splitkhata');
     process.env.EXPO_PUBLIC_EDITION = 'shared';
     assert.equal(factory({ config: base }).experiments.baseUrl, undefined, 'the shared site lives at its own root');
+    delete process.env.EXPO_PUBLIC_EDITION;
+    process.env.SITE_AT_ROOT = 'true';
+    assert.equal(factory({ config: base }).experiments.baseUrl, undefined, 'your own app on Firebase Hosting lives at the root');
   } finally {
+    delete process.env.SITE_AT_ROOT;
     if (saved === undefined) delete process.env.EXPO_PUBLIC_EDITION;
     else process.env.EXPO_PUBLIC_EDITION = saved;
   }
@@ -118,6 +122,16 @@ test('shared edition: security rules keep groups apart, and the admin rules are 
   const admin = readFileSync(join(repoRoot, 'firestore.rules'), 'utf8');
   assert.ok(admin.includes('isAllowedUser()') && !admin.includes('groups'), 'the admin rules stay the two-person allowlist');
   assert.equal(JSON.parse(readFileSync(join(repoRoot, 'firebase.json'), 'utf8')).firestore.rules, 'firestore.rules', 'the default firebase.json still deploys the admin rules');
+});
+
+test('publishing your own app to Firebase never deploys its database rules', () => {
+  const { hosting } = JSON.parse(readFileSync(join(repoRoot, 'firebase.json'), 'utf8'));
+  assert.equal(hosting.site, 'splitkhata-home');
+  assert.ok(!hosting.ignore.some((pattern) => pattern.includes('node_modules')), 'fonts and icons sit under assets/node_modules');
+  const workflow = readFileSync(join(repoRoot, '.github', 'workflows', 'deploy.yml'), 'utf8');
+  const deploys = workflow.split('\n').filter((line) => line.includes('deploy --config firebase.json'));
+  assert.equal(deploys.length, 1);
+  assert.ok(deploys[0].includes('--only hosting --project'), 'the admin rules and data are left alone');
 });
 
 test('shared edition: hosting uploads the whole build, including fonts under assets/node_modules', () => {

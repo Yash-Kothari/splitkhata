@@ -1,7 +1,7 @@
 # Splitkhata: how we build and ship
 
 The working rules for this project, written from what the repo and our history
-actually do. Versions are those in `mobile/package.json` at **v3.39.5**. When a
+actually do. Versions are those in `mobile/package.json` at **v3.39.6**. When a
 rule here and the code disagree, the code is right: fix this page.
 
 ---
@@ -25,7 +25,7 @@ no `src/` or `/legacy` tree. Never recreate one or mirror changes into one.
 | `mobile/lib/portfolio.js`, `usePortfolio.js`, `app/(tabs)/portfolio.js`, `components/Portfolio*.js` | The Portfolio tab (mutual-fund P&L, sync status, overlap); see `docs/PORTFOLIO.md`. Engine is pure and tested in `tests/portfolio.test.mjs` |
 | `mobile/public/sw.js` | Offline service worker (section 8) |
 | `firestore.rules`, `firebase.json`, `tests/` (repo root) | Firebase project config and security-rule tests |
-| `.github/workflows/deploy.yml` | Test, then publish both apps: your own to Pages, the shared edition to Firebase Hosting |
+| `.github/workflows/deploy.yml` | Test, then publish: your own app to Pages and `splitkhata-home.web.app`, the shared edition to `splitkhata-app.web.app` |
 | `mobile/scripts/` | `bump-version.mjs`, `seed-emulator.mjs` |
 
 ---
@@ -308,11 +308,16 @@ local testing predicted.
   section 7, including `npm run test:rules`, before it. Dependabot still opens its own PRs.
 - **Deploy:** a push to `main` runs `.github/workflows/deploy.yml`, which publishes **both** apps.
   After the tests, one job publishes your own app to Pages (`expo export --platform web`, copy
-  `index.html` to `404.html` for the SPA fallback); the other checks the shared database rules,
-  then deploys the shared site and those rules to its own Firebase project. Either can fail
-  without stopping the other, so check every job is green (`gh run list`), then reload each site
+  `index.html` to `404.html` for the SPA fallback); a second builds it at the root
+  (`npm run export:home`) and deploys the site only to `https://splitkhata-home.web.app`, with a
+  service account that can publish websites and nothing else; the third checks the shared database
+  rules, then deploys the shared site and those rules to its own Firebase project. Any can fail
+  without stopping the others, so check every job is green (`gh run list`), then reload each site
   twice and confirm the version under the title. Other people use the shared app, so anything
   pushed to `main` (a merged Dependabot PR too) reaches them.
+- **Your own app has two addresses** (Pages and `splitkhata-home`) on the same database. Each keeps
+  its own sign-in and offline copy, so an entry made offline syncs only when that same address is
+  opened again. Each needs its own authorised domain and sign-in redirect address.
 - **Dependabot** (`.github/dependabot.yml`) opens weekly, grouped PRs on Mondays: Expo SDK
   patch releases (one PR), our own libraries (firebase, Sentry, NativeWind, react-native-web,
   fonts: minor and patch), the root Firebase tooling, and GitHub Actions. It deliberately
