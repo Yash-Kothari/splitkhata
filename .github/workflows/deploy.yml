@@ -68,6 +68,11 @@ jobs:
         with:
           path: pages-dist
 
+      # deploy-pages looks the artifact up by name right after it is uploaded, and GitHub can take a few seconds to list it
+      # ("Found 0 artifact(s)"), which failed this job on its own several pushes running. Waiting avoids it.
+      - name: Wait for GitHub to list the artifact
+        run: sleep 30
+
       - id: deployment
         uses: actions/deploy-pages@v5
 
