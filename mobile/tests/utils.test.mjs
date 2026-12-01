@@ -70,6 +70,8 @@ import {
   getPaymentReminderConfig,
   setPaymentReminderConfig,
   getStoredColorScheme,
+  resolveColorScheme,
+  waitForSave,
   setStoredColorScheme,
   generateGroupId,
   getUnsettledSinceDate,
@@ -1341,9 +1343,18 @@ test('getStoredColorScheme/setStoredColorScheme round-trip, including the new "s
   assert.equal(getStoredColorScheme(), 'light');
 });
 
-test('setStoredColorScheme coerces an unrecognized value to "light"', () => {
+test('resolveColorScheme: dark unless light is chosen, and "system" follows the phone', () => {
+  for (const systemIsDark of [true, false]) {
+    assert.equal(resolveColorScheme(null, systemIsDark), 'dark');
+    assert.equal(resolveColorScheme('dark', systemIsDark), 'dark');
+    assert.equal(resolveColorScheme('light', systemIsDark), 'light');
+    assert.equal(resolveColorScheme('system', systemIsDark), systemIsDark ? 'dark' : 'light');
+  }
+});
+
+test('setStoredColorScheme coerces an unrecognized value to "dark"', () => {
   setStoredColorScheme('not-a-real-scheme');
-  assert.equal(getStoredColorScheme(), 'light');
+  assert.equal(getStoredColorScheme(), 'dark');
 });
 
 test('generateGroupId returns distinct, prefixed ids each call (P1-14 installment grouping)', () => {
@@ -4753,4 +4764,10 @@ test('computePersonalBalances: someone no longer in a group counts there only wh
   const group = { id: 'g', name: 'Flat', kind: 'group', memberEmails: ['alice@example.com'], entries, memberDocs: people };
   const { people: list } = computePersonalBalances([group], 'alice@example.com');
   assert.deepEqual(list.map((p) => [p.name, p.net]), [['Carol', 30]]);
+});
+
+test('waitForSave: true once saved, false when the server has not answered in time, and a refusal throws', async () => {
+  assert.equal(await waitForSave(Promise.resolve(), 50), true);
+  assert.equal(await waitForSave(new Promise(() => {}), 5), false);
+  await assert.rejects(waitForSave(Promise.reject(new Error('refused')), 50), /refused/);
 });

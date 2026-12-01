@@ -89,6 +89,7 @@ import {
   toCsv,
   buildFullBackupJson,
   getStoredColorScheme,
+  resolveColorScheme,
   setStoredColorScheme,
   LEDGER_CSV_COLUMNS,
   CARD_TRANSACTION_CSV_COLUMNS,
@@ -307,7 +308,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
   const [selectedScheme, setSelectedScheme] = useState(() => getStoredColorScheme());
 
   function handleSetColorScheme(scheme) {
-    setColorScheme(scheme);
+    setColorScheme(resolveColorScheme(scheme, window.matchMedia('(prefers-color-scheme: dark)').matches));
     setStoredColorScheme(scheme);
     setSelectedScheme(scheme);
   }

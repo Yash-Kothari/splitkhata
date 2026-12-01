@@ -43,6 +43,25 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Splitkhata" />
+    <!-- Dark unless this device chose otherwise (lib/utils.js getStoredColorScheme), set before anything is drawn so
+         opening the app never flashes a light page. -->
+    <script id="theme">
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem('household-ledger-color-scheme');
+        } catch (e) {}
+        if (choice === 'light') return;
+        if (choice === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches) return;
+        document.documentElement.classList.add('dark');
+      })();
+    </script>
+    <style>
+      html.dark,
+      html.dark body {
+        background-color: #1a2130;
+      }
+    </style>
     <!-- Google sign-in from the iPhone Home Screen app comes back with its answer after the # (lib/googleRedirect.js).
          It is moved out here, before any other script, so it is not left in the address, history or an error report. -->
     <script id="google-return">

@@ -5,7 +5,7 @@ import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { createGroup, subscribeToMembers, ensureOwnMemberDoc } from '../../lib/firebase';
-import { groupDisplayName } from '../../lib/utils';
+import { groupDisplayName, waitForSave } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -92,12 +92,18 @@ function GroupList() {
     if (!name.trim()) return;
     setCreating(true);
     try {
-      const id = await createGroup({
+      const { id, saved } = createGroup({
         name,
         owner: { uid: user.uid, email: user.email, name: firstName(user) },
       });
+      const reached = await waitForSave(saved);
       setName('');
-      selectGroup(id);
+      if (reached) {
+        selectGroup(id);
+        return;
+      }
+      saved.catch((err) => reportError(err, 'Could not create the group'));
+      notify('Not Synced Yet', 'The group is saved on this device, so there is no need to create it again. You can open it once it reaches the server - check your connection.');
     } catch (err) {
       notify('Could Not Create the Group', err?.message || 'Something went wrong.');
     } finally {
@@ -131,10 +137,12 @@ function GroupList() {
                 <Text className="font-body text-sm text-muted-text">No groups yet. Start one above, or ask a friend to add your Gmail to theirs.</Text>
               ) : (
                 shared.map((g) => (
-                  <Pressable key={g.id} onPress={() => selectGroup(g.id)} className="flex-row items-center justify-between rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2">
+                  <Pressable key={g.id} onPress={() => selectGroup(g.id)} disabled={g.unsaved} className="flex-row items-center justify-between rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2 disabled:opacity-50">
                     <View className="flex-1 min-w-0">
                       <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>{g.name}</Text>
-                      <Text className="font-body text-2xs text-muted-text">{g.memberEmails.length} {g.memberEmails.length === 1 ? 'person' : 'people'}</Text>
+                      <Text className="font-body text-2xs text-muted-text">
+                        {g.unsaved ? 'Waiting to sync' : `${g.memberEmails.length} ${g.memberEmails.length === 1 ? 'person' : 'people'}`}
+                      </Text>
                     </View>
                     <Text className="font-body-semibold text-ledger-green">›</Text>
                   </Pressable>

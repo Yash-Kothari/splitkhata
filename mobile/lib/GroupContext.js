@@ -35,7 +35,8 @@ export function GroupProvider({ children }) {
   const mine = loaded.email === email && email ? loaded.groups : null;
   // A group being deleted drops out at once, so nothing opens it or listens to it while it is cleared.
   const groups = useMemo(() => mine && mine.filter((g) => g.id !== deletingId), [mine, deletingId]);
-  const activeGroup = groups?.find((g) => g.id === groupId) || null;
+  // A group the server does not have yet stays closed (nothing inside it can be read) and opens once it does.
+  const activeGroup = groups?.find((g) => g.id === groupId && !g.unsaved) || null;
 
   const selectGroup = useCallback((id) => {
     setTenant(id);

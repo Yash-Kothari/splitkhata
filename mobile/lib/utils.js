@@ -1812,17 +1812,38 @@ function setItem(key, value) {
 // Per-device, not synced via Firestore like the household's shared settings
 // (budgets, PIN, recurring rules) - which theme looks right depends on this
 // device's own screen/room lighting, not a household-wide preference the
-// same as those. Defaults to 'light' to match the app's original design and
-// app.json's userInterfaceStyle.
+// same as those. Defaults to 'dark'; public/index.html reads the same key to
+// colour the page before the app has loaded, so change the two together.
 export const COLOR_SCHEME_KEY = 'household-ledger-color-scheme';
 
+const asColorScheme = (value) => (value === 'light' || value === 'system' ? value : 'dark');
+
 export function getStoredColorScheme() {
-  const stored = getItem(COLOR_SCHEME_KEY);
-  return stored === 'dark' || stored === 'system' ? stored : 'light';
+  return asColorScheme(getItem(COLOR_SCHEME_KEY));
 }
 
 export function setStoredColorScheme(scheme) {
-  setItem(COLOR_SCHEME_KEY, scheme === 'dark' || scheme === 'system' ? scheme : 'light');
+  setItem(COLOR_SCHEME_KEY, asColorScheme(scheme));
+}
+
+// Whether a write reached the server in time. Firestore settles a write's promise only once the server has
+// answered, so with no connection it waits indefinitely, and a form must not wait with it. A refusal still throws.
+export const SAVE_WAIT_MS = 8000;
+
+export function waitForSave(saved, ms = SAVE_WAIT_MS) {
+  let timer;
+  const gaveUp = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  return Promise.race([saved.then(() => true), gaveUp]).finally(() => clearTimeout(timer));
+}
+
+// The theme to draw for a choice. 'system' has to be resolved here: NativeWind
+// only puts the `dark` class (which the colours hang off) on the page for 'dark'.
+export function resolveColorScheme(preference, systemIsDark) {
+  const choice = asColorScheme(preference);
+  if (choice !== 'system') return choice;
+  return systemIsDark ? 'dark' : 'light';
 }
 
 function isPinConfigEnabled(config) {

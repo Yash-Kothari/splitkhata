@@ -11,7 +11,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, signInWithCredential, GoogleAuthProvider } from 'firebase/auth';
 import {
   getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
-  collection, query, where, writeBatch,
+  collection, query, where, writeBatch, disableNetwork, enableNetwork,
 } from 'firebase/firestore';
 
 const FS_PORT = 8090;
@@ -61,6 +61,17 @@ await denied('a group cannot have extra fields', () => setDoc(doc(C.db, 'groups'
 await denied('a group needs a name', () => setDoc(doc(C.db, 'groups', 'noname'), group(C, '', [C.email])));
 await denied('a group cannot start with more than 20 people', () => setDoc(doc(C.db, 'groups', 'big'), group(C, 'Big', [C.email, ...Array.from({ length: 20 }, (_, i) => `p${i}@example.com`)])));
 await denied('an unverified email cannot create a group', () => setDoc(doc(U.db, 'groups', 'unv'), group(U, 'Unv', [U.email])));
+
+await allowed('a group and its people queued together offline are both accepted on reconnecting', async () => {
+  await disableNetwork(D.db);
+  const group$ = setDoc(doc(D.db, 'groups', 'offline'), group(D, 'Offline', [D.email]));
+  const people = writeBatch(D.db);
+  people.set(doc(D.db, 'groups', 'offline', 'members', D.email), { name: 'Dave', email: D.email });
+  people.set(doc(D.db, 'groups', 'offline', 'settings', 'seed_state'), { members: true }, { merge: true });
+  const both = Promise.all([group$, people.commit()]);
+  await enableNetwork(D.db);
+  await both;
+});
 
 console.log('Direct (1:1) ledgers');
 await allowed('alice starts a direct ledger with carol', () => setDoc(doc(A.db, 'groups', directId(A.email, C.email)), group(A, 'Alice & Carol', [A.email, C.email], 'direct')));

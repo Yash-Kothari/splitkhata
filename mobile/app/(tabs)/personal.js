@@ -6,8 +6,9 @@ import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { createGroup, addExpensesToGroups } from '../../lib/firebase';
-import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate } from '../../lib/utils';
+import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
+import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
 import DateField from '../../components/DateField';
@@ -184,24 +185,42 @@ function PersonalScreen() {
     return firstName(user);
   }
 
-  // The hidden two-person ledger with this person, created on first use. Returns { id, myName, theirName }.
-  async function ensureDirect(otherEmail, otherName) {
+  // The hidden two-person ledger with this person, created on first use. Returns { id, myName, theirName, saved };
+  // `saved` is set only while the server does not have the ledger yet.
+  function ensureDirect(otherEmail, otherName) {
     const id = directGroupId(me, otherEmail);
     const existing = (groups || []).find((g) => g.id === id);
     if (existing) {
       const docs = groupData[id]?.memberDocs || [];
-      return { id, myName: memberNameForEmail(docs, me) || myNameAnywhere(), theirName: memberNameForEmail(docs, otherEmail) || otherName };
+      return {
+        id,
+        myName: memberNameForEmail(docs, me) || myNameAnywhere(),
+        theirName: memberNameForEmail(docs, otherEmail) || otherName,
+        saved: existing.unsaved ? new Promise(() => {}) : null,
+      };
     }
     const mine = myNameAnywhere();
     const theirs = uniqueMemberName(otherName, [mine]);
-    await createGroup({
+    const { saved } = createGroup({
       id,
       kind: 'direct',
       name: `${mine} & ${theirs}`,
       owner: { uid: user.uid, email: me, name: mine },
       others: [{ name: theirs, email: otherEmail }],
     });
-    return { id, myName: mine, theirName: theirs };
+    return { id, myName: mine, theirName: theirs, saved };
+  }
+
+  // Opens the ledger with someone, in the Groups tab. A new one is waited for only so long.
+  async function openDirect(otherEmail, otherName) {
+    const { id, saved } = ensureDirect(otherEmail, otherName);
+    if (saved && !(await waitForSave(saved))) {
+      saved.catch((err) => reportError(err, 'Could not create the one-to-one tab'));
+      notify('Not Synced Yet', 'It is saved on this device. You can open it once it reaches the server - check your connection.');
+      return;
+    }
+    selectGroup(id);
+    router.push('/groups');
   }
 
   async function handleAddPerson() {
@@ -209,11 +228,9 @@ function PersonalScreen() {
     try {
       const otherEmail = email.trim().toLowerCase();
       if (otherEmail === me) throw new Error("That's your own email.");
-      const { id } = await ensureDirect(otherEmail, name.trim() || otherEmail.split('@')[0]);
+      await openDirect(otherEmail, name.trim() || otherEmail.split('@')[0]);
       setName('');
       setEmail('');
-      selectGroup(id);
-      router.push('/groups');
     } catch (err) {
       notify('Could Not Add', err?.message || 'Something went wrong.');
     } finally {
@@ -223,9 +240,7 @@ function PersonalScreen() {
 
   async function handleAddExpense(person) {
     try {
-      const { id } = await ensureDirect(person.email, person.name);
-      selectGroup(id);
-      router.push('/groups');
+      await openDirect(person.email, person.name);
     } catch (err) {
       notify('Could Not Open', err?.message || 'Something went wrong.');
     }
@@ -236,7 +251,7 @@ function PersonalScreen() {
   async function handleSettle(person, amount, date, note) {
     const directId = directGroupId(me, person.email);
     const plan = planPersonalSettlement(person, amount, directId);
-    const direct = plan.some((line) => line.groupId === directId) ? await ensureDirect(person.email, person.name) : null;
+    const direct = plan.some((line) => line.groupId === directId) ? ensureDirect(person.email, person.name) : null;
     const partOf = plan.length > 1 && amount > 0 ? `Part of a ${formatCurrency(amount)} payment` : '';
     const lines = plan.map((line) => {
       const docs = groupData[line.groupId]?.memberDocs;

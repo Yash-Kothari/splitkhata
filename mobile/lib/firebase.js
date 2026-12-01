@@ -364,20 +364,30 @@ export function subscribeToMyGroups(email, onData, onError) {
   const q = query(collection(dbInstance, 'groups'), where('memberEmails', 'array-contains', String(email).toLowerCase()));
   return onSnapshot(
     q,
-    // Metadata changes too: `pending` stays true until the server has the group, and anything that reads
-    // INSIDE a group (the rules look the group up) must wait for it - a listener started earlier is
-    // rejected and Firestore then drops it for good.
+    // Metadata changes too: `pending` is true while the group has changes the server has not taken, and `unsaved`
+    // while it has never had the group at all (a new one has no server time yet). Anything that reads INSIDE a group
+    // (the rules look the group up) must wait for that - a listener started earlier is rejected and Firestore then
+    // drops it for good.
     { includeMetadataChanges: true },
-    (snap) => onData(snap.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? null, pending: d.metadata.hasPendingWrites }))),
+    (snap) =>
+      onData(
+        snap.docs.map((d) => {
+          const createdAt = d.data().createdAt?.toDate?.()?.toISOString() ?? null;
+          const pending = d.metadata.hasPendingWrites;
+          return { id: d.id, ...d.data(), createdAt, pending, unsaved: pending && !createdAt };
+        }),
+      ),
     onError,
   );
 }
 
 // Starts a group (or a direct ledger) with the creator as owner and member, plus anyone named in
-// `others` ([{ name, email }]). Returns the new group's id. The group doc has to exist before its
-// members can be written (the rules look the group up), so this is two steps: if the second is
-// interrupted the group opens with no member docs and ensureOwnMemberDoc fills in the creator's.
-export async function createGroup({ name, kind = 'group', owner, others = [], id }) {
+// `others` ([{ name, email }]). Returns { id, saved } at once: `saved` settles when the server has
+// answered, which offline is only after reconnecting (see waitForSave). The group doc has to exist
+// before its members can be written (the rules look the group up), so these are two writes, queued
+// in that order: if the second is lost the group opens with no member docs and ensureOwnMemberDoc
+// fills in the creator's.
+export function createGroup({ name, kind = 'group', owner, others = [], id }) {
   const ownerEmail = cleanEmail(owner.email);
   const people = [{ name: owner.name, email: ownerEmail }];
   for (const o of others) {
@@ -389,15 +399,16 @@ export async function createGroup({ name, kind = 'group', owner, others = [], id
     p.name = uniqueMemberName(p.name, people.slice(0, i).map((other) => other.name));
   });
   const groupRef = id ? doc(dbInstance, 'groups', id) : doc(collection(dbInstance, 'groups'));
-  await track(
+  const groupSaved = track(
     setDoc(groupRef, { ownerUid: owner.uid, memberEmails: people.map((p) => p.email), name: String(name).trim(), kind, createdAt: serverTimestamp() }),
     'Could not create the group',
   );
   const batch = writeBatch(dbInstance);
   people.forEach((p) => batch.set(doc(col('members', groupRef.id), p.email), { name: p.name, email: p.email, createdAt: serverTimestamp() }));
   batch.set(doc(col('settings', groupRef.id), 'seed_state'), { members: true }, { merge: true });
-  await track(batch.commit(), 'Could not save the group\'s people');
-  return groupRef.id;
+  const saved = Promise.all([groupSaved, track(batch.commit(), 'Could not save the group\'s people')]);
+  saved.catch(() => {}); // a caller that does not wait still learns of it: whatever it writes to the group is refused too
+  return { id: groupRef.id, saved };
 }
 
 // Adds someone to the open group (any member may). They see the group as soon as they sign in.

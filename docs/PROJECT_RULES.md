@@ -1,7 +1,7 @@
 # Splitkhata: how we build and ship
 
 The working rules for this project, written from what the repo and our history
-actually do. Versions are those in `mobile/package.json` at **v3.39.6**. When a
+actually do. Versions are those in `mobile/package.json` at **v3.39.7**. When a
 rule here and the code disagree, the code is right: fix this page.
 
 ---
@@ -199,6 +199,8 @@ at 375px wide as well as desktop.
   `ink`, `paper`, `paper-card`, `ledger-green`, `mustard`, `stamp-red`, `muted-text`.
   Never hard-code a colour (dark mode re-themes through the tokens). For raw SVG or
   style colours use `themeColor` / `themeRgba` from `lib/theme.js`.
+- **Dark is the default appearance** (Light and System are in Settings). `public/index.html` reads the same stored
+  choice to colour the page before the app loads, so change it and `getStoredColorScheme` together.
 - **Capitalisation:** every title, section name, tab, button and field label is **Title Case** ("SIP Plan", "Import & Export",
   "Record a Trade", "Points per Unit"; small words like a, of, per, by, vs stay lower-case). Body text, captions and status
   chips are sentence case. Check this on every new screen against the existing ones.
@@ -276,6 +278,8 @@ local testing predicted.
   (`tests/offline-sw.test.mjs`). Firestore keeps an IndexedDB copy of the data it has
   been asked for (open a screen once online to have its data offline) and queues
   writes until you're back online. The fonts are bundled, so they work offline.
+  A write's promise settles only when the server answers, so a form never waits on it
+  indefinitely: don't await it, or wait with `waitForSave` and say it is not synced yet.
   Sign-in (the first time), the Portfolio NAV refresh and the AI features (Quick Add,
   receipt scan, digests, Ask) still need internet. The cache name is `splitkhata-offline-v2`;
   changing caching behaviour means changing that name.

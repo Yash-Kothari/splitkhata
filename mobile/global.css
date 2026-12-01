@@ -46,3 +46,12 @@ html, body, #root {
   height: 100dvh;
   background-color: rgb(var(--color-paper));
 }
+
+/* react-native-web marks a switched-off button with aria-disabled, which Tailwind's `disabled:` classes (they match
+   the :disabled state) never see - without this such a button looks ready and does nothing. */
+[aria-disabled='true'].disabled\:opacity-50 {
+  opacity: 0.5;
+}
+[aria-disabled='true'].disabled\:opacity-40 {
+  opacity: 0.4;
+}

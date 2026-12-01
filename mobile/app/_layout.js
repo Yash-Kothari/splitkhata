@@ -32,7 +32,7 @@ import { JumpProvider } from '../lib/JumpContext';
 import { SettingsModalProvider, useSettingsModal } from '../lib/SettingsModalContext';
 import ConnectionBanner from '../components/ConnectionBanner';
 import SettingsModal from '../components/SettingsModal';
-import { getStoredColorScheme } from '../lib/utils';
+import { getStoredColorScheme, resolveColorScheme } from '../lib/utils';
 import { reportError } from '../lib/errorReporting';
 import { themeColor } from '../lib/theme';
 
@@ -102,9 +102,14 @@ export default function RootLayout() {
   // NativeWind's own color scheme starts out following the OS, not this
   // app's per-device preference (see getStoredColorScheme) - applied once
   // up front, above sign-in, so even the sign-in screen and lock screen
-  // pick up the right theme instead of only screens past auth.
+  // pick up the right theme instead of only screens past auth. With "System"
+  // chosen it also follows the phone switching between light and dark.
   useEffect(() => {
-    setColorScheme(getStoredColorScheme());
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => setColorScheme(resolveColorScheme(getStoredColorScheme(), query.matches));
+    apply();
+    query.addEventListener('change', apply);
+    return () => query.removeEventListener('change', apply);
   }, [setColorScheme]);
 
   const navTheme = colorScheme === 'dark' ? DARK_NAV_THEME : LIGHT_NAV_THEME;

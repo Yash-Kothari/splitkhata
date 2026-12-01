@@ -159,3 +159,21 @@ test('shared edition: the shared build carries no admin identifiers (they compil
   assert.ok(/adminFirebaseConfig = BUILDING_SHARED\s*\?\s*null/.test(src));
   assert.ok(src.includes('new Set(BUILDING_SHARED ? []'));
 });
+
+// Runs the real script from public/index.html, which colours the page before the app has loaded.
+test('the page shell picks the same theme as the app for every choice', async () => {
+  const { resolveColorScheme } = await import('../lib/utils.js');
+  const html = readFileSync(join(root, 'public', 'index.html'), 'utf8');
+  const script = html.match(/<script id="theme">([\s\S]*?)<\/script>/)[1];
+  for (const stored of [null, 'dark', 'light', 'system', 'junk']) {
+    for (const systemIsDark of [true, false]) {
+      const classes = [];
+      new Function('localStorage', 'matchMedia', 'document', script)(
+        { getItem: () => stored },
+        () => ({ matches: systemIsDark }),
+        { documentElement: { classList: { add: (name) => classes.push(name) } } },
+      );
+      assert.equal(classes.includes('dark') ? 'dark' : 'light', resolveColorScheme(stored, systemIsDark), `${stored} ${systemIsDark}`);
+    }
+  }
+});

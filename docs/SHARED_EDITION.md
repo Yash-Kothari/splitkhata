@@ -137,6 +137,8 @@ origins) for testing several accounts side by side.
 - **Abuse / cost**: anyone with a Google account can create a group and name others in it. Consider Firebase App
   Check and a budget alert before sharing the link widely.
 - **No account deletion** yet.
+- **Offline**: a new group or one-to-one tab shows as waiting to sync and cannot be opened until the server has it
+  (the rules look the group up before anything inside it can be read).
 - **Shared computers**: the browser's offline cache keeps a previous account's data on that device until site
   data is cleared (never visible to another account - paths and rules differ - but it is on the disk).
 - No payment methods: there is no way to add any, so the field is hidden and nothing is recorded.
