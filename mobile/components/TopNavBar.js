@@ -1,6 +1,6 @@
 import { useRouter, usePathname } from 'expo-router';
 import { View, Pressable, Text, useWindowDimensions } from 'react-native';
-import { FEATURES } from '../lib/edition';
+import { FEATURES, SHARED_APP_URL } from '../lib/edition';
 import { useGroup } from '../lib/GroupContext';
 import { useAuth } from '../lib/AuthContext';
 
@@ -12,6 +12,7 @@ const TABS = [
   FEATURES.travel && { href: '/travel', label: '✈️ Travel' },
   FEATURES.cards && { href: '/cards', label: '💳 Cards' },
   FEATURES.portfolio && { href: '/portfolio', label: '📈 Portfolio' },
+  FEATURES.portfolio && { href: SHARED_APP_URL, label: '👥 Shared', external: true },
 ].filter(Boolean);
 const ADMIN_TAB = { href: '/admin', label: '🛡️ Admin' };
 
@@ -43,7 +44,7 @@ export default function TopNavBar() {
           return (
             <Pressable
               key={t.href}
-              onPress={() => router.push(t.href)}
+              onPress={() => (t.external ? window.open(t.href, '_blank', 'noopener') : router.push(t.href))}
               className={`flex-1 min-h-11 rounded-lg items-center justify-center ${active ? 'bg-ledger-green' : ''}`}
             >
               <Text className={`font-body-semibold text-sm ${active ? 'text-white' : 'text-muted-text'}`}>{t.label}</Text>

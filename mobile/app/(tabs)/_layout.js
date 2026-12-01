@@ -13,7 +13,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import PinLockScreen from '../../components/PinLockScreen';
 import AskQuestion from '../../components/AskQuestion';
-import { FEATURES, IS_SHARED_EDITION } from '../../lib/edition';
+import { FEATURES, IS_SHARED_EDITION, SHARED_APP_URL } from '../../lib/edition';
 import StartupWait from '../../components/StartupWait';
 
 // A plain color-change on the emoji (the old behavior) is subtle enough
@@ -262,6 +262,16 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="portfolio"
             options={{ href: FEATURES.portfolio ? undefined : null, title: 'Portfolio', tabBarIcon: ({ focused }) => <TabIcon emoji="📈" focused={focused} /> }}
+          />
+          <Tabs.Screen
+            name="shared"
+            options={{ href: FEATURES.portfolio ? undefined : null, title: 'Shared', tabBarIcon: ({ focused }) => <TabIcon emoji="👥" focused={focused} /> }}
+            listeners={{
+              tabPress: (e) => {
+                e.preventDefault();
+                window.open(SHARED_APP_URL, '_blank', 'noopener');
+              },
+            }}
           />
         </Tabs>
         {FEATURES.ai ? <AskQuestion /> : null}
