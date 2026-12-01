@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  activeMemberNames,
+  membersForEntry,
+  checkMemberRemoval,
+  describeSettlements,
+  splitFieldsToSave,
+  evenSplitsToPin,
+  computePersonalBalances,
   countUsage,
   rankByUsage,
   formatCurrency,
@@ -4650,4 +4657,100 @@ test('getPaymentMethodEntries returns exactly the entries behind a method\'s tot
   assert.deepEqual(getPaymentMethodEntries(entries, null, 'travel', 'Axis').map((e) => e.id), ['2', '1', '3']);
   assert.deepEqual(getPaymentMethodEntries(entries, null, 'travel', 'Not specified').map((e) => e.id), ['5']);
   assert.deepEqual(getPaymentMethodEntries(entries, null, 'travel', 'Nobody'), []);
+});
+
+// --- Shared edition: leaving and being removed ---
+const people = [
+  { name: 'Alice', email: 'alice@example.com' },
+  { name: 'Bob', email: 'bob@example.com' },
+  { name: 'Carol', email: 'carol@example.com' },
+];
+const evenSplit = (id, amount, payer, extra = {}) => ({ id, amount, payer, split: true, splitType: 'shared', ledger: 'household', ...extra });
+
+test('activeMemberNames: only people whose email is still on the group can be picked', () => {
+  assert.deepEqual(activeMemberNames(people, ['ALICE@example.com', 'carol@example.com']), ['Alice', 'Carol']);
+  assert.deepEqual(activeMemberNames(people, undefined), []);
+});
+
+test('membersForEntry: editing offers the people in the group plus anyone the entry already counts', () => {
+  const names = ['Alice', 'Bob', 'Carol'];
+  const active = ['Alice', 'Carol'];
+  assert.deepEqual(membersForEntry(evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Carol'] }), names, active), active);
+  assert.deepEqual(membersForEntry(evenSplit('2', 90, 'Alice', { splitAmong: names }), names, active), names);
+  assert.deepEqual(membersForEntry(evenSplit('3', 90, 'Bob', { splitAmong: ['Alice'] }), names, active), names);
+  assert.deepEqual(membersForEntry(evenSplit('4', 90, 'Alice'), names, active), names, 'an entry naming nobody counts everyone');
+  assert.deepEqual(membersForEntry({ amount: 5, payer: 'Alice', splitType: 'owed', split: true, owedBy: 'Bob' }, names, active), names);
+  assert.deepEqual(membersForEntry({ amount: 5, payer: 'Alice', splitType: 'custom', split: true, splitShares: { Carol: 5 } }, names, active), active);
+});
+
+test('checkMemberRemoval: someone who owes or is owed cannot be removed until it is settled', () => {
+  const entries = [evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob', 'Carol'] })];
+  const owing = checkMemberRemoval(entries, people, 'BOB@example.com');
+  assert.equal(owing.name, 'Bob');
+  assert.deepEqual(owing.openLines, [{ debtor: 'Bob', creditor: 'Alice', amount: 30 }]);
+  assert.equal(owing.onEntries, true);
+  assert.equal(checkMemberRemoval(entries, people, 'alice@example.com').openLines.length, 2);
+  assert.match(describeSettlements(owing.openLines), /^Bob owes Alice .*30/);
+
+  const paid = [...entries, { id: '2', amount: 30, payer: 'Bob', owedBy: 'Alice', split: true, splitType: 'settlement', ledger: 'household' }];
+  const settled = checkMemberRemoval(paid, people, 'bob@example.com');
+  assert.deepEqual(settled.openLines, []);
+  assert.equal(settled.onEntries, true, 'their record stays, so the old split still adds up');
+});
+
+test('checkMemberRemoval: someone no expense counts leaves no trace', () => {
+  const entries = [evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob'], splitAll: true })];
+  assert.deepEqual(checkMemberRemoval(entries, people, 'carol@example.com'), { name: 'Carol', openLines: [], onEntries: false });
+  assert.deepEqual(checkMemberRemoval([], people, 'nobody@example.com'), { name: null, openLines: [], onEntries: false });
+  assert.equal(checkMemberRemoval([evenSplit('2', 90, 'Alice')], people, 'carol@example.com').onEntries, true, 'an entry naming nobody counts everyone');
+});
+
+test('splitFieldsToSave: the admin app leaves "everyone" blank, the shared edition names who was in it', () => {
+  const members = ['Alice', 'Bob', 'Carol'];
+  assert.deepEqual(splitFieldsToSave('shared', members, members), { splitAmong: null });
+  assert.deepEqual(splitFieldsToSave('shared', ['Alice'], members), { splitAmong: ['Alice'] });
+  assert.deepEqual(splitFieldsToSave('custom', members, members), { splitAmong: null });
+  const pinned = { pinNames: true };
+  assert.deepEqual(splitFieldsToSave('shared', members, members, pinned), { splitAmong: members, splitAll: true });
+  assert.deepEqual(splitFieldsToSave('shared', ['Alice', 'Bob'], members, pinned), { splitAmong: ['Alice', 'Bob'], splitAll: false });
+  assert.deepEqual(splitFieldsToSave('personal', members, members, pinned), { splitAmong: null, splitAll: null });
+});
+
+test('splitFieldsToSave: editing an old expense without touching its split keeps who it was between', () => {
+  const previous = { splitAmong: ['Alice', 'Bob'], splitAll: true };
+  const members = ['Alice', 'Bob', 'Carol']; // Carol joined later
+  assert.deepEqual(splitFieldsToSave('shared', ['Alice', 'Bob'], members, { pinNames: true, previous }), { splitAmong: ['Alice', 'Bob'], splitAll: true });
+  assert.deepEqual(splitFieldsToSave('shared', members, members, { pinNames: true, previous }), { splitAmong: members, splitAll: true });
+  assert.deepEqual(splitFieldsToSave('shared', ['Alice', 'Carol'], members, { pinNames: true, previous }), { splitAmong: ['Alice', 'Carol'], splitAll: false });
+});
+
+test('evenSplitsToPin: adding a person leaves past balances exactly as they were', () => {
+  const before = ['Alice', 'Bob'];
+  const entries = [
+    evenSplit('old', 100, 'Alice'),
+    evenSplit('legacy', 50, 'Bob', { splitType: undefined }),
+    evenSplit('named', 40, 'Alice', { splitAmong: ['Alice'] }),
+    { id: 'owed', amount: 10, payer: 'Alice', owedBy: 'Bob', split: true, splitType: 'owed', ledger: 'household' },
+  ];
+  const pins = evenSplitsToPin(entries, before);
+  assert.deepEqual(pins.map((p) => p.id), ['old', 'legacy']);
+  const after = entries.map((e) => ({ ...e, ...pins.find((p) => p.id === e.id)?.updates }));
+  const lines = (list, members) => computeSettlements(list, 'household', members, 'amount', { keepOrder: true });
+  assert.deepEqual(lines(after, [...before, 'Carol']), lines(entries, before));
+  assert.notDeepEqual(lines(entries, [...before, 'Carol']), lines(entries, before), 'without pinning, the newcomer was counted into old expenses');
+  assert.deepEqual(evenSplitsToPin(after, [...before, 'Carol']), []);
+  assert.deepEqual(evenSplitsToPin(entries, []), []);
+});
+
+test('getLastEntryDefaults: a pinned "everyone" still means everyone for the next entry', () => {
+  const pinned = evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob'], splitAll: true, category: 'Food', date: '2026-01-01' });
+  assert.equal(getLastEntryDefaults([pinned]).splitAmong, null);
+  assert.deepEqual(getLastEntryDefaults([{ ...pinned, splitAll: false }]).splitAmong, ['Alice', 'Bob']);
+});
+
+test('computePersonalBalances: someone no longer in a group counts there only while something is owed', () => {
+  const entries = [evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob', 'Carol'] }), { id: '2', amount: 30, payer: 'Bob', owedBy: 'Alice', split: true, splitType: 'settlement', ledger: 'household' }];
+  const group = { id: 'g', name: 'Flat', kind: 'group', memberEmails: ['alice@example.com'], entries, memberDocs: people };
+  const { people: list } = computePersonalBalances([group], 'alice@example.com');
+  assert.deepEqual(list.map((p) => [p.name, p.net]), [['Carol', 30]]);
 });

@@ -35,6 +35,8 @@ export default function BalanceStrip({
   entries,
   ledger,
   dbMembers = [],
+  // Shared edition: who is still in the group (null: everyone in dbMembers).
+  activeMembers = null,
   tripName = '',
   tripId = '',
   tripRollup = null,
@@ -138,9 +140,16 @@ export default function BalanceStrip({
   const [confirmingRollup, setConfirmingRollup] = useState(false);
   const [rollingUp, setRollingUp] = useState(false);
 
+  // Who a payment can be between: the people in the group, plus anyone who left still owing or owed.
+  const payable = useMemo(() => {
+    if (!activeMembers) return dbMembers;
+    const open = computeSettlements(balanceEntries, ledger, dbMembers, 'amount', BALANCE_ORDER).flatMap((l) => [l.debtor, l.creditor]);
+    return dbMembers.filter((m) => activeMembers.includes(m) || open.includes(m));
+  }, [activeMembers, balanceEntries, ledger, dbMembers]);
+
   function startSettling() {
     const [defaultPayer, defaultOwedBy] =
-      balance.status === 'settled' ? [dbMembers[0] || '', dbMembers[1] || ''] : [balance.debtor, balance.creditor];
+      balance.status === 'settled' ? [payable[0] || '', payable[1] || ''] : [balance.debtor, balance.creditor];
     setAmount(balance.status === 'settled' ? '' : balance.amount.toFixed(2));
     setSettlePayer(defaultPayer);
     setSettleOwedBy(defaultOwedBy);
@@ -551,10 +560,10 @@ export default function BalanceStrip({
 
           <View className="flex-row flex-wrap mb-3" style={{ gap: 12 }}>
             <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Paid By" value={settlePayer} options={dbMembers} onChange={setSettlePayer} />
+              <PickerField label="Paid By" value={settlePayer} options={payable} onChange={setSettlePayer} />
             </View>
             <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Paid To" value={settleOwedBy} options={dbMembers} onChange={setSettleOwedBy} />
+              <PickerField label="Paid To" value={settleOwedBy} options={payable} onChange={setSettleOwedBy} />
             </View>
             {FEATURES.cards ? (
               <View className="w-full sm:w-[calc(33.333%-8px)]">

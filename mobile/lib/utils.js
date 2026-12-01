@@ -475,9 +475,10 @@ export function groupDisplayName(group, myEmail, memberDocs) {
 /**
  * The Personal tab: your net position with every person you share a group with, added up across all of
  * them. Each group counts exactly as its own screen lists it (computeSettlements, in member order), so
- * the two can't disagree. groupsData: [{ id, name, kind, entries, memberDocs }], memberDocs oldest first.
+ * the two can't disagree. groupsData: [{ id, name, kind, memberEmails, entries, memberDocs }], memberDocs
+ * oldest first. Someone no longer in a group counts there only while something is still owed.
  * Amounts are rupees; positive means they owe you, negative means you owe them.
- * @param {Array<{id: string, name?: string, kind?: string, entries: any[], memberDocs: Array<{name?: string, email?: string}>}>} groupsData
+ * @param {Array<{id: string, name?: string, kind?: string, memberEmails?: string[], entries: any[], memberDocs: Array<{name?: string, email?: string}>}>} groupsData
  * @param {string} myEmail
  */
 export function computePersonalBalances(groupsData, myEmail) {
@@ -496,6 +497,7 @@ export function computePersonalBalances(groupsData, myEmail) {
         if (line.debtor === mine.name && line.creditor === other.name) return sum - toPaise(line.amount);
         return sum;
       }, 0);
+      if (!paise && g.memberEmails && !g.memberEmails.includes(otherEmail)) continue;
       const entry = byEmail.get(otherEmail) || { email: otherEmail, name: other.name, paise: 0, perGroup: [] };
       entry.paise += paise;
       entry.perGroup.push({ groupId: g.id, groupName: g.name || '', kind: g.kind || 'group', net: paise / 100 });
@@ -552,6 +554,63 @@ export function uniqueMemberName(name, takenNames = []) {
   let candidate = base;
   for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) candidate = `${base} ${n}`;
   return candidate;
+}
+
+// --- Shared edition: joining, leaving and being removed ----------------------------------------
+// A person record stays after someone goes, so past expenses still add up. Only people whose email is
+// still on the group can be picked for something new.
+export function activeMemberNames(memberDocs, memberEmails) {
+  const emails = new Set((memberEmails || []).map((e) => String(e).toLowerCase()));
+  return (memberDocs || []).filter((m) => m.name && emails.has(String(m.email || '').toLowerCase())).map((m) => m.name);
+}
+
+// Everyone an entry counts: who paid, who owes, and who it is split between (everyone, if it names nobody).
+function namesOnEntry(entry, members) {
+  const named = [entry.payer, entry.owedBy, ...(entry.splitAmong || []), ...Object.keys(entry.splitShares || {})];
+  if (isSharedEvenSplit(entry) && !entry.splitAmong?.length) named.push(...members);
+  return new Set(named.map((n) => resolveMemberName(n, members)).filter(Boolean));
+}
+
+// Who an entry's edit form offers: the people still in the group, plus anyone the entry already counts.
+export function membersForEntry(entry, members, activeNames) {
+  const onEntry = namesOnEntry(entry, members);
+  return members.filter((m) => activeNames.includes(m) || onEntry.has(m));
+}
+
+// Can this person be removed? openLines: the group's "who owes whom" lines that name them (empty means
+// settled). onEntries: whether any expense counts them - if none does, their record can go too.
+export function checkMemberRemoval(entries, memberDocs, email) {
+  const docs = (memberDocs || []).filter((m) => m.name);
+  const lower = String(email || '').toLowerCase();
+  const name = memberNameForEmail(docs, lower);
+  if (!name) return { name: null, openLines: [], onEntries: false };
+  const names = docs.map((m) => m.name);
+  const openLines = computeSettlements(entries || [], 'household', names, 'amount', { keepOrder: true }).filter((l) => l.debtor === name || l.creditor === name);
+  return { name, openLines, onEntries: (entries || []).some((e) => namesOnEntry(e, names).has(name)) };
+}
+
+// "Bob owes Alice ₹250.00", one per line.
+export function describeSettlements(lines) {
+  return lines.map((l) => `${l.debtor} owes ${l.creditor} ${formatCurrency(l.amount)}`).join('\n');
+}
+
+// What an even split saves. The admin app leaves "everyone" blank. With pinNames (shared edition) it names
+// who was in it, so adding or removing someone later never re-splits a past expense; splitAll remembers
+// that it was everyone, so the next entry's default still follows the whole group.
+export function splitFieldsToSave(splitType, splitAmong, members, { pinNames = false, previous = null } = {}) {
+  const narrowed = splitType === 'shared' && splitAmong.length > 0 && splitAmong.length < members.length;
+  if (!pinNames) return { splitAmong: narrowed ? splitAmong : null };
+  if (splitType !== 'shared') return { splitAmong: null, splitAll: null };
+  const untouched = previous?.splitAmong?.length === splitAmong.length && splitAmong.every((m) => previous.splitAmong.includes(m));
+  return { splitAmong: splitAmong.length ? splitAmong : members, splitAll: untouched ? Boolean(previous.splitAll) : !narrowed };
+}
+
+// Even splits that name nobody, with the names to write on them before someone new joins.
+export function evenSplitsToPin(entries, names) {
+  if (!names.length) return [];
+  return (entries || [])
+    .filter((e) => e && isSharedEvenSplit(e) && !e.splitAmong?.length)
+    .map((e) => ({ id: e.id, updates: { splitAmong: names, splitAll: true } }));
 }
 
 // Entries the balance maths had to leave out, and why - surfaced in the UI
@@ -3476,7 +3535,7 @@ function isSharedEvenSplit(e) {
 
 // Who an even split was between: the named subset, or null when it was everyone.
 function entrySplitAmong(e) {
-  return Array.isArray(e.splitAmong) && e.splitAmong.length > 0 ? e.splitAmong : null;
+  return !e.splitAll && Array.isArray(e.splitAmong) && e.splitAmong.length > 0 ? e.splitAmong : null;
 }
 
 // What an earlier entry with a similar note used: type "Uber" and, if earlier

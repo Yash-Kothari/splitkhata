@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { subscribeToMyGroups, setTenant } from './firebase';
+import { subscribeToMyGroups, setTenant, deleteGroup } from './firebase';
 import { useAuth } from './AuthContext';
 import { IS_SHARED_EDITION } from './edition';
 import { reportError } from './errorReporting';
@@ -12,6 +12,7 @@ const GroupContext = createContext({
   activeGroup: null,
   activeGroupId: null,
   selectGroup: (_id) => {},
+  removeGroup: async (_id) => {},
 });
 
 export function GroupProvider({ children }) {
@@ -30,7 +31,10 @@ export function GroupProvider({ children }) {
     );
   }, [email]);
 
-  const groups = loaded.email === email && email ? loaded.groups : null;
+  const [deletingId, setDeletingId] = useState(null);
+  const mine = loaded.email === email && email ? loaded.groups : null;
+  // A group being deleted drops out at once, so nothing opens it or listens to it while it is cleared.
+  const groups = useMemo(() => mine && mine.filter((g) => g.id !== deletingId), [mine, deletingId]);
   const activeGroup = groups?.find((g) => g.id === groupId) || null;
 
   const selectGroup = useCallback((id) => {
@@ -38,9 +42,23 @@ export function GroupProvider({ children }) {
     setGroupId(id);
   }, []);
 
+  // Deletes a group you own. It shows again if the delete fails.
+  const removeGroup = useCallback(
+    async (id) => {
+      selectGroup(null);
+      setDeletingId(id);
+      try {
+        await deleteGroup(id, email);
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [email, selectGroup],
+  );
+
   const value = useMemo(
-    () => ({ groups, activeGroup, activeGroupId: activeGroup?.id || null, selectGroup }),
-    [groups, activeGroup, selectGroup],
+    () => ({ groups, activeGroup, activeGroupId: activeGroup?.id || null, selectGroup, removeGroup }),
+    [groups, activeGroup, selectGroup, removeGroup],
   );
   return <GroupContext.Provider value={value}>{children}</GroupContext.Provider>;
 }

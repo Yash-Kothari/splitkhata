@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
-import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup } from '../lib/firebase';
+import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
+import { describeSettlements } from '../lib/utils';
 import { useAuth } from '../lib/AuthContext';
 import { useGroup } from '../lib/GroupContext';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -11,15 +12,17 @@ const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 p
 
 // Shared edition: who is in the open group, and adding people to it. Everyone here has to sign in with
 // the Google account whose email you add - that is how they see the group. Members can add people; only
-// the owner renames the group; anyone but the owner can leave.
-export default function GroupPeople() {
+// the owner renames or deletes the group and removes people; anyone but the owner can leave.
+// onClosed: the group is no longer open (left or deleted).
+export default function GroupPeople({ onClosed = null }) {
   const { user } = useAuth();
-  const { activeGroup, selectGroup } = useGroup();
+  const { activeGroup, selectGroup, removeGroup } = useGroup();
   const [memberDocs, setMemberDocs] = useState([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState('');
+  const [removing, setRemoving] = useState('');
 
   useEffect(
     () => (activeGroup ? subscribeToMembers((data) => setMemberDocs(data.rawDocs || []), (err) => reportError(err, 'Could not load people')) : undefined),
@@ -55,8 +58,48 @@ export default function GroupPeople() {
     try {
       await leaveGroup(me);
       selectGroup(null);
+      onClosed?.();
     } catch (err) {
       notify('Could Not Leave', err?.message || 'Something went wrong.');
+    }
+  }
+
+  async function handleRemove(memberEmail) {
+    const who = nameByEmail[memberEmail] || memberEmail;
+    setRemoving(memberEmail);
+    try {
+      const { openLines } = await checkGroupMemberRemoval(memberEmail);
+      if (openLines.length) {
+        notify(`${who} Is Not Settled Up`, `Record these payments first, then remove them:\n\n${describeSettlements(openLines)}`);
+        return;
+      }
+      const ok = await confirmAsync({
+        title: `Remove ${who} from ${activeGroup.name}?`,
+        message: "They lose access to this group. Past expenses stay as they are, so everyone's balances still add up.",
+        confirmLabel: 'Remove',
+      });
+      if (ok) await removeGroupMember(memberEmail);
+    } catch (err) {
+      notify('Could Not Remove', err?.message || 'Something went wrong.');
+    } finally {
+      setRemoving('');
+    }
+  }
+
+  async function handleDelete() {
+    const group = activeGroup;
+    const others = group.memberEmails.length - 1;
+    const ok = await confirmAsync({
+      title: `Delete ${group.name}?`,
+      message: `This permanently deletes the group and every expense in it${others ? `, for you and the ${others === 1 ? 'other person' : `${others} other people`}` : ''}. Anything still owed in it disappears from your balances. This can't be undone.`,
+      confirmLabel: 'Delete',
+    });
+    if (!ok) return;
+    onClosed?.();
+    try {
+      await removeGroup(group.id);
+    } catch (err) {
+      notify('Could Not Delete the Group', `${err?.message || 'Something went wrong.'}\n\nCheck your connection, open the group and delete it again.`);
     }
   }
 
@@ -80,6 +123,11 @@ export default function GroupPeople() {
             </Text>
             <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>{e}</Text>
           </View>
+          {!isDirect && isOwner && e !== me ? (
+            <Pressable onPress={() => handleRemove(e)} disabled={Boolean(removing)} className="ml-3 px-3 py-2 rounded-lg border border-stamp-red/40 disabled:opacity-50">
+              <Text className="font-body-semibold text-xs text-stamp-red">{removing === e ? 'Removing...' : 'Remove'}</Text>
+            </Pressable>
+          ) : null}
         </View>
       ))}
 
@@ -120,6 +168,12 @@ export default function GroupPeople() {
             </Pressable>
           </View>
         </View>
+      ) : null}
+
+      {!isDirect && isOwner ? (
+        <Pressable onPress={handleDelete} className="mt-4 self-start px-3 py-2 rounded-lg border border-stamp-red/40">
+          <Text className="font-body-semibold text-xs text-stamp-red">Delete Group</Text>
+        </Pressable>
       ) : null}
 
       {!isDirect && !isOwner ? (

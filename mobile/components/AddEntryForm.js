@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Card from './Card';
 import EntryFormFields from './EntryFormFields';
 import { useEntryForm } from '../lib/useEntryForm';
-import { FEATURES } from '../lib/edition';
+import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
 import { addExpenseWithCard, addExpensesBatch, generateStructured, extractReceiptFromImage } from '../lib/firebase';
 import { settleOrHandOff } from '../lib/saveHandoff';
 import { reportError } from '../lib/errorReporting';
@@ -34,6 +34,7 @@ import {
   formatCurrency,
   findPossibleDuplicateEntry,
   parseTagsInput,
+  splitFieldsToSave,
 } from '../lib/utils';
 import { shadowStyle } from '../lib/shadow';
 
@@ -115,7 +116,11 @@ export default function AddEntryForm({
   // Real household spending repeats far more than a blank form assumes -
   // one tap on a recent combination fills category/payer/payment method,
   // leaving only the amount to type.
-  const recentCombinations = useMemo(() => getRecentCombinations(recentEntries), [recentEntries]);
+  // Shared edition: no chip for someone who is no longer in the group.
+  const recentCombinations = useMemo(
+    () => getRecentCombinations(recentEntries).filter((combo) => !IS_SHARED_EDITION || membersList.includes(combo.payer)),
+    [recentEntries, membersList],
+  );
   // "Uber" typed -> what earlier "Uber" entries used, as a tap-to-apply chip.
   // Never applied on its own: category drives card rewards and budgets.
   const noteSuggestion = useMemo(() => {
@@ -295,8 +300,7 @@ export default function AddEntryForm({
     const months = !isTravel && splitAcrossMonths ? Math.max(2, Math.min(36, Math.round(Number(monthsCount)) || 2)) : 1;
     const parsedLocal = isTravel && f.localAmount ? f.localValue : null;
     const parsedPoints = isTravel ? f.pointsValue : null;
-    const effectiveSplitAmong =
-      splitType === 'shared' && splitAmong.length > 0 && splitAmong.length < membersList.length ? splitAmong : null;
+    const splitFields = splitFieldsToSave(splitType, splitAmong, membersList, { pinNames: IS_SHARED_EDITION });
     const { cardSkipped, effectiveTravelMultiplier } = f;
 
     if (months > 1) {
@@ -309,7 +313,7 @@ export default function AddEntryForm({
         split: splitType !== 'personal',
         splitType,
         owedBy: splitType === 'owed' ? owedBy : null,
-        splitAmong: splitType === 'custom' ? null : effectiveSplitAmong,
+        ...splitFields,
         splitShares: splitType === 'custom' ? parseCustomShares(customShares) : null,
         splitMode: splitType === 'custom' && f.splitMode === 'ratio' ? 'ratio' : null,
         note: trimmedNote ? `${trimmedNote} (${i + 1}/${months})` : `Installment ${i + 1}/${months}`,
@@ -363,7 +367,7 @@ export default function AddEntryForm({
         split: splitType !== 'personal',
         splitType,
         owedBy: splitType === 'owed' ? owedBy : null,
-        splitAmong: splitType === 'custom' ? null : effectiveSplitAmong,
+        ...splitFields,
         splitShares: splitType === 'custom' ? parseCustomShares(customShares) : null,
         splitMode: splitType === 'custom' && f.splitMode === 'ratio' ? 'ratio' : null,
         note: trimmedNote,

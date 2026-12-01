@@ -2213,7 +2213,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
 
           {activeTab === 'members' && (
             <View>
-              {IS_SHARED_EDITION ? <GroupPeople /> : null}
+              {IS_SHARED_EDITION ? <GroupPeople onClosed={onClose} /> : null}
               {!IS_SHARED_EDITION && (
               <View>
               <Text className="font-body-semibold text-sm text-ink mb-0.5">Manage Members Database</Text>

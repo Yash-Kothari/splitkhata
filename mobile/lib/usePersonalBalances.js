@@ -33,7 +33,7 @@ export function usePersonalBalances(allGroups, myEmail) {
   return useMemo(() => {
     const list = groups || [];
     const loading = groups === null || list.some((g) => !data[g.id]?.entries || !data[g.id]?.memberDocs);
-    const groupsData = list.map((g) => ({ id: g.id, name: g.name, kind: g.kind, entries: data[g.id]?.entries || [], memberDocs: data[g.id]?.memberDocs || [] }));
+    const groupsData = list.map((g) => ({ id: g.id, name: g.name, kind: g.kind, memberEmails: g.memberEmails, entries: data[g.id]?.entries || [], memberDocs: data[g.id]?.memberDocs || [] }));
     return { loading, groupData: data, ...computePersonalBalances(groupsData, myEmail) };
   }, [groups, data, myEmail]);
 }

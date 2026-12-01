@@ -114,7 +114,9 @@ await denied('nobody can change a group\'s kind', () => updateDoc(doc(A.db, 'gro
 await denied('a group cannot grow past 20 people', () => updateDoc(doc(A.db, 'groups', 'trip'), { memberEmails: [A.email, B.email, C.email, ...Array.from({ length: 18 }, (_, i) => `q${i}@example.com`)] }));
 await allowed('the owner renames the group', () => updateDoc(doc(A.db, 'groups', 'trip'), { name: 'Goa 2026' }));
 await denied('the owner cannot remove herself', () => updateDoc(doc(A.db, 'groups', 'trip'), { memberEmails: [B.email, C.email] }));
-await denied('nobody can delete a group document', () => deleteDoc(doc(A.db, 'groups', 'trip')));
+await denied('a member cannot delete the group', () => deleteDoc(doc(B.db, 'groups', 'trip')));
+await denied('someone outside cannot delete the group', () => deleteDoc(doc(D.db, 'groups', 'trip')));
+await denied('nobody can delete a one-to-one ledger', () => deleteDoc(doc(A.db, 'groups', directId(A.email, C.email))));
 
 console.log('Leaving and removing');
 await allowed('carol leaves the goa trip', () => updateDoc(doc(C.db, 'groups', 'trip'), { memberEmails: [A.email, B.email] }));
@@ -123,6 +125,30 @@ await denied('the owner cannot leave her own group', () => updateDoc(doc(A.db, '
 await allowed('the owner removes bob', () => updateDoc(doc(A.db, 'groups', 'trip'), { memberEmails: [A.email] }));
 await denied('bob is locked out after removal', () => getDoc(doc(B.db, 'groups', 'trip')));
 await allowed('bob still reads his own group', () => getDoc(doc(B.db, 'groups', 'bobs')));
+
+console.log('Deleting a group');
+await setDoc(doc(A.db, 'groups', 'old'), group(A, 'Old flat', [A.email, B.email]));
+await setDoc(doc(A.db, 'groups', 'old', 'members', A.email), { name: 'Alice', email: A.email });
+await setDoc(doc(A.db, 'groups', 'old', 'members', B.email), { name: 'Bob', email: B.email });
+for (let i = 0; i < 45; i += 1) await setDoc(doc(B.db, 'groups', 'old', 'expenses', `e${i}`), { amount: i + 1 });
+await allowed('the owner removes everyone else first', () => updateDoc(doc(A.db, 'groups', 'old'), { memberEmails: [A.email] }));
+await denied('a removed person cannot add to it meanwhile', () => setDoc(doc(B.db, 'groups', 'old', 'expenses', 'late'), { amount: 1 }));
+await allowed('the owner clears many expenses in one batch', async () => {
+  const batch = writeBatch(A.db);
+  (await getDocs(collection(A.db, 'groups', 'old', 'expenses'))).docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+});
+await allowed('the owner deletes the people and the group together', async () => {
+  const batch = writeBatch(A.db);
+  (await getDocs(collection(A.db, 'groups', 'old', 'members'))).docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(doc(A.db, 'groups', 'old'));
+  await batch.commit();
+});
+await denied('nothing under a deleted group can be read', () => getDocs(collection(A.db, 'groups', 'old', 'expenses')));
+await allowed('the deleted group is gone from the owner\'s list', async () => {
+  const snap = await getDocs(query(collection(A.db, 'groups'), where('memberEmails', 'array-contains', A.email)));
+  if (snap.docs.some((d) => d.id === 'old')) throw new Error('still listed');
+});
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

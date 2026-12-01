@@ -9,7 +9,7 @@ import { cardShadow } from './Card';
 import { notify, confirmAsync } from '../lib/dialogs';
 import { deleteInstallmentGroup, updateExpense } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
-import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch } from '../lib/utils';
+import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry } from '../lib/utils';
 import { themeRgba, themeColor } from '../lib/theme';
 
 // Rows drawn at once. "All Months" and long trips can hold hundreds of entries; drawing every
@@ -251,6 +251,8 @@ export default function EntryList({
   ledger = 'household',
   categories = [],
   members = [],
+  // Shared edition: who is still in the group. Editing offers them plus anyone already on that entry.
+  activeMembers = null,
   instruments = [],
   creditCards = [],
   cardTransactions = [],
@@ -419,7 +421,7 @@ export default function EntryList({
                 <EditEntryRow
                   entry={item}
                   categories={categories}
-                  members={members}
+                  members={activeMembers ? membersForEntry(item, members, activeMembers) : members}
                   instruments={instruments}
                   creditCards={creditCards}
                   cardTransactions={cardTransactions}
@@ -446,7 +448,7 @@ export default function EntryList({
                   groupId={item.installmentGroupId}
                   sampleEntry={item}
                   categories={categories}
-                  members={members}
+                  members={activeMembers ? membersForEntry(item, members, activeMembers) : members}
                   count={item.installmentCount}
                   onCancel={() => setEditingGroupId(null)}
                   onSaved={() => setEditingGroupId(null)}

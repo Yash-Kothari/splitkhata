@@ -15,7 +15,7 @@ import { LEDGER_NAME } from '../lib/edition';
 // computeMemberTotalsForPeriod) rather than a second way to attribute a
 // shared expense - "my share" of a 50/50 dinner is half of it, not the
 // whole amount just because I happened to pay.
-export default function PersonSpendCard({ entries, members, deviceMemberName, collapsible = false }) {
+export default function PersonSpendCard({ entries, members, activeMembers = null, deviceMemberName, collapsible = false }) {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
   // On a phone the card folds to one line (my share and the year's total) like the Category Breakdown.
@@ -37,9 +37,13 @@ export default function PersonSpendCard({ entries, members, deviceMemberName, co
     [entries, members, selectedYear],
   );
   const yearTotal = useMemo(() => Object.values(yearTotals).reduce((sum, v) => sum + v, 0), [yearTotals]);
+  // Someone no longer in the group is listed only for a year they spent in.
   const sortedMembers = useMemo(
-    () => [...members].sort((a, b) => (yearTotals[b] || 0) - (yearTotals[a] || 0)),
-    [members, yearTotals],
+    () =>
+      members
+        .filter((m) => !activeMembers || activeMembers.includes(m) || yearTotals[m])
+        .sort((a, b) => (yearTotals[b] || 0) - (yearTotals[a] || 0)),
+    [members, activeMembers, yearTotals],
   );
 
   return (

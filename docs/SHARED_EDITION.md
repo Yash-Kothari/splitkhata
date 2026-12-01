@@ -62,16 +62,31 @@ paid twice:
 Because people are recorded on entries by **name**, a group never holds two of the same name: the second "Raj"
 is saved as "Raj 2", and adding someone again never renames them.
 
+## Joining, leaving, removing and deleting
+
+- **Past expenses never change when people do.** An even split saves the names it is between (`splitAmong`, with
+  `splitAll` when that was everyone). Before someone new is added, older splits that name nobody are given the names
+  they had.
+- **A person record outlives membership**, so old balances still add up. Only people whose email is on the group can
+  be picked for a new expense; editing an old one also offers whoever it already counts. A payment can still be
+  recorded with someone who left while something is owed, and the Personal tab shows them only until it is settled.
+- **Remove** (owner, in the group's people list) needs that person to be settled up in the group, checked against the
+  server. Someone no expense counts (a wrong email, say) leaves no record behind. The balance check is the app's; the
+  rules only enforce who may remove.
+- **Delete Group** (owner, never a one-to-one ledger) warns that it is permanent and affects everyone. It removes
+  everyone else's access, clears every collection under the group (`GROUP_COLLECTIONS`, guarded by a test), then
+  deletes the people and the group together. It needs a connection; if interrupted, deleting again finishes it.
+
 ## How accounts are kept apart
 
 1. **Data lives under the group.** Every Firestore call in `lib/firebase.js` goes through `col()` / `docAt()`.
    In the shared edition they build `groups/{groupId}/...` and *throw* if no group is open - they can never fall
    back to a top-level path. A guard test fails if a raw `collection(dbInstance, 'x')` is added.
 2. **The rules enforce it** (`firestore.shared.rules`): members of a group read and write inside it; anyone can
-   create a group (as its owner and a member); any member can add people; only the owner renames or removes
-   others; a non-owner can leave; the owner can't be removed, ownership never moves, 20 people max, groups
-   can't be deleted, a direct ledger's two people never change. Anything outside `groups/` is denied.
-3. **Tested against the real emulators**: `npm run test:shared-rules` (55 checks with five fake Google accounts:
+   create a group (as its owner and a member); any member can add people; only the owner renames or deletes the
+   group or removes others; a non-owner can leave; the owner can't be removed, ownership never moves, 20 people
+   max, a direct ledger can't be deleted and its two people never change. Anything outside `groups/` is denied.
+3. **Tested against the real emulators**: `npm run test:shared-rules` (63 checks with five fake Google accounts:
    reads, writes, batches, queries, direct-ledger squatting, adding, leaving, removal, unverified email,
    top-level paths). Run it after any change to the rules or the group code.
 4. The shared build contains none of the admin app's identifiers (API key, project id, allowlist emails).
@@ -113,14 +128,13 @@ origins) for testing several accounts side by side.
 
 - **Not in the shared edition**: travel, cards, payments, AI Quick Add / Ask / receipt scan, PIN lock,
   and recurring bills.
-- **Leaving a group** keeps the person's name on past entries so balances still add up; they stay in the group's
-  people list and payer pickers. The owner can't leave, and there is no "remove someone" button yet (the rules
-  allow it).
+- **Leaving a group** doesn't require settling up first (removing someone does). The owner can't leave, and
+  ownership can't be handed over.
 - **Personal reads every group you are in** (entries + people, live). Fine for a handful of groups; very large
   or very old groups would want a stored summary.
 - **Abuse / cost**: anyone with a Google account can create a group and name others in it. Consider Firebase App
   Check and a budget alert before sharing the link widely.
-- **No account/group deletion** yet (rules forbid deleting a group).
+- **No account deletion** yet.
 - **Shared computers**: the browser's offline cache keeps a previous account's data on that device until site
   data is cleared (never visible to another account - paths and rules differ - but it is on the disk).
 - No payment methods: there is no way to add any, so the field is hidden and nothing is recorded.

@@ -92,7 +92,11 @@ service cloud.firestore {
           )
         );
 
-      // No deleting groups.
+      // Only the owner deletes a group, and never a one-to-one ledger. Deleting this document leaves
+      // what is under it, so the app clears that first (deleteGroup in lib/firebase.js).
+      allow delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.kind == 'group';
 
       // Everything inside the group (expenses, members, settings, ...). `{col}/{document=**}` needs
       // at least one collection segment: a bare `{document=**}` also matches the group document

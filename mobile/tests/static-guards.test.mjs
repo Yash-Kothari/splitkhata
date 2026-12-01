@@ -64,6 +64,14 @@ test('shared edition: firebase.js builds every data path through the tenant-awar
   assert.ok(src.includes("throw new Error('No group selected yet')"), 'col() must throw in the shared edition when no group is open');
 });
 
+test('shared edition: deleting a group clears every collection the app can write under it', () => {
+  const src = readFileSync(join(root, 'lib', 'firebase.js'), 'utf8');
+  const used = new Set([...src.matchAll(/\bcol\('([A-Za-z]+)'|\bdocAt\('([A-Za-z]+)'/g)].map((m) => m[1] || m[2]));
+  const list = src.match(/const GROUP_COLLECTIONS = \[([^\]]+)\]/)[1];
+  const cleared = new Set([...list.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]));
+  assert.deepEqual([...used].filter((name) => !cleared.has(name)), [], 'add new collections to GROUP_COLLECTIONS');
+});
+
 test('shared edition: defaults to the admin edition with every feature on', async () => {
   const saved = process.env.EXPO_PUBLIC_EDITION;
   try {

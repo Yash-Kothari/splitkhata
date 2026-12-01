@@ -9,8 +9,9 @@ import { useEntryForm } from '../lib/useEntryForm';
 import { updateExpense, updateExpenseWithCard } from '../lib/firebase';
 import { settleOrHandOff } from '../lib/saveHandoff';
 import { reportError } from '../lib/errorReporting';
-import { FEATURES } from '../lib/edition';
+import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
 import {
+  splitFieldsToSave,
   parseCustomShares,
   inferCardRewardFields,
   buildPointsRedemptionTxn,
@@ -165,8 +166,7 @@ export default function EditEntryRow({
           paymentType: selectedInstrument?.type || null,
         });
       } else {
-        const effectiveSplitAmong =
-          splitType === 'shared' && splitAmong.length > 0 && splitAmong.length < members.length ? splitAmong : null;
+        const splitFields = splitFieldsToSave(splitType, splitAmong, members, { pinNames: IS_SHARED_EDITION, previous: entry });
         // The card side is planned here and written in the same commit as the
         // entry (one server round trip, atomic), not before it.
         const cardChange = planCardLink(parsed);
@@ -177,7 +177,7 @@ export default function EditEntryRow({
           split: splitType !== 'personal',
           splitType,
           owedBy: splitType === 'owed' ? owedBy : null,
-          splitAmong: splitType === 'custom' ? null : effectiveSplitAmong,
+          ...splitFields,
           splitShares: splitType === 'custom' ? parseCustomShares(customShares) : null,
           splitMode: splitType === 'custom' && f.splitMode === 'ratio' ? 'ratio' : null,
           note: note.trim(),

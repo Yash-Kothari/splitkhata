@@ -20,7 +20,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useJump } from '../../lib/JumpContext';
 import { useUndoDelete } from '../../lib/useUndoDelete';
 import { usePaymentInstruments } from '../../lib/usePaymentInstruments';
-import { DEFAULT_PERSONS, DEFAULT_CATEGORIES, todayISO, getMonthKey, getAvailableMonths, formatCurrency, memberForUser, memberNameForEmail } from '../../lib/utils';
+import { DEFAULT_PERSONS, DEFAULT_CATEGORIES, todayISO, getMonthKey, getAvailableMonths, formatCurrency, memberForUser, memberNameForEmail, activeMemberNames } from '../../lib/utils';
 import { reportError } from '../../lib/errorReporting';
 import AddEntryForm from '../../components/AddEntryForm';
 import EntryList from '../../components/EntryList';
@@ -32,6 +32,7 @@ import AppHeader from '../../components/AppHeader';
 import MonthChart from '../../components/MonthChart';
 import CategoryChart from '../../components/CategoryChart';
 import PersonSpendCard from '../../components/PersonSpendCard';
+import { useGroup } from '../../lib/GroupContext';
 import UndoToast from '../../components/UndoToast';
 
 // `topSlot` (shared edition) is the group header shown above the balance - see groups.js.
@@ -100,6 +101,13 @@ export function HouseholdScreen({ topSlot = null }) {
   useEffect(() => (FEATURES.cards ? subscribeToCardTransactions(setCardTransactions, (err) => reportError(err, 'Could not load card transactions')) : undefined), []);
   useEffect(() => subscribeToRecurringRules(setRecurringRules), []);
 
+  // Shared edition: people who left or were removed still count in past balances, but can't be picked for new entries.
+  const { activeGroup } = useGroup();
+  const activeMembers = useMemo(() => {
+    const names = activeGroup ? activeMemberNames(memberDocs, activeGroup.memberEmails) : [];
+    return names.length ? names : null;
+  }, [activeGroup, memberDocs]);
+
   // Shared edition: you are the member whose email is yours (names can repeat across groups); admin: matched by first name.
   const myName = FEATURES.groups ? memberNameForEmail(memberDocs, user?.email) : memberForUser(user, members);
 
@@ -138,7 +146,7 @@ export function HouseholdScreen({ topSlot = null }) {
   );
   const monthChart = entries && <MonthChart entries={entries} ledger="household" collapsible={!wide} />;
   const personSpend = entries && (
-    <PersonSpendCard entries={entries} members={members} deviceMemberName={myName} collapsible={!wide} />
+    <PersonSpendCard entries={entries} members={members} activeMembers={activeMembers} deviceMemberName={myName} collapsible={!wide} />
   );
 
   return (
@@ -156,7 +164,7 @@ export function HouseholdScreen({ topSlot = null }) {
         <View className="px-4">
           {topSlot}
           {entries && <PaymentReminderBanner entries={entries} dbMembers={members} config={reminderConfig} />}
-          {entries && <BalanceStrip entries={entries} ledger="household" dbMembers={members} instruments={instruments} />}
+          {entries && <BalanceStrip entries={entries} ledger="household" dbMembers={members} activeMembers={activeMembers} instruments={instruments} />}
         </View>
 
         {/* Two-column shell above 1024px: the ledger (add entry + passbook)
@@ -170,7 +178,7 @@ export function HouseholdScreen({ topSlot = null }) {
                 deviceName={myName || undefined}
                 ledger="household"
                 dbCategories={categories}
-                dbMembers={members}
+                dbMembers={activeMembers || members}
                 instruments={instruments}
                 creditCards={creditCards}
                 cardTransactions={cardTransactions}
@@ -200,6 +208,7 @@ export function HouseholdScreen({ topSlot = null }) {
               ledger="household"
               categories={categories}
               members={members}
+              activeMembers={activeMembers}
               instruments={instruments}
               creditCards={creditCards}
               cardTransactions={cardTransactions}

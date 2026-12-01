@@ -4,6 +4,8 @@ import { notify } from '../lib/dialogs';
 import PickerField from './PickerField';
 import { cardShadow } from './Card';
 import { updateInstallmentGroup } from '../lib/firebase';
+import { splitFieldsToSave } from '../lib/utils';
+import { IS_SHARED_EDITION } from '../lib/edition';
 
 const SPLIT_TYPE_OPTIONS = [
   { value: 'shared', label: 'Split' },
@@ -60,12 +62,12 @@ export default function EditInstallmentGroupRow({ groupId, sampleEntry, categori
     }
     setSaving(true);
     try {
-      const effectiveSplitAmong = splitType === 'shared' && splitAmong.length > 0 && splitAmong.length < members.length ? splitAmong : null;
+      const splitFields = splitFieldsToSave(splitType, splitAmong, members, { pinNames: IS_SHARED_EDITION, previous: sampleEntry });
       const updates = {
         payer,
         category,
         owedBy: splitType === 'owed' ? owedBy : null,
-        splitAmong: splitType === 'custom' ? null : effectiveSplitAmong,
+        ...splitFields,
       };
       // Custom stays custom (its own per-installment shares untouched); any
       // other choice here does change split/splitType for the whole set.

@@ -27,6 +27,7 @@ import {
   setDoc,
   doc,
   getDocs,
+  getDocsFromServer,
   getDoc,
   onSnapshot,
   serverTimestamp,
@@ -42,6 +43,9 @@ import {
   DEFAULT_TRAVEL_CATEGORIES as TRAVEL_CATEGORIES,
   DEFAULT_PERSONS as PERSONS,
   uniqueMemberName,
+  checkMemberRemoval,
+  describeSettlements,
+  evenSplitsToPin,
   DEFAULT_CURRENCIES as CURRENCIES,
   DEFAULT_PAYMENT_METHODS as PAYMENT_METHODS,
   normalizeLedger,
@@ -413,9 +417,74 @@ export async function addGroupMember({ name, email }) {
 // The person record for an email in the open group. One that exists is never renamed (past entries carry
 // that name), and a new one never takes a name already in use.
 async function addMemberDocIfMissing(email, name) {
-  const people = (await getDocs(col('members'))).docs.map((d) => d.data());
+  const people = (await getDocsFromServer(col('members'))).docs.map((d) => d.data());
   if (people.some((p) => p.email === email)) return;
-  await setDoc(doc(col('members'), email), { name: uniqueMemberName(name, people.map((p) => p.name)), email, createdAt: serverTimestamp() });
+  const names = people.map((p) => p.name);
+  // First name the people on every even split that names nobody, so the newcomer is not counted into past expenses.
+  const toPin = evenSplitsToPin(await readOpenGroupExpenses(), names.filter(Boolean));
+  await inBatches(toPin, (batch, { id, updates }) => batch.update(docAt('expenses', id), updates), 'Could not update past expenses');
+  await setDoc(doc(col('members'), email), { name: uniqueMemberName(name, names), email, createdAt: serverTimestamp() });
+}
+
+// Server reads: a stale or partial copy on this device must not decide who owes what, or leave data behind.
+async function readOpenGroupExpenses() {
+  return (await getDocsFromServer(expensesRef())).docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+async function inBatches(items, write, context) {
+  for (let i = 0; i < items.length; i += 400) {
+    const batch = writeBatch(dbInstance);
+    items.slice(i, i + 400).forEach((item) => write(batch, item));
+    await track(batch.commit(), context);
+  }
+}
+
+// Whether someone can be removed from the open group (see checkMemberRemoval).
+export async function checkGroupMemberRemoval(email) {
+  const members = await getDocsFromServer(query(col('members'), orderBy('createdAt', 'asc')));
+  return checkMemberRemoval(await readOpenGroupExpenses(), members.docs.map((d) => d.data()), cleanEmail(email));
+}
+
+// The owner removes someone who is settled up. Their record stays if any expense counts them, so past
+// balances still add up; someone added by mistake leaves no trace.
+export async function removeGroupMember(email) {
+  const clean = cleanEmail(email);
+  const check = await checkGroupMemberRemoval(clean);
+  if (check.openLines.length) throw new Error(`Settle up first:\n${describeSettlements(check.openLines)}`);
+  const ref = doc(dbInstance, 'groups', tenantId);
+  const record = doc(col('members'), clean);
+  await runTransaction(dbInstance, async (tx) => {
+    const snap = await tx.get(ref);
+    tx.update(ref, { memberEmails: (snap.data().memberEmails || []).filter((e) => e !== clean) });
+    if (!check.onEntries) tx.delete(record);
+  });
+}
+
+// Everything a group can hold. Deleting a group's document leaves what is under it, so each is cleared.
+const GROUP_COLLECTIONS = [
+  'expenses', 'categories', 'settings', 'trips', 'cashMovements', 'paymentMethods', 'guests', 'currencies',
+  'creditCards', 'cardTransactions', 'cardBillingCycles', 'cardStatementSummaries', 'portfolio', 'members',
+];
+
+// The owner deletes a group and all of its data, for everyone. Safe to run again if it is interrupted.
+export async function deleteGroup(groupId, ownerEmail) {
+  const ref = doc(dbInstance, 'groups', groupId);
+  // First everyone else loses access, so nothing new arrives while it is cleared. A transaction needs a
+  // connection, so offline this stops here with nothing changed.
+  await runTransaction(dbInstance, async (tx) => {
+    await tx.get(ref);
+    tx.update(ref, { memberEmails: [cleanEmail(ownerEmail)] });
+  });
+  for (const name of GROUP_COLLECTIONS.filter((c) => c !== 'members')) {
+    const { docs } = await getDocsFromServer(col(name, groupId));
+    await inBatches(docs, (batch, d) => batch.delete(d.ref), 'Could not delete the group\'s data');
+  }
+  // The people and the group itself go together: at most 20 records, in one commit.
+  const members = await getDocsFromServer(col('members', groupId));
+  const batch = writeBatch(dbInstance);
+  members.docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(ref);
+  await track(batch.commit(), 'Could not delete the group');
 }
 
 // A non-owner leaves the open group. Their name stays on past entries, so balances still add up.
