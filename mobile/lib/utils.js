@@ -6,16 +6,24 @@ import { IS_SHARED_EDITION } from './edition.js';
 // placeholder only ever shows for the instant before that list arrives.
 export const DEFAULT_PERSONS = IS_SHARED_EDITION ? ['Me'] : ['Yash', 'Kruti'];
 
-export const DEFAULT_CATEGORIES = [
-  'Groceries',
-  'Utilities',
-  'Rent',
-  'Eating Out',
-  'Transport',
-  'Household',
-  'Health',
-  'Entertainment',
-];
+// What a new household (admin edition) or a new group or one-to-one tab (shared edition) starts with. The first
+// is the one Add Entry preselects. A list already saved is never changed by editing these.
+export const DEFAULT_CATEGORIES = IS_SHARED_EDITION
+  ? [
+      'Grocery & Home Essentials',
+      'Shopping',
+      'Entertainment',
+      'Eating Out',
+      'Ordering In',
+      'Fuel',
+      'Bike & Car',
+      'Cook & Maid',
+      'EMI',
+      'Utilities',
+      'Subscriptions',
+      'Misc',
+    ]
+  : ['Groceries', 'Utilities', 'Rent', 'Eating Out', 'Transport', 'Household', 'Health', 'Entertainment'];
 
 export const DEFAULT_TRAVEL_CATEGORIES = [
   'Flight',
@@ -152,6 +160,8 @@ export const CATEGORY_COLORS = [
   '#BC6C25',
   '#457B9D',
   '#8D6A9F',
+  // The shared edition starts with twelve categories, and each needs its own colour.
+  ...(IS_SHARED_EDITION ? ['#2A9D8F', '#D1495B', '#7A8F3C'] : []),
 ];
 
 export const MEMBER_PALETTE = [
@@ -554,6 +564,45 @@ export function uniqueMemberName(name, takenNames = []) {
   let candidate = base;
   for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) candidate = `${base} ${n}`;
   return candidate;
+}
+
+// A passbook row's date: "2 Dec".
+export function formatDayMonth(dateStr) {
+  try {
+    return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  } catch {
+    return dateStr;
+  }
+}
+
+// --- Shared edition: the admin screen ----------------------------------------------------------
+// Everyone on any group, once each, with the name they are known by (their email's first part until a person
+// record is read). membersByGroup maps group id -> that group's member docs.
+export function listPeople(groups, membersByGroup = {}) {
+  const people = new Map();
+  for (const g of groups || []) {
+    for (const raw of g.memberEmails || []) {
+      const email = String(raw).toLowerCase();
+      const person = people.get(email) || { email, name: '', groupCount: 0 };
+      person.groupCount += 1;
+      person.name = person.name || memberNameForEmail(membersByGroup[g.id], email) || '';
+      people.set(email, person);
+    }
+  }
+  return [...people.values()]
+    .map((p) => ({ ...p, name: p.name || p.email.split('@')[0] }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email));
+}
+
+// One line on how an entry counts, for a list that is only read.
+export function describeEntrySplit(entry) {
+  if (entry.splitType === 'settlement') return `${entry.payer} paid ${entry.owedBy}`;
+  if (entry.splitType === 'owed') return `Paid by ${entry.payer} · ${entry.owedBy} owes it`;
+  if (!entry.split) return `Paid by ${entry.payer} · personal`;
+  const shares = Object.keys(entry.splitShares || {});
+  if (shares.length) return `Paid by ${entry.payer} · custom split between ${shares.join(', ')}`;
+  if (!entry.splitAll && entry.splitAmong?.length) return `Paid by ${entry.payer} · split between ${entry.splitAmong.join(', ')}`;
+  return `Paid by ${entry.payer} · split equally`;
 }
 
 // --- Shared edition: joining, leaving and being removed ----------------------------------------

@@ -359,6 +359,25 @@ function cleanEmail(email) {
   return clean;
 }
 
+const toGroup = (d) => {
+  const createdAt = d.data().createdAt?.toDate?.()?.toISOString() ?? null;
+  const pending = d.metadata.hasPendingWrites;
+  return { id: d.id, ...d.data(), createdAt, pending, unsaved: pending && !createdAt };
+};
+
+// Whether this account may look at every group (read only): an admins/{email} record, added by hand in the
+// Firebase console. firestore.shared.rules is what enforces it.
+export function subscribeToAdmin(email, onData) {
+  if (!IS_SHARED_EDITION) return () => {};
+  return onSnapshot(doc(dbInstance, 'admins', String(email).toLowerCase()), (snap) => onData(snap.exists()), () => onData(false));
+}
+
+// Every group, for the admin screen only: refused for any other account.
+export function subscribeToAllGroups(onData, onError) {
+  if (!IS_SHARED_EDITION) return () => {};
+  return onSnapshot(collection(dbInstance, 'groups'), (snap) => onData(snap.docs.map(toGroup)), onError);
+}
+
 export function subscribeToMyGroups(email, onData, onError) {
   if (!IS_SHARED_EDITION) return () => {};
   const q = query(collection(dbInstance, 'groups'), where('memberEmails', 'array-contains', String(email).toLowerCase()));
@@ -369,14 +388,7 @@ export function subscribeToMyGroups(email, onData, onError) {
     // (the rules look the group up) must wait for that - a listener started earlier is rejected and Firestore then
     // drops it for good.
     { includeMetadataChanges: true },
-    (snap) =>
-      onData(
-        snap.docs.map((d) => {
-          const createdAt = d.data().createdAt?.toDate?.()?.toISOString() ?? null;
-          const pending = d.metadata.hasPendingWrites;
-          return { id: d.id, ...d.data(), createdAt, pending, unsaved: pending && !createdAt };
-        }),
-      ),
+    (snap) => onData(snap.docs.map(toGroup)),
     onError,
   );
 }
@@ -647,14 +659,11 @@ async function seedOnce(key, writeDefaults) {
 
 async function seedDefaultCategories() {
   await seedOnce('categories', (batch) => {
-    for (const cat of CATEGORIES) {
-      batch.set(doc(categoriesRef()), { name: cat, ledger: 'household', createdAt: serverTimestamp() });
-    }
-    if (!IS_SHARED_EDITION) {
-      for (const cat of TRAVEL_CATEGORIES) {
-        batch.set(doc(categoriesRef()), { name: cat, ledger: 'travel', createdAt: serverTimestamp() });
-      }
-    }
+    // sortOrder keeps the list's order: written in one batch, they all share a creation time.
+    const add = (names, ledger) =>
+      names.forEach((name, sortOrder) => batch.set(doc(categoriesRef()), { name, ledger, sortOrder, createdAt: serverTimestamp() }));
+    add(CATEGORIES, 'household');
+    if (!IS_SHARED_EDITION) add(TRAVEL_CATEGORIES, 'travel');
   });
 }
 

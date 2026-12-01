@@ -17,6 +17,9 @@ export const IS_SHARED_EDITION = EDITION === 'shared';
 // What the screens call the ledger that household.js shows: in the shared edition it is the open group.
 export const LEDGER_NAME = IS_SHARED_EDITION ? 'Group' : 'Household';
 
+// Shown to everyone who uses the shared edition, because the owner's admin screen can read what they save.
+export const OWNER_ACCESS_NOTICE = "The app's owner can view the groups, people and expenses saved here, to help with support.";
+
 export const FEATURES = {
   travel: !IS_SHARED_EDITION,
   cards: !IS_SHARED_EDITION,

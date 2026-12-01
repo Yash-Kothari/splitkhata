@@ -161,5 +161,33 @@ await allowed('the deleted group is gone from the owner\'s list', async () => {
   if (snap.docs.some((d) => d.id === 'old')) throw new Error('still listed');
 });
 
+console.log('The admin (read only)');
+const admin = await login('olive', 'olive@example.com');
+const fakeAdmin = await login('mallory', 'mallory@example.com', { verified: false });
+await denied('before being listed, an outsider cannot list every group', () => getDocs(collection(admin.db, 'groups')));
+await denied('nobody can add themselves to the admin list', () => setDoc(doc(admin.db, 'admins', admin.email), { note: 'me' }));
+await denied('a member of a group cannot list every group', () => getDocs(collection(A.db, 'groups')));
+// Added the way the owner does it, from the console (the emulator's owner token skips the rules).
+for (const email of [admin.email, fakeAdmin.email]) {
+  const res = await fetch(`http://127.0.0.1:${FS_PORT}/v1/projects/demo-shared/databases/(default)/documents/admins?documentId=${email}`, {
+    method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: {} }),
+  });
+  if (!res.ok) throw new Error(`could not seed the admin record: ${res.status}`);
+}
+await allowed('a listed account sees it is listed', () => getDoc(doc(admin.db, 'admins', admin.email)));
+await denied('nobody can read someone else\'s admin record', () => getDoc(doc(A.db, 'admins', admin.email)));
+await denied('the admin list cannot be browsed', () => getDocs(collection(admin.db, 'admins')));
+await allowed('the admin lists every group', () => getDocs(collection(admin.db, 'groups')));
+await allowed('the admin opens a group they are not in', () => getDoc(doc(admin.db, 'groups', 'flat')));
+await allowed('the admin reads its expenses', () => getDocs(collection(admin.db, 'groups', 'flat', 'expenses')));
+await allowed('the admin reads its people', () => getDocs(collection(admin.db, 'groups', 'flat', 'members')));
+await denied('the admin cannot add an expense', () => setDoc(doc(admin.db, 'groups', 'flat', 'expenses', 'admin'), { amount: 1 }));
+await denied('the admin cannot change an expense', () => updateDoc(doc(admin.db, 'groups', 'flat', 'expenses', 'e1'), { amount: 1 }));
+await denied('the admin cannot delete an expense', () => deleteDoc(doc(admin.db, 'groups', 'flat', 'expenses', 'e1')));
+await denied('the admin cannot join the group', () => updateDoc(doc(admin.db, 'groups', 'flat'), { memberEmails: [A.email, admin.email] }));
+await denied('the admin cannot rename the group', () => updateDoc(doc(admin.db, 'groups', 'flat'), { name: 'Mine' }));
+await denied('the admin cannot delete the group', () => deleteDoc(doc(admin.db, 'groups', 'flat')));
+await denied('an unverified email gains nothing from being listed', () => getDocs(collection(fakeAdmin.db, 'groups')));
+
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

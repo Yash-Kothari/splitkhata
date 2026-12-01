@@ -10,6 +10,7 @@ import { getJSON, setJSON } from '../../lib/deviceStore';
 import { themeColor, themeRgba } from '../../lib/theme';
 import { useLock } from '../../lib/LockContext';
 import { useAuth } from '../../lib/AuthContext';
+import { useGroup } from '../../lib/GroupContext';
 import PinLockScreen from '../../components/PinLockScreen';
 import AskQuestion from '../../components/AskQuestion';
 import { FEATURES, IS_SHARED_EDITION } from '../../lib/edition';
@@ -199,6 +200,7 @@ export default function TabsLayout() {
   // empty app whose every listener failed with permission-denied - and the
   // recurring runner and PIN gate below ran signed out too.
   const { user, allowed, initializing } = useAuth();
+  const { isAdmin } = useGroup();
   if (initializing) return <StartupWait />;
   if (!user || !allowed) return <Redirect href="/" />;
 
@@ -236,6 +238,10 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="groups"
             options={{ href: FEATURES.groups ? undefined : null, title: 'Groups', tabBarIcon: ({ focused }) => <TabIcon emoji="👥" focused={focused} /> }}
+          />
+          <Tabs.Screen
+            name="admin"
+            options={{ href: isAdmin ? undefined : null, title: 'Admin', tabBarIcon: ({ focused }) => <TabIcon emoji="🛡️" focused={focused} /> }}
           />
           <Tabs.Screen
             name="payments"

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { FEATURES } from '../../lib/edition';
+import { FEATURES, OWNER_ACCESS_NOTICE } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
@@ -328,6 +328,8 @@ function PersonalScreen() {
                 </Pressable>
               </View>
             </Card>
+            {/* Also here: someone already signed in does not see the sign-in screen again. */}
+            <Text className="font-body text-2xs text-muted-text text-center px-4">{OWNER_ACCESS_NOTICE}</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

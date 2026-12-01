@@ -38,6 +38,8 @@ fails if that changes.
   (so the whole balance engine is shared with the admin app); the **email** is what identifies one person
   across groups for the Personal tab.
 - `groups/{id}/expenses`, `categories`, `settings`, ... - the same collections the admin app uses, under the group.
+- A new group or one-to-one tab gets its own copy of the shared edition's `DEFAULT_CATEGORIES` (`lib/utils.js`) when
+  first opened; members then change it in Settings. Editing the defaults never changes a group that already has them.
 - A person can be added **before they have signed in**: adding their email gives them the group the moment they do.
 
 ## How balances add up across groups
@@ -77,18 +79,33 @@ is saved as "Raj 2", and adding someone again never renames them.
   everyone else's access, clears every collection under the group (`GROUP_COLLECTIONS`, guarded by a test), then
   deletes the people and the group together. It needs a connection; if interrupted, deleting again finishes it.
 
+## The admin screen (the app's owner)
+
+An account listed in the shared project's `admins` collection gets an **Admin** tab (`app/(tabs)/admin.js`): every
+person and group, a person's Personal balances and group list as they see them, and any group's people, balances and
+entries. **It only reads**: the rules give a listed account nothing it could write (a guard test also stops the
+screen importing anything that writes). Everyone is told: `OWNER_ACCESS_NOTICE` (`lib/edition.js`) shows on the
+sign-in screen and at the foot of the Personal tab. Change the wording if the access ever changes.
+
+To add yourself: Firebase console -> the shared project -> Firestore -> Start collection `admins` -> **Document ID** =
+your Google email in lowercase -> save (it needs no particular fields). Delete the record to remove the access. No
+account can add, change or list these records from the app. Reload the app after adding it.
+
+Viewing other people's data leaves a copy in that browser's offline cache, so use it on your own device.
+
 ## How accounts are kept apart
 
 1. **Data lives under the group.** Every Firestore call in `lib/firebase.js` goes through `col()` / `docAt()`.
    In the shared edition they build `groups/{groupId}/...` and *throw* if no group is open - they can never fall
    back to a top-level path. A guard test fails if a raw `collection(dbInstance, 'x')` is added.
 2. **The rules enforce it** (`firestore.shared.rules`): members of a group read and write inside it; anyone can
-   create a group (as its owner and a member); any member can add people; only the owner renames or deletes the
-   group or removes others; a non-owner can leave; the owner can't be removed, ownership never moves, 20 people
-   max, a direct ledger can't be deleted and its two people never change. Anything outside `groups/` is denied.
-3. **Tested against the real emulators**: `npm run test:shared-rules` (63 checks with five fake Google accounts:
+   create a group (as its owner and a member); any member can add people; only the group's owner renames or deletes it
+   or removes others; a non-owner can leave; the owner can't be removed, ownership never moves, 20 people
+   max, a direct ledger can't be deleted and its two people never change. The one exception to members-only reading is
+   the admin screen above. Anything else outside `groups/` is denied.
+3. **Tested against the real emulators**: `npm run test:shared-rules` (81 checks with fake Google accounts:
    reads, writes, batches, queries, direct-ledger squatting, adding, leaving, removal, unverified email,
-   top-level paths). Run it after any change to the rules or the group code.
+   top-level paths, the admin's read-only access). Run it after any change to the rules or the group code.
 4. The shared build contains none of the admin app's identifiers (API key, project id, allowlist emails).
 
 ## Setting it up (needs the owner of the Google/Firebase account - not something Claude can do)
@@ -140,6 +157,6 @@ origins) for testing several accounts side by side.
 - **Offline**: a new group or one-to-one tab shows as waiting to sync and cannot be opened until the server has it
   (the rules look the group up before anything inside it can be read).
 - **Shared computers**: the browser's offline cache keeps a previous account's data on that device until site
-  data is cleared (never visible to another account - paths and rules differ - but it is on the disk).
+  data is cleared (another account's screens don't show it, but it is on the disk).
 - No payment methods: there is no way to add any, so the field is hidden and nothing is recorded.
 - Person colours still special-case the names "Yash"/"Kruti" (cosmetic only).

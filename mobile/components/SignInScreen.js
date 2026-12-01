@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
-import { IS_SHARED_EDITION } from '../lib/edition';
+import { IS_SHARED_EDITION, OWNER_ACCESS_NOTICE } from '../lib/edition';
 import { signInWithGoogleIdToken, signInWithGooglePopup, signInDevTestUser, IS_DEV_EMULATOR } from '../lib/firebase';
 import { themeColor } from '../lib/theme';
 import { shadowStyle } from '../lib/shadow';
@@ -73,7 +73,7 @@ export default function SignInScreen() {
         <Text className="font-display text-3xl text-ink mb-2">Splitkhata</Text>
         <Text className="font-body text-sm text-muted-text text-center mb-6">
           {IS_SHARED_EDITION
-            ? 'Keep track of shared expenses. Sign in with your Google account - your data is private to you and the people you invite.'
+            ? 'Keep track of shared expenses with the people you split them with. Sign in with your Google account.'
             : 'Sign in with an approved Google account to access the shared ledger.'}
         </Text>
 
@@ -97,6 +97,7 @@ export default function SignInScreen() {
         )}
 
         {error ? <Text className="font-body text-sm text-red-700 text-center mt-3">{error}</Text> : null}
+        {IS_SHARED_EDITION ? <Text className="font-body text-xs text-muted-text text-center mt-4">{OWNER_ACCESS_NOTICE}</Text> : null}
       </View>
     </View>
   );

@@ -9,21 +9,13 @@ import { cardShadow } from './Card';
 import { notify, confirmAsync } from '../lib/dialogs';
 import { deleteInstallmentGroup, updateExpense } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
-import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry } from '../lib/utils';
+import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth } from '../lib/utils';
 import { themeRgba, themeColor } from '../lib/theme';
 
 // Rows drawn at once. "All Months" and long trips can hold hundreds of entries; drawing every
 // one slows a phone down, so the rest wait behind a "Show more" button. The count above the
 // list still covers every match.
 const PAGE_SIZE = 100;
-
-function formatShortDate(dateStr) {
-  try {
-    return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  } catch {
-    return dateStr;
-  }
-}
 
 // One passbook row. Memoized: with 100+ rows on screen, a snapshot used to
 // re-render every one of them (about 50 ms) even when only a single entry had
@@ -95,7 +87,7 @@ const EntryRow = memo(function EntryRow({
                   ) : null}
                 </View>
                 <Text className="font-body-medium text-xs text-muted-text bg-paper border border-ink/10 rounded px-2 py-0.5">
-                  {formatShortDate(item.date)}
+                  {formatDayMonth(item.date)}
                 </Text>
               </View>
 

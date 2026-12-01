@@ -57,8 +57,9 @@ const repoRoot = join(root, '..');
 
 test('shared edition: firebase.js builds every data path through the tenant-aware helpers', () => {
   const src = readFileSync(join(root, 'lib', 'firebase.js'), 'utf8');
-  // Raw doc(dbInstance, 'x', ...) / collection(dbInstance, 'x') is only allowed for the groups collection itself.
-  const raw = [...src.matchAll(/\b(?:doc|collection)\(dbInstance, '([^']+)'/g)].map((m) => m[1]).filter((name) => name !== 'groups');
+  // Raw doc(dbInstance, 'x', ...) / collection(dbInstance, 'x') is only allowed for the groups collection itself and
+  // the admins record that sits beside it.
+  const raw = [...src.matchAll(/\b(?:doc|collection)\(dbInstance, '([^']+)'/g)].map((m) => m[1]).filter((name) => name !== 'groups' && name !== 'admins');
   assert.deepEqual(raw, [], 'use col()/docAt() so the shared edition scopes this path to a household');
   // The one place that may spell a top-level collection is col() itself, and it must refuse to run un-scoped.
   assert.ok(src.includes("throw new Error('No group selected yet')"), 'col() must throw in the shared edition when no group is open');
@@ -89,6 +90,40 @@ test('shared edition: defaults to the admin edition with every feature on', asyn
   } finally {
     if (saved === undefined) delete process.env.EXPO_PUBLIC_EDITION;
     else process.env.EXPO_PUBLIC_EDITION = saved;
+  }
+});
+
+test('each edition starts new ledgers with its own categories, one chart colour apiece', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const read = (edition) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        ['--input-type=module', '-e', "const u = await import('./lib/utils.js'); console.log(JSON.stringify([u.DEFAULT_CATEGORIES, u.CATEGORY_COLORS]))"],
+        { cwd: root, env: { ...process.env, EXPO_PUBLIC_EDITION: edition }, encoding: 'utf8' },
+      ),
+    );
+  const [admin] = read('');
+  assert.deepEqual(admin, ['Groceries', 'Utilities', 'Rent', 'Eating Out', 'Transport', 'Household', 'Health', 'Entertainment']);
+  const [shared, colors] = read('shared');
+  assert.deepEqual(shared, [
+    'Grocery & Home Essentials', 'Shopping', 'Entertainment', 'Eating Out', 'Ordering In', 'Fuel', 'Bike & Car',
+    'Cook & Maid', 'EMI', 'Utilities', 'Subscriptions', 'Misc',
+  ]);
+  assert.ok(new Set(colors).size >= shared.length, 'every default category needs a different chart colour');
+});
+
+test('shared edition: the admin screen only reads', async () => {
+  const src = readFileSync(join(root, 'app', '(tabs)', 'admin.js'), 'utf8');
+  const imported = src.match(/import \{([^}]+)\} from '\.\.\/\.\.\/lib\/firebase';/)[1].split(',').map((n) => n.trim()).filter(Boolean);
+  assert.deepEqual(imported.filter((n) => !n.startsWith('subscribeTo')), [], 'the admin screen must not import anything that writes');
+  // Every name it takes from utils has to exist: a plain-JS screen is not type-checked.
+  const utils = await import('../lib/utils.js');
+  const names = src.match(/import \{([^}]+)\} from '\.\.\/\.\.\/lib\/utils';/)[1].split(',').map((n) => n.trim()).filter(Boolean);
+  assert.deepEqual(names.filter((n) => !(n in utils)), []);
+  // People are told about this access, signed out and signed in.
+  for (const file of [['components', 'SignInScreen.js'], ['app', '(tabs)', 'personal.js']]) {
+    assert.ok(readFileSync(join(root, ...file), 'utf8').includes('{OWNER_ACCESS_NOTICE}'), `${file.at(-1)} must show the notice`);
   }
 });
 

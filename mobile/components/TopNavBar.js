@@ -1,6 +1,7 @@
 import { useRouter, usePathname } from 'expo-router';
 import { View, Pressable, Text, useWindowDimensions } from 'react-native';
 import { FEATURES } from '../lib/edition';
+import { useGroup } from '../lib/GroupContext';
 
 const TABS = [
   FEATURES.groups && { href: '/personal', label: '👤 Personal' },
@@ -11,6 +12,7 @@ const TABS = [
   FEATURES.cards && { href: '/cards', label: '💳 Cards' },
   FEATURES.portfolio && { href: '/portfolio', label: '📈 Portfolio' },
 ].filter(Boolean);
+const ADMIN_TAB = { href: '/admin', label: '🛡️ Admin' };
 
 // The bottom tab bar is a phone idiom - above 768px, a top segmented
 // control (matching the original website's own nav, before it was replaced
@@ -21,9 +23,11 @@ export default function TopNavBar() {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const pathname = usePathname();
+  const { isAdmin } = useGroup();
+  const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS;
 
   // One screen would need no navigation.
-  if (width < 768 || TABS.length < 2) return null;
+  if (width < 768 || tabs.length < 2) return null;
 
   return (
     // No outer max-width/centering here - the root layout (app/_layout.js)
@@ -31,7 +35,7 @@ export default function TopNavBar() {
     // AppHeader and every screen's own content.
     <View className="px-3 sm:px-4 pb-3">
       <View className="flex-row gap-1.5 p-1.5 rounded-xl bg-paper border border-ink/10">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const active = pathname === t.href;
           return (
             <Pressable

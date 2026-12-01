@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { subscribeToMyGroups, setTenant, deleteGroup } from './firebase';
+import { subscribeToMyGroups, subscribeToAdmin, setTenant, deleteGroup } from './firebase';
 import { useAuth } from './AuthContext';
 import { IS_SHARED_EDITION } from './edition';
 import { reportError } from './errorReporting';
@@ -11,6 +11,7 @@ const GroupContext = createContext({
   groups: null, // null while loading
   activeGroup: null,
   activeGroupId: null,
+  isAdmin: null, // null until known; may look at every group (see subscribeToAdmin)
   selectGroup: (_id) => {},
   removeGroup: async (_id) => {},
 });
@@ -30,6 +31,14 @@ export function GroupProvider({ children }) {
       (err) => reportError(err, 'Could not load your groups'),
     );
   }, [email]);
+
+  // Also kept with its email.
+  const [admin, setAdmin] = useState({ email: '', is: false });
+  useEffect(() => {
+    if (!email) return undefined;
+    return subscribeToAdmin(email, (is) => setAdmin({ email, is }));
+  }, [email]);
+  const isAdmin = email && admin.email === email ? admin.is : null;
 
   const [deletingId, setDeletingId] = useState(null);
   const mine = loaded.email === email && email ? loaded.groups : null;
@@ -58,8 +67,8 @@ export function GroupProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ groups, activeGroup, activeGroupId: activeGroup?.id || null, selectGroup, removeGroup }),
-    [groups, activeGroup, selectGroup, removeGroup],
+    () => ({ groups, activeGroup, activeGroupId: activeGroup?.id || null, isAdmin, selectGroup, removeGroup }),
+    [groups, activeGroup, isAdmin, selectGroup, removeGroup],
   );
   return <GroupContext.Provider value={value}>{children}</GroupContext.Provider>;
 }

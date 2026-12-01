@@ -72,6 +72,8 @@ import {
   getStoredColorScheme,
   resolveColorScheme,
   waitForSave,
+  listPeople,
+  describeEntrySplit,
   setStoredColorScheme,
   generateGroupId,
   getUnsettledSinceDate,
@@ -4770,4 +4772,26 @@ test('waitForSave: true once saved, false when the server has not answered in ti
   assert.equal(await waitForSave(Promise.resolve(), 50), true);
   assert.equal(await waitForSave(new Promise(() => {}), 5), false);
   await assert.rejects(waitForSave(Promise.reject(new Error('refused')), 50), /refused/);
+});
+
+test('listPeople: everyone once, with their group count and the name a group knows them by', () => {
+  const groups = [
+    { id: 'a', memberEmails: ['zed@example.com', 'amy@example.com'] },
+    { id: 'b', memberEmails: ['AMY@example.com'] },
+  ];
+  assert.deepEqual(listPeople(groups, { b: [{ name: 'Amy', email: 'amy@example.com' }] }), [
+    { email: 'amy@example.com', name: 'Amy', groupCount: 2 },
+    { email: 'zed@example.com', name: 'zed', groupCount: 1 },
+  ]);
+  assert.deepEqual(listPeople(null), []);
+});
+
+test('describeEntrySplit says how an entry counts', () => {
+  const base = { payer: 'Amy' };
+  assert.equal(describeEntrySplit({ ...base, splitType: 'settlement', owedBy: 'Bo' }), 'Amy paid Bo');
+  assert.equal(describeEntrySplit({ ...base, split: true, splitType: 'owed', owedBy: 'Bo' }), 'Paid by Amy · Bo owes it');
+  assert.equal(describeEntrySplit({ ...base, split: false }), 'Paid by Amy · personal');
+  assert.equal(describeEntrySplit({ ...base, split: true, splitType: 'shared' }), 'Paid by Amy · split equally');
+  assert.equal(describeEntrySplit({ ...base, split: true, splitType: 'shared', splitAmong: ['Amy', 'Bo'] }), 'Paid by Amy · split between Amy, Bo');
+  assert.equal(describeEntrySplit({ ...base, split: true, splitShares: { Amy: 1, Bo: 3 } }), 'Paid by Amy · custom split between Amy, Bo');
 });
