@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
-import { describeSettlements } from '../lib/utils';
+import { describeSettlements, exampleEntry } from '../lib/utils';
 import { useAuth } from '../lib/AuthContext';
 import { useGroup } from '../lib/GroupContext';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -17,6 +17,7 @@ const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 p
 // onClosed: the group is no longer open (left or deleted).
 export default function GroupPeople({ onClosed = null }) {
   const { user } = useAuth();
+  const example = exampleEntry(user);
   const { activeGroup, selectGroup, removeGroup } = useGroup();
   const [memberDocs, setMemberDocs] = useState([]);
   const [name, setName] = useState('');
@@ -147,13 +148,13 @@ export default function GroupPeople({ onClosed = null }) {
         <View className="mt-2">
           <Text className={label}>Add a Person</Text>
           <View className="flex-row gap-2 mb-1">
-            <TextInput value={name} onChangeText={setName} placeholder="Name" className={`${input} flex-1`} />
+            <TextInput value={name} onChangeText={setName} placeholder={example.name} className={`${input} flex-1`} />
           </View>
           <View className="flex-row gap-2">
             <TextInput
               value={email}
               onChangeText={setEmail}
-              placeholder="Their Gmail address"
+              placeholder={example.email}
               autoCapitalize="none"
               keyboardType="email-address"
               className={`${input} flex-1`}

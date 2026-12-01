@@ -5,7 +5,7 @@ import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { createGroup, subscribeToMembers, ensureOwnMemberDoc } from '../../lib/firebase';
-import { groupDisplayName, waitForSave } from '../../lib/utils';
+import { groupDisplayName, waitForSave, EXAMPLE_GROUP } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -122,7 +122,7 @@ function GroupList() {
               <Text className="font-body text-xs text-muted-text mb-3">A flat, a trip, a dinner - anything you split with other people. You add them next.</Text>
               <Text className={label}>Group Name</Text>
               <View className="flex-row gap-2">
-                <TextInput value={name} onChangeText={setName} placeholder="e.g. Flat 4B, Goa trip" className={`${input} flex-1`} />
+                <TextInput value={name} onChangeText={setName} placeholder={EXAMPLE_GROUP} className={`${input} flex-1`} />
                 <Pressable onPress={handleCreate} disabled={creating || !name.trim()} className="h-11 px-5 rounded-xl bg-ledger-green items-center justify-center disabled:opacity-50">
                   <Text className="font-body-semibold text-white text-sm">{creating ? 'Creating...' : 'Create'}</Text>
                 </Pressable>

@@ -74,6 +74,7 @@ import {
   waitForSave,
   listPeople,
   describeEntrySplit,
+  exampleEntry,
   setStoredColorScheme,
   generateGroupId,
   getUnsettledSinceDate,
@@ -4794,4 +4795,14 @@ test('describeEntrySplit says how an entry counts', () => {
   assert.equal(describeEntrySplit({ ...base, split: true, splitType: 'shared' }), 'Paid by Amy · split equally');
   assert.equal(describeEntrySplit({ ...base, split: true, splitType: 'shared', splitAmong: ['Amy', 'Bo'] }), 'Paid by Amy · split between Amy, Bo');
   assert.equal(describeEntrySplit({ ...base, split: true, splitShares: { Amy: 1, Bo: 3 } }), 'Paid by Amy · custom split between Amy, Bo');
+});
+
+test('exampleEntry is made from the signed-in name, then the Gmail, with a plain fallback', () => {
+  assert.deepEqual(exampleEntry({ displayName: 'Amy Rao', email: 'a.rao@gmail.com' }), {
+    name: "e.g. Amy's Friend", email: 'e.g. amy.pal@gmail.com',
+  });
+  assert.equal(exampleEntry({ email: 'sam.k@gmail.com' }).name, "e.g. Sam's Friend");
+  for (const user of [null, {}, { displayName: 'अमित' }]) {
+    assert.deepEqual(exampleEntry(user), { name: 'e.g. Bunty', email: 'e.g. bunty@gmail.com' });
+  }
 });

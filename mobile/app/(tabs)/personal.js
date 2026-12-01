@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { createGroup, addExpensesToGroups } from '../../lib/firebase';
-import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave } from '../../lib/utils';
+import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave, exampleEntry } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -168,6 +168,7 @@ function PersonRow({ person, directId, onSettle, onAddExpense, directReady }) {
 
 function PersonalScreen() {
   const { user } = useAuth();
+  const example = exampleEntry(user);
   const { groups, selectGroup } = useGroup();
   const router = useRouter();
   const me = String(user?.email || '').toLowerCase();
@@ -312,13 +313,13 @@ function PersonalScreen() {
                 Add a person by Gmail to keep a one-to-one tab with them, outside any group. They need to sign in with that Google account to see it.
               </Text>
               <Text className={label}>Name</Text>
-              <TextInput value={name} onChangeText={setName} placeholder="Their name" className={`${input} mb-2`} />
+              <TextInput value={name} onChangeText={setName} placeholder={example.name} className={`${input} mb-2`} />
               <Text className={label}>Gmail</Text>
               <View className="flex-row gap-2">
                 <TextInput
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="name@gmail.com"
+                  placeholder={example.email}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   className={`${input} flex-1`}

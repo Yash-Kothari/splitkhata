@@ -575,6 +575,19 @@ export function formatDayMonth(dateStr) {
   }
 }
 
+// The examples in the shared edition's empty name and email boxes, made from the signed-in person's own first name
+// (their Gmail's first part if Google gives none), so they read as someone they might add. The group's is fixed.
+export const EXAMPLE_GROUP = 'e.g. Goa';
+
+export function exampleEntry(user) {
+  const first =
+    String(user?.displayName || '').trim().split(/\s+/)[0] || String(user?.email || '').split(/[@._+]/)[0];
+  const handle = first.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!handle) return { name: 'e.g. Bunty', email: 'e.g. bunty@gmail.com' };
+  const name = first.charAt(0).toUpperCase() + first.slice(1);
+  return { name: `e.g. ${name}'s Friend`, email: `e.g. ${handle}.pal@gmail.com` };
+}
+
 // --- Shared edition: the admin screen ----------------------------------------------------------
 // Everyone on any group, once each, with the name they are known by (their email's first part until a person
 // record is read). membersByGroup maps group id -> that group's member docs.
