@@ -1,7 +1,7 @@
 # Splitkhata: how we build and ship
 
 The working rules for this project, written from what the repo and our history
-actually do. Versions are those in `mobile/package.json` at **v3.39.2**. When a
+actually do. Versions are those in `mobile/package.json` at **v3.39.3**. When a
 rule here and the code disagree, the code is right: fix this page.
 
 ---
@@ -25,7 +25,7 @@ no `src/` or `/legacy` tree. Never recreate one or mirror changes into one.
 | `mobile/lib/portfolio.js`, `usePortfolio.js`, `app/(tabs)/portfolio.js`, `components/Portfolio*.js` | The Portfolio tab (mutual-fund P&L, sync status, overlap); see `docs/PORTFOLIO.md`. Engine is pure and tested in `tests/portfolio.test.mjs` |
 | `mobile/public/sw.js` | Offline service worker (section 8) |
 | `firestore.rules`, `firebase.json`, `tests/` (repo root) | Firebase project config and security-rule tests |
-| `.github/workflows/deploy.yml` | Test, build, deploy to Pages |
+| `.github/workflows/deploy.yml` | Test, then publish both apps: your own to Pages, the shared edition to Firebase Hosting |
 | `mobile/scripts/` | `bump-version.mjs`, `seed-emulator.mjs` |
 
 ---
@@ -237,9 +237,9 @@ npm run typecheck           # tsc over lib/**/*.js
 - Two workflows run in CI:
   - `.github/workflows/ci.yml` runs lint, typecheck, `npm test` and the Firestore rules tests on
     every **pull request and every branch except `main`**.
-  - `.github/workflows/deploy.yml` runs on **push to `main`**: `npm test`, the web export, then
-    deploy. It does **not** run lint or typecheck. Since we push straight to `main`, run
-    lint and typecheck locally before committing.
+  - `.github/workflows/deploy.yml` runs on **push to `main`**: `npm test`, then both apps are built and
+    published (the shared one after its database rule checks). It does **not** run lint or
+    typecheck. Since we push straight to `main`, run lint and typecheck locally before committing.
 - Security rules: `npm run test:rules` at the repo root.
 
 **UI verification (the "UI testing" we actually do):**
@@ -301,17 +301,20 @@ local testing predicted.
   ```
 - **Commit and push only when asked.** The usual instruction is "bump version, commit
   and push". Until then, changes stay uncommitted. Never force-push, never skip hooks.
-- **Deploy:** a push to `main` runs `.github/workflows/deploy.yml` (install, tests,
-  `expo export --platform web`, copy `index.html` to `404.html` for the SPA fallback,
-  publish to Pages). Check the run is green (`gh run list`), then reload the site twice
-  and confirm the version under the title.
+- **Deploy:** a push to `main` runs `.github/workflows/deploy.yml`, which publishes **both** apps.
+  After the tests, one job publishes your own app to Pages (`expo export --platform web`, copy
+  `index.html` to `404.html` for the SPA fallback); the other checks the shared database rules,
+  then deploys the shared site and those rules to its own Firebase project. Either can fail
+  without stopping the other, so check every job is green (`gh run list`), then reload each site
+  twice and confirm the version under the title. Other people use the shared app, so anything
+  pushed to `main` (a merged Dependabot PR too) reaches them.
 - **Dependabot** (`.github/dependabot.yml`) opens weekly, grouped PRs on Mondays: Expo SDK
   patch releases (one PR), our own libraries (firebase, Sentry, NativeWind, react-native-web,
   fonts: minor and patch), the root Firebase tooling, and GitHub Actions. It deliberately
   **ignores** `react`, `react-native` and the libraries Expo pins, plus the majors of
   `tailwindcss`, `typescript`, `eslint` and `firebase`. Those move only with an Expo SDK
   upgrade (`npx expo install --fix`), by hand. Each PR is checked by `ci.yml`; merge only
-  when it is green. Merging to `main` deploys the site, so reload twice afterwards.
+  when it is green. Merging to `main` deploys both apps, so reload twice afterwards.
 - **One-off tools are removed afterwards.** A temporary import button shipped as
   v3.0.16 and was deleted in v3.0.17 once its job was done. Don't leave dead code behind.
 

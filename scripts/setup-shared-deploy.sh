@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up the GitHub Actions config the "Deploy shared edition (Firebase Hosting)" workflow needs, from the
+# Sets up the GitHub Actions config the shared edition job of the "Deploy both apps" workflow needs, from the
 # terminal, so no browser has to stay open:
 #
 #   - six repo VARIABLES (SHARED_FIREBASE_*), read straight from the shared Firebase project's registered web

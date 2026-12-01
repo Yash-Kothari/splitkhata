@@ -105,8 +105,9 @@ is saved as "Raj 2", and adding someone again never renames them.
    by Google Service)". Add `https://<project id>.web.app/` (with the final slash) under **Authorized redirect
    URIs**, and add its Client ID as the repo **variable** `SHARED_GOOGLE_WEB_CLIENT_ID`. A build without the
    variable still signs in from a browser tab, but not from the Home Screen icon.
-6. Actions -> "Deploy shared edition (Firebase Hosting)" -> Run workflow. It tests, builds, then deploys the
-   rules, the index and the site to the shared project only. It is manual on purpose.
+6. Every push to `main` then publishes it: the "Deploy both apps" workflow tests, checks the shared rules, builds,
+   and deploys the rules, the index and the site to the shared project only, alongside your own app. To publish
+   without a push: Actions -> "Deploy both apps" -> Run workflow (it publishes both).
 
 ## Developing locally
 

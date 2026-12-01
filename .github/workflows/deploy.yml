@@ -1,20 +1,28 @@
-name: Deploy to GitHub Pages
+name: Deploy both apps
 
+# One pipeline for both editions. A push to main tests once, then publishes the two apps side by side:
+#   - your own app, to GitHub Pages (admin Firebase project; its database rules are not deployed here);
+#   - the shared edition (Personal and Groups, for anyone with a Google account) with its database rules,
+#     to its OWN Firebase project. Setup: docs/SHARED_EDITION.md.
+# If one publish fails, the other still goes ahead.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# One run at a time, never cancelled half-way: a newer push waits for the one publishing, so an older
+# build can't land after a newer one.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
-  build:
+  test:
+    # Only main is ever published, including when started by hand.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,6 +39,30 @@ jobs:
 
       - name: Test mobile app
         run: npm test
+        working-directory: mobile
+
+  admin:
+    name: Own app (GitHub Pages)
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci
         working-directory: mobile
 
       - name: Export mobile app for web
@@ -57,12 +89,57 @@ jobs:
         with:
           path: pages-dist
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  shared:
+    name: Shared app (Firebase Hosting)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci
+        working-directory: mobile
+
+      # The rules go live with this job, so they are checked first. The emulator needs Java 21+.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Test shared database rules
+        run: npx firebase emulators:exec --only firestore,auth --config firebase.shared.json --project demo-shared 'cd mobile && npm run test:shared-rules'
+
+      - name: Export shared edition for web
+        run: npm run export:shared
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ vars.SHARED_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.SHARED_FIREBASE_AUTH_DOMAIN }}
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.SHARED_FIREBASE_PROJECT_ID }}
+          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.SHARED_FIREBASE_STORAGE_BUCKET }}
+          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.SHARED_FIREBASE_MESSAGING_SENDER_ID }}
+          EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.SHARED_FIREBASE_APP_ID }}
+          # Sign-in from the iPhone Home Screen app (lib/googleRedirect.js). Without it that sign-in never finishes.
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.SHARED_GOOGLE_WEB_CLIENT_ID }}
+          EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
+
+      - uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.SHARED_FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy rules, indexes and site
+        run: npx --yes firebase-tools@latest deploy --config firebase.shared.json --only hosting,firestore --project "${{ vars.SHARED_FIREBASE_PROJECT_ID }}"
