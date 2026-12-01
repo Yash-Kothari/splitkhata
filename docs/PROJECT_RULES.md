@@ -301,6 +301,11 @@ local testing predicted.
   ```
 - **Commit and push only when asked.** The usual instruction is "bump version, commit
   and push". Until then, changes stay uncommitted. Never force-push, never skip hooks.
+- **Release straight to `main`.** Don't create a feature branch or open a pull request:
+  commit and push to `main`. A session working in its own worktree rebases on
+  `origin/main` and pushes its commit to `main`. Nothing runs lint, typecheck or (apart from
+  the shared deploy's own check) the rules tests on that push, so run every gate in
+  section 7, including `npm run test:rules`, before it. Dependabot still opens its own PRs.
 - **Deploy:** a push to `main` runs `.github/workflows/deploy.yml`, which publishes **both** apps.
   After the tests, one job publishes your own app to Pages (`expo export --platform web`, copy
   `index.html` to `404.html` for the SPA fallback); the other checks the shared database rules,
