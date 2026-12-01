@@ -2,6 +2,7 @@ import { useRouter, usePathname } from 'expo-router';
 import { View, Pressable, Text, useWindowDimensions } from 'react-native';
 import { FEATURES } from '../lib/edition';
 import { useGroup } from '../lib/GroupContext';
+import { useAuth } from '../lib/AuthContext';
 
 const TABS = [
   FEATURES.groups && { href: '/personal', label: '👤 Personal' },
@@ -24,7 +25,9 @@ export default function TopNavBar() {
   const router = useRouter();
   const pathname = usePathname();
   const { isAdmin } = useGroup();
-  const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS;
+  const { viewAs } = useAuth();
+  // Not while viewing as someone: they would not see it.
+  const tabs = isAdmin && !viewAs ? [...TABS, ADMIN_TAB] : TABS;
 
   // One screen would need no navigation.
   if (width < 768 || tabs.length < 2) return null;

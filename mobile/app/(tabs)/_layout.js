@@ -199,7 +199,7 @@ export default function TabsLayout() {
   // reloading a deep link like /cards while signed out) left you inside an
   // empty app whose every listener failed with permission-denied - and the
   // recurring runner and PIN gate below ran signed out too.
-  const { user, allowed, initializing } = useAuth();
+  const { user, allowed, initializing, viewAs } = useAuth();
   const { isAdmin } = useGroup();
   if (initializing) return <StartupWait />;
   if (!user || !allowed) return <Redirect href="/" />;
@@ -241,7 +241,7 @@ export default function TabsLayout() {
           />
           <Tabs.Screen
             name="admin"
-            options={{ href: isAdmin ? undefined : null, title: 'Admin', tabBarIcon: ({ focused }) => <TabIcon emoji="🛡️" focused={focused} /> }}
+            options={{ href: isAdmin && !viewAs ? undefined : null, title: 'Admin', tabBarIcon: ({ focused }) => <TabIcon emoji="🛡️" focused={focused} /> }}
           />
           <Tabs.Screen
             name="payments"

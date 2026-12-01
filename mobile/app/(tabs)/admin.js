@@ -238,8 +238,9 @@ function AdminScreen() {
 // Shared edition only, and only for an account listed as admin.
 export default function Admin() {
   const { isAdmin } = useGroup();
+  const { viewAs } = useAuth();
   if (!FEATURES.groups) return <Redirect href="/household" />;
   if (isAdmin === null) return null;
-  if (!isAdmin) return <Redirect href="/personal" />;
+  if (!isAdmin || viewAs) return <Redirect href="/personal" />;
   return <AdminScreen />;
 }
