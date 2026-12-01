@@ -12,7 +12,8 @@ const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 p
 
 // Shared edition: who is in the open group, and adding people to it. Everyone here has to sign in with
 // the Google account whose email you add - that is how they see the group. Members can add people; only
-// the owner renames or deletes the group and removes people; anyone but the owner can leave.
+// the owner renames or deletes the group and removes people; anyone but the owner can leave. Leaving and
+// removing both need that person to be settled up.
 // onClosed: the group is no longer open (left or deleted).
 export default function GroupPeople({ onClosed = null }) {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export default function GroupPeople({ onClosed = null }) {
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState('');
   const [removing, setRemoving] = useState('');
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(
     () => (activeGroup ? subscribeToMembers((data) => setMemberDocs(data.rawDocs || []), (err) => reportError(err, 'Could not load people')) : undefined),
@@ -49,18 +51,26 @@ export default function GroupPeople({ onClosed = null }) {
   }
 
   async function handleLeave() {
-    const ok = await confirmAsync({
-      title: `Leave ${activeGroup.name}?`,
-      message: "You'll lose access to this group. Your past expenses stay in it, so everyone's balances still add up. Settle up first if you owe anyone.",
-      confirmLabel: 'Leave',
-    });
-    if (!ok) return;
+    setLeaving(true);
     try {
+      const { openLines } = await checkGroupMemberRemoval(me);
+      if (openLines.length) {
+        notify('You Are Not Settled Up', `Record these payments first, then leave:\n\n${describeSettlements(openLines)}`);
+        return;
+      }
+      const ok = await confirmAsync({
+        title: `Leave ${activeGroup.name}?`,
+        message: "You'll lose access to this group. Your past expenses stay in it, so everyone's balances still add up.",
+        confirmLabel: 'Leave',
+      });
+      if (!ok) return;
       await leaveGroup(me);
       selectGroup(null);
       onClosed?.();
     } catch (err) {
       notify('Could Not Leave', err?.message || 'Something went wrong.');
+    } finally {
+      setLeaving(false);
     }
   }
 
@@ -177,8 +187,8 @@ export default function GroupPeople({ onClosed = null }) {
       ) : null}
 
       {!isDirect && !isOwner ? (
-        <Pressable onPress={handleLeave} className="mt-4 self-start px-3 py-2 rounded-lg border border-stamp-red/40">
-          <Text className="font-body-semibold text-xs text-stamp-red">Leave Group</Text>
+        <Pressable onPress={handleLeave} disabled={leaving} className="mt-4 self-start px-3 py-2 rounded-lg border border-stamp-red/40 disabled:opacity-50">
+          <Text className="font-body-semibold text-xs text-stamp-red">{leaving ? 'Checking...' : 'Leave Group'}</Text>
         </Pressable>
       ) : null}
     </View>

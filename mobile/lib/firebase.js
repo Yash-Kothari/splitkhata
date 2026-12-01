@@ -439,18 +439,25 @@ async function inBatches(items, write, context) {
   }
 }
 
-// Whether someone can be removed from the open group (see checkMemberRemoval).
+// Whether someone can be removed from, or leave, the open group (see checkMemberRemoval).
 export async function checkGroupMemberRemoval(email) {
   const members = await getDocsFromServer(query(col('members'), orderBy('createdAt', 'asc')));
   return checkMemberRemoval(await readOpenGroupExpenses(), members.docs.map((d) => d.data()), cleanEmail(email));
+}
+
+// Throws, naming the payments still needed, unless they are settled up. Removing and leaving call it after
+// their confirmation too: expenses can change while that is open.
+async function requireSettled(email) {
+  const check = await checkGroupMemberRemoval(email);
+  if (check.openLines.length) throw new Error(`Settle up first:\n${describeSettlements(check.openLines)}`);
+  return check;
 }
 
 // The owner removes someone who is settled up. Their record stays if any expense counts them, so past
 // balances still add up; someone added by mistake leaves no trace.
 export async function removeGroupMember(email) {
   const clean = cleanEmail(email);
-  const check = await checkGroupMemberRemoval(clean);
-  if (check.openLines.length) throw new Error(`Settle up first:\n${describeSettlements(check.openLines)}`);
+  const check = await requireSettled(clean);
   const ref = doc(dbInstance, 'groups', tenantId);
   const record = doc(col('members'), clean);
   await runTransaction(dbInstance, async (tx) => {
@@ -487,9 +494,10 @@ export async function deleteGroup(groupId, ownerEmail) {
   await track(batch.commit(), 'Could not delete the group');
 }
 
-// A non-owner leaves the open group. Their name stays on past entries, so balances still add up.
+// A non-owner who is settled up leaves the open group. Their name stays on past entries, so balances still add up.
 export async function leaveGroup(email) {
   const clean = cleanEmail(email);
+  await requireSettled(clean);
   const ref = doc(dbInstance, 'groups', tenantId);
   await runTransaction(dbInstance, async (tx) => {
     const snap = await tx.get(ref);

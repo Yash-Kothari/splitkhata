@@ -70,9 +70,9 @@ is saved as "Raj 2", and adding someone again never renames them.
 - **A person record outlives membership**, so old balances still add up. Only people whose email is on the group can
   be picked for a new expense; editing an old one also offers whoever it already counts. A payment can still be
   recorded with someone who left while something is owed, and the Personal tab shows them only until it is settled.
-- **Remove** (owner, in the group's people list) needs that person to be settled up in the group, checked against the
-  server. Someone no expense counts (a wrong email, say) leaves no record behind. The balance check is the app's; the
-  rules only enforce who may remove.
+- **Remove** (owner, in the group's people list) and **Leave Group** (anyone else) both need that person to be settled
+  up in the group, whether they owe or are owed, checked against the server. The balance check is the app's; the rules
+  only enforce who may remove or leave. Removing someone no expense counts (a wrong email, say) leaves no record behind.
 - **Delete Group** (owner, never a one-to-one ledger) warns that it is permanent and affects everyone. It removes
   everyone else's access, clears every collection under the group (`GROUP_COLLECTIONS`, guarded by a test), then
   deletes the people and the group together. It needs a connection; if interrupted, deleting again finishes it.
@@ -128,8 +128,7 @@ origins) for testing several accounts side by side.
 
 - **Not in the shared edition**: travel, cards, payments, AI Quick Add / Ask / receipt scan, PIN lock,
   and recurring bills.
-- **Leaving a group** doesn't require settling up first (removing someone does). The owner can't leave, and
-  ownership can't be handed over.
+- **The owner can't leave** a group, and ownership can't be handed over.
 - **Personal reads every group you are in** (entries + people, live). Fine for a handful of groups; very large
   or very old groups would want a stored summary.
 - **Abuse / cost**: anyone with a Google account can create a group and name others in it. Consider Firebase App

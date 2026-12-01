@@ -577,7 +577,7 @@ export function membersForEntry(entry, members, activeNames) {
   return members.filter((m) => activeNames.includes(m) || onEntry.has(m));
 }
 
-// Can this person be removed? openLines: the group's "who owes whom" lines that name them (empty means
+// Can this person be removed, or leave? openLines: the group's "who owes whom" lines that name them (empty means
 // settled). onEntries: whether any expense counts them - if none does, their record can go too.
 export function checkMemberRemoval(entries, memberDocs, email) {
   const docs = (memberDocs || []).filter((m) => m.name);
