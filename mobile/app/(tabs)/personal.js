@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { createGroup, addExpensesToGroups } from '../../lib/firebase';
-import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave, googleFirstName, provisionalName, exampleEmail } from '../../lib/utils';
+import { directGroupId, memberNameForEmail, planPersonalSettlement, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave, googleFirstName, provisionalName, exampleEmail } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { navOrigin } from '../../lib/navOrigin';
 import { reportError } from '../../lib/errorReporting';
@@ -191,11 +191,10 @@ function PersonalScreen() {
     const existing = (groups || []).find((g) => g.id === id);
     if (existing) return { id, saved: existing.unsaved ? new Promise(() => {}) : null };
     const mine = myNameAnywhere();
-    const theirs = uniqueMemberName(otherName, [mine]);
     const { saved } = createGroup({
       id,
       kind: 'direct',
-      name: `${mine} & ${theirs}`,
+      name: `${mine} & ${otherName}`,
       owner: { uid: user.uid, email: me, name: mine },
       others: [{ email: otherEmail }],
     });

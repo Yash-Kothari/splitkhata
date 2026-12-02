@@ -87,11 +87,11 @@ Nobody types a name for someone else. Adding a person (to a group, or by "Split 
 - Until they sign in, their person record carries `provisional: true` and the first part of their email as its name,
   shown as "Invited".
 - The first time they open the app (`claimOwnName`, run from `GroupContext`), their Google first name replaces it in every
-  group they were added to. Only their person record changes: entries name them by Gmail, so none is touched. A name
-  another person in the group already has gets a number ("Raj 2"). A record that is not provisional is never touched, so
+  group they were added to. Only their person record changes: entries name them by Gmail, so none is touched. Two
+  people may share a name; they are shown as "Yash (yash.work)" (`memberLabels`). A record that is not provisional is never touched, so
   a name someone chose stays. It does not run while the owner is viewing as someone else.
 - Everyone can change **their own** name in a group (`renameOwnName`, "Change Name" on their row); their name in other
-  groups is separate. Nobody can rename someone else.
+  groups is separate. Nobody can rename someone else. A name another person has is allowed.
 - Entries made before this (which saved names) are not understood: the shared database was emptied before it went live.
 - A payment (Settle Up) is an entry like any other and shows in the group's passbook, so it can be edited or deleted
   there. The shared edition has no Payments tab.

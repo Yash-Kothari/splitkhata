@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, renameOwnName, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
-import { describeSettlements, exampleEmail } from '../lib/utils';
+import { describeSettlements, exampleEmail, memberLabels } from '../lib/utils';
 import { useAuth } from '../lib/AuthContext';
 import { useGroup } from '../lib/GroupContext';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -36,6 +36,7 @@ export default function GroupPeople({ onClosed = null }) {
   const me = String(user?.email || '').toLowerCase();
   const isOwner = activeGroup.ownerUid === user?.uid;
   const isDirect = activeGroup.kind === 'direct';
+  const labels = memberLabels(memberDocs);
   const nameByEmail = Object.fromEntries(memberDocs.map((m) => [String(m.email || '').toLowerCase(), m.name]));
   // Added by someone else and not signed in yet: listed by their email until they do.
   const invited = new Set(memberDocs.filter((m) => m.provisional).map((m) => String(m.email || '').toLowerCase()));
@@ -77,7 +78,7 @@ export default function GroupPeople({ onClosed = null }) {
   }
 
   async function handleRemove(memberEmail) {
-    const who = nameByEmail[memberEmail] || memberEmail;
+    const who = labels.get(memberEmail) || memberEmail;
     setRemoving(memberEmail);
     try {
       const { openLines } = await checkGroupMemberRemoval(memberEmail);

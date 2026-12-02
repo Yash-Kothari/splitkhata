@@ -4321,7 +4321,7 @@ test('a trip with no cash activity still lists its main currency, and entries wi
 import {
   computePersonalBalances as personalBalances,
   planPersonalSettlement as planSettlement,
-  uniqueMemberName,
+  memberLabels,
   memberNameForEmail as nameForEmail,
   groupDisplayName as displayNameForGroup,
   directGroupId as directIdFor,
@@ -4491,10 +4491,21 @@ test('the admin ledgers keep matching by amount and their exact zero', () => {
   assert.equal(computeBalance(halfPaisa, 'household', [ASHA, BO], 'amount', { keepOrder: true }).status, 'settled');
 });
 
-test('two people in a group never share a name', () => {
-  assert.equal(uniqueMemberName('Raj', []), 'Raj');
-  assert.equal(uniqueMemberName(' raj ', ['Raj']), 'raj 2');
-  assert.equal(uniqueMemberName('Raj', ['Raj', 'RAJ 2']), 'Raj 3');
+test('two people can share a name: they are told apart by the start of their Gmail', () => {
+  const labels = memberLabels([
+    { name: 'Yash', email: 'yash.work@gmail.com' },
+    { name: 'yash ', email: 'Kothari.y@gmail.com' },
+    { name: 'Raj', email: 'raj@gmail.com' },
+    { name: 'Meera', email: 'meera@gmail.com' },
+    { name: 'Meera', email: 'meera@outlook.com' },
+    { email: 'new@gmail.com' },
+  ]);
+  assert.equal(labels.get('yash.work@gmail.com'), 'Yash (yash.work)');
+  assert.equal(labels.get('kothari.y@gmail.com'), 'yash (kothari.y)');
+  assert.equal(labels.get('raj@gmail.com'), 'Raj');
+  assert.equal(labels.get('meera@gmail.com'), 'Meera (meera@gmail.com)');
+  assert.equal(labels.get('meera@outlook.com'), 'Meera (meera@outlook.com)');
+  assert.equal(labels.has('new@gmail.com'), false);
 });
 
 // --- A statement can be a credit (negative actual bill) ---------------------------------------------

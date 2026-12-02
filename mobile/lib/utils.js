@@ -558,14 +558,24 @@ export function planPersonalSettlement(person, amount, directId) {
   return [...record].filter(([, paise]) => paise).map(([groupId, paise]) => ({ groupId, amount: Math.abs(paise) / 100, theyPaid: paise > 0 }));
 }
 
-// A name nobody else in the group has: entries record people by name, so two people sharing one would
-// share one balance. "Raj" becomes "Raj 2".
-export function uniqueMemberName(name, takenNames = []) {
-  const taken = new Set(takenNames.map((n) => String(n || '').trim().toLowerCase()));
-  const base = String(name || '').trim();
-  let candidate = base;
-  for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) candidate = `${base} ${n}`;
-  return candidate;
+// How each person in a group is shown, by lowercase Gmail. People are told apart by Gmail everywhere, so two can share a
+// name; where they do, the start of their Gmail follows it: "Yash (yash.work)". Without a name, the placeholder one.
+// memberDocs: [{ name?, email?, id? }].
+export function memberLabels(memberDocs) {
+  const docs = (memberDocs || []).filter((m) => m.name).map((m) => ({ key: String(m.email || m.id || '').toLowerCase(), name: String(m.name).trim() }));
+  const countOf = (name) => docs.filter((d) => d.name.toLowerCase() === name.toLowerCase()).length;
+  const labels = new Map();
+  for (const { key, name } of docs) {
+    if (countOf(name) < 2) {
+      labels.set(key, name);
+      continue;
+    }
+    const start = key.split('@')[0];
+    const sameName = docs.filter((d) => d.name.toLowerCase() === name.toLowerCase());
+    // Same start too (two different providers): the whole address.
+    labels.set(key, `${name} (${sameName.filter((d) => d.key.split('@')[0] === start).length > 1 ? key : start})`);
+  }
+  return labels;
 }
 
 // A passbook row's date: "2 Dec".
