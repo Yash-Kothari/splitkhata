@@ -77,22 +77,6 @@
         "8084"
       ],
       "port": 8084
-    },
-    {
-      "name": "portfolio-review",
-      "runtimeExecutable": "env",
-      "runtimeArgs": [
-        "EXPO_PUBLIC_USE_FIRESTORE_EMULATOR=true",
-        "npm",
-        "--prefix",
-        "mobile",
-        "run",
-        "web",
-        "--",
-        "--port",
-        "8085"
-      ],
-      "port": 8085
     }
   ]
 }

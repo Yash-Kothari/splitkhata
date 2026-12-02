@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Redirect } from 'expo-router';
 import { View, Text, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { FEATURES } from '../../lib/edition';
@@ -38,7 +38,7 @@ import PortfolioLoanPlanner from '../../components/PortfolioLoanPlanner';
 import PortfolioGoals from '../../components/PortfolioGoals';
 import PortfolioInsurance from '../../components/PortfolioInsurance';
 import PortfolioHealth from '../../components/PortfolioHealth';
-import PortfolioNextPremium from '../../components/PortfolioNextPremium';
+import PortfolioAttention from '../../components/PortfolioAttention';
 import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -102,6 +102,12 @@ function PortfolioScreen() {
   const fold = !isWide;
   const [section, setSection] = useState('overview');
   const [trading, setTrading] = useState(false);
+  const scroller = useRef(null);
+  // A line on Needs Attention opens another section, from its top.
+  const showSection = (key) => {
+    setSection(key);
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  };
   const taxClassFor = useCallback((fund) => taxClassOf(fund, p.fundInfo), [p.fundInfo]);
   const detailsFor = useCallback((fund) => fundDetails(fund, p.fundInfo), [p.fundInfo]);
   const lockInFor = useCallback((fund) => lockInMonthsOf(fund, p.fundInfo), [p.fundInfo]);
@@ -113,7 +119,8 @@ function PortfolioScreen() {
       backfill={p.backfill}
       estimatedCount={p.portfolio.estimatedCount}
       hasSetup={p.hasSetup}
-      nudges={p.nudges}
+      nudges={p.hasSetup && p.portfolio.rows.length ? [] : p.nudges}
+      collapsible={p.hasSetup && p.portfolio.rows.length > 0}
       onOpenSettings={(tab) => openSettings(tab)}
       onRefreshNavs={p.refreshNavs}
     />
@@ -153,8 +160,21 @@ function PortfolioScreen() {
     // What the cards need to look back at an earlier month.
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
     const coins = computeCrypto(p.cryptoDoc, { owner: p.view, today: todayISO() });
-    const summary = <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} crypto={coins} />;
-    const premium = <PortfolioNextPremium key="premium" doc={p.insuranceDoc} view={p.view} today={todayISO()} />;
+    const summary = (
+      <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} crypto={coins} returns={p.returns} funds={p.viewFunds} ledgers={p.ledgers} benchmark={p.benchmark} />
+    );
+    const attention = (
+      <PortfolioAttention
+        key="attention"
+        p={p}
+        today={todayISO()}
+        taxClassFor={taxClassFor}
+        detailsFor={detailsFor}
+        lockInFor={lockInFor}
+        onSection={showSection}
+        onSettings={openSettings}
+      />
+    );
     const crypto = coins.rows.length ? (
       <PortfolioCrypto key="crypto" crypto={coins} multi={coins.rates.length > 1} onEdit={() => openSettings('portfolioCrypto')} collapsible={fold} />
     ) : null;
@@ -190,9 +210,9 @@ function PortfolioScreen() {
       // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
       health: <PortfolioHealth p={p} today={todayISO()} wide={isWide} columns={Columns} onEdit={() => openSettings('portfolioHealth')} />,
       overview: isWide ? (
-        <Columns wide left={[summary, premium, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
+        <Columns wide left={[summary, attention, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
       ) : (
-        <View>{[summary, premium, daily, value, crypto, netWorth, month, sync, emergency]}</View>
+        <View>{[summary, attention, daily, value, crypto, netWorth, month, sync, emergency]}</View>
       ),
       funds: (
         <Columns
@@ -316,7 +336,7 @@ function PortfolioScreen() {
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge="📈 Portfolio" />
-      <ScrollView contentContainerStyle={{ paddingTop: 16, paddingBottom: 32, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: 16, paddingBottom: 32, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
         {body}
       </ScrollView>
       <PortfolioSheet visible={trading} onClose={() => setTrading(false)}>

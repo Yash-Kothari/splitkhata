@@ -94,7 +94,7 @@ Mutual funds behave exactly as before; a stock differs in these ways:
    A sale takes units out at the running average cost. A trade counts only after the latest snapshot's date, so the
    next Kite sync or CAS, which already contains it, never double-counts it. Recorded trades can be removed from the
    list under the form, and the import preview counts them in the estimate it compares against.
-5. **Reminders.** The Sync status card says so when the Kite holdings are more than 7 days old (SIP estimates cover
+5. **Reminders.** Needs Attention on Overview says so when the Kite holdings are more than 7 days old (SIP estimates cover
    the days before that), no CAS has been imported or dated this month (from the 1st), the overlap data (`overlap.asOfDate`) is more than 45 days
    old, or a limit you saved is breached, with what to ask Claude for.
 
@@ -108,6 +108,17 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
   Nifty 50), **Insights** (allocation donut, limits as read-only bars, overlap) and **Plan** (SIP what-if, long-term illustration).
 - **Settings -> Portfolio -> SIP plan:** edit the daily SIP plan. **Limits:** set the caps. **Targets & Tax:** the asset mix you want and your slab rate. **Import & export:** Update
   holdings (the setup file the first time, then Kite and CAS snapshots), Check NAVs, and the holdings CSV.
+
+## Top of Overview
+
+- **Headline.** Under the P&L, the yearly return (XIRR) and the equity funds against the same money in the benchmark
+  (`lib/useIndexSeries.js`, shared with the Insights card). A line is left out until there is enough history.
+- **Needs Attention** (`lib/attention.js`, tested in `tests/attention.test.mjs`): sync reminders and breached limits you
+  saved, the next premium (red within 14 days), goals behind, asset mix 5 points or more off target, tax-free long-term
+  gain from ₹1,000, and tax or exit load dates in the next 30 days. Each line opens its section or setting.
+- **Sync Status** folds to one line; its reminders show on Needs Attention instead.
+- Amounts of ₹100 and up are shown without paise on this tab (`formatRupeesRounded`); editors keep them.
+- The Ask button is hidden here, since it only answers questions about the ledgers.
 
 ## Planning cards
 
@@ -186,7 +197,7 @@ charts use the same method.
 
 ## Net worth
 
-Overview card (below Sync Status); balances are entered in Settings -> Portfolio -> Net Worth. Logic in `lib/netWorth.js`,
+Overview card; balances are entered in Settings -> Portfolio -> Net Worth. Logic in `lib/netWorth.js`,
 tests in `tests/netWorth.test.mjs`. Stored in one document, `portfolio/networth`: `items` and `log` (totals per person on
 each day an entry was saved, used for "since <date>").
 
@@ -255,8 +266,7 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
   after which it costs nothing. Policy numbers are not stored.
 
-Overview shows a **Next Premium Due** card (`upcomingPremiums`) under the summary: the soonest premium, with every policy
-due that day, its amount and the days left (red within 14). It is not drawn once no premium is left.
+The soonest premium (`upcomingPremiums`) is listed on Overview's **Needs Attention** card.
 
 ## Health
 

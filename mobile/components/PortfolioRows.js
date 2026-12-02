@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { nameTwins } from '../lib/portfolio';
 
 // Pieces the Portfolio analysis cards share: the folding card, a label / value line and a caption.
 export function FoldCard({ title, subtitle, summary, collapsible = false, defaultOpen = false, children }) {
@@ -38,11 +39,10 @@ export function Heading({ children }) {
   return <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mt-3 mb-1">{children}</Text>;
 }
 
-// A long list of funds, cut to the first few until asked for. A name held in two places gets "(other)" on the second.
+// A long list of funds, cut to the first few until asked for. A name held in two places is told apart (see nameTwins).
 export function FundLines({ items, first = 6, render }) {
   const [all, setAll] = useState(false);
-  const twice = new Set(items.map((i) => i.short).filter((s, n, list) => list.indexOf(s) !== n));
-  const named = items.map((i) => (twice.has(i.short) && i.group === 'other' ? { ...i, short: `${i.short} (other)` } : i));
+  const named = nameTwins(items);
   return (
     <View>
       {(all ? named : named.slice(0, first)).map(render)}

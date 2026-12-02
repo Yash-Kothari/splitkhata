@@ -68,6 +68,9 @@ export default function AskQuestion() {
   const allCategories = Array.from(new Set([...categories.household, ...categories.travel]));
   const tripNames = trips.map((t) => t.name);
 
+  // It answers questions about the ledgers only, so on Portfolio it has nothing to say and would just cover figures.
+  if (pathname === '/portfolio') return null;
+
   const isTravel = pathname === '/travel';
   const isPayments = pathname === '/payments';
   const currentContext = isTravel

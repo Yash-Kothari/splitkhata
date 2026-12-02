@@ -1,11 +1,11 @@
 import { View, Text, Pressable } from 'react-native';
-import Card from './Card';
+import { FoldCard } from './PortfolioRows';
 import { formatShortDate, previousWeekday, nudgeTarget, DEFAULT_OWNER } from '../lib/portfolio';
 import { todayISO } from '../lib/utils';
 
 // How old the data behind the numbers is, in the three places it comes from, and any reminder that something is due.
-// Kept at the top so a stale figure is never mistaken for a live one. Changing anything (new holdings, the SIP plan) is a
-// setting, so the buttons and reminders here only point at Settings.
+// On Overview it folds to one line, and anything due is listed by the Needs Attention card instead; on an empty screen it is
+// open with its own reminders. Changing anything (new holdings, the SIP plan) is a setting, so the buttons only point there.
 const CHIP = {
   fresh: { box: 'bg-ledger-green/15', text: 'text-ledger-green' },
   stale: { box: 'bg-mustard/20', text: 'text-mustard' },
@@ -78,14 +78,15 @@ export function NavCheckResult({ backfill }) {
   );
 }
 
-export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasSetup, nudges = [], onOpenSettings, onRefreshNavs }) {
+export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasSetup, nudges = [], onOpenSettings, onRefreshNavs, collapsible = false }) {
   const expected = previousWeekday(todayISO());
   const navCurrent = sync.navDate && sync.navDate >= expected;
 
+  const due = [sync.kiteUsed !== false ? sync.kite : null, sync.stocksUsed ? sync.stocks : null].some((s) => s && (s.level === 'old' || s.level === 'never')) || (sync.casUsed !== false && sync.cas?.due);
+  const summary = backfill.running ? 'Updating NAVs...' : `${due ? 'Update due' : 'Nothing due'} · NAVs up to ${sync.navDate ? formatShortDate(sync.navDate) : 'none yet'}`;
+
   return (
-    <Card className="p-4 mb-4">
-      <Text className="font-display text-lg text-ink">Sync Status</Text>
-      <Text className="font-body text-xs text-muted-text mb-3">When each part of these numbers was last brought up to date</Text>
+    <FoldCard title="Sync Status" subtitle="When each part of these numbers was last brought up to date" summary={summary} collapsible={collapsible}>
 
       {nudges.map((n) => (
         <Pressable
@@ -153,6 +154,6 @@ export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasS
       <View className="mt-2">
         <NavCheckResult backfill={backfill} />
       </View>
-    </Card>
+    </FoldCard>
   );
 }

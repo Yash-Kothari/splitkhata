@@ -87,6 +87,31 @@ const localISO = (d) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 export const DEFAULT_OWNER = 'Yash';
 export const ownerOf = (item) => item?.owner || DEFAULT_OWNER;
 
+// Two lines with one name in a list: say whose the second person's is, or that it is the one held outside Zerodha.
+export function nameTwins(items) {
+  const owners = new Map();
+  const count = new Map();
+  for (const i of items) {
+    count.set(i.short, (count.get(i.short) || 0) + 1);
+    owners.set(i.short, (owners.get(i.short) || new Set()).add(ownerOf(i)));
+  }
+  return items.map((i) => {
+    if (count.get(i.short) < 2) return i;
+    const parts = [owners.get(i.short).size > 1 && ownerOf(i) !== DEFAULT_OWNER ? ownerOf(i) : null, i.group === 'other' ? 'other' : null];
+    // The owner already tells them apart, unless one person holds the fund twice.
+    const tag = owners.get(i.short).size > 1 && count.get(i.short) === owners.get(i.short).size ? parts[0] : parts.filter(Boolean).join(', ');
+    return tag ? { ...i, short: `${i.short} (${tag})` } : i;
+  });
+}
+
+// Rupees as shown on the Portfolio tab: no paise from ₹100 up, where they only make the figure harder to read.
+export function formatRupeesRounded(n) {
+  const v = Number(n || 0);
+  const whole = Math.abs(v) >= 100;
+  const digits = Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+  return `${v < 0 ? '-' : ''}₹${digits}`;
+}
+
 // A catalog entry is a mutual fund unless it says `kind: 'stock'`: a share held directly. A stock is priced from the price saved
 // with each import (a price point in the same store as NAVs, under its own key), has no SIP, and counts as 100% of its own
 // company in the overlap and concentration numbers.
@@ -1271,7 +1296,7 @@ export function computeRelativeLines({ rows, navByCode, benchmarkCode, days }) {
     if (seen.has(code)) continue;
     seen.add(code);
     const values = line(navByCode?.[code]);
-    if (values) funds.push({ key: r.key, short: r.short || r.name, value: r.value, values, last: values[values.length - 1] });
+    if (values) funds.push({ key: r.key, short: r.short || r.name, group: r.group, owner: ownerOf(r), value: r.value, values, last: values[values.length - 1] });
   }
   return { dates, benchmark: line(bench), funds, hasBenchmark: true };
 }

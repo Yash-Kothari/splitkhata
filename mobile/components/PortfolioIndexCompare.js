@@ -1,54 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { FoldCard, Line, Note, HISTORY_NEEDED } from './PortfolioRows';
 import PortfolioPills from './PortfolioPills';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
-import { fetchScheme } from '../lib/usePortfolio';
-import { reportError } from '../lib/errorReporting';
-import { addDaysISO, formatShortDate } from '../lib/portfolio';
-import { compareWithIndex, comparableFunds } from '../lib/indexCompare';
-import { LEAD_DAYS } from '../lib/portfolioPeriod';
+import useIndexSeries from '../lib/useIndexSeries';
+import { formatShortDate } from '../lib/portfolio';
+import { compareWithIndex } from '../lib/indexCompare';
 import { todayISO } from '../lib/utils';
 import { gainClass, signedPct } from './PortfolioSummary';
-
-// The benchmark's prices back to the first purchase, fetched once per visit.
-const cache = new Map();
 
 function Compare({ funds, ledgers, rows, benchmark }) {
   const { money, signed } = usePortfolioPrivacy();
   const [which, setWhich] = useState('equity');
-  const [attempt, setAttempt] = useState(0);
-  const [fetched, setFetched] = useState({ key: null, series: null });
   const equityOnly = which === 'equity';
   const today = todayISO();
-  const first = useMemo(() => {
-    const { used } = comparableFunds({ funds, ledgers, rows, equityOnly: false });
-    return used.reduce((d, f) => ledgers[f.key].events.reduce((x, e) => (!x || e.date < x ? e.date : x), d), null);
-  }, [funds, ledgers, rows]);
-  const key = first && benchmark?.schemeCode ? `${benchmark.schemeCode}|${first}|${today}` : null;
-
-  useEffect(() => {
-    if (!key) return undefined;
-    let live = true;
-    if (!cache.has(key)) cache.set(key, fetchScheme(benchmark.schemeCode, addDaysISO(first, -LEAD_DAYS), today));
-    cache.get(key).then(
-      (series) => live && setFetched({ key, series }),
-      (err) => {
-        cache.delete(key);
-        reportError(err, 'Could not fetch the index prices');
-        if (live) setFetched({ key, series: null });
-      },
-    );
-    return () => {
-      live = false;
-    };
-    // `key` stands for the scheme and dates.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, attempt]);
+  const { first, series, retry } = useIndexSeries({ funds, ledgers, rows, benchmark });
 
   if (!benchmark?.schemeCode) return <Note>No benchmark fund is set in your fund list.</Note>;
   if (!first) return <Note>{HISTORY_NEEDED}</Note>;
-  if (fetched.key !== key) {
+  if (series === undefined) {
     return (
       <View className="flex-row items-center gap-2 py-4">
         <ActivityIndicator />
@@ -56,17 +26,17 @@ function Compare({ funds, ledgers, rows, benchmark }) {
       </View>
     );
   }
-  if (!fetched.series?.length) {
+  if (!series?.length) {
     return (
       <View>
         <Note tone="text-mustard">The index prices could not be fetched.</Note>
-        <Pressable onPress={() => { setFetched({ key: null, series: null }); setAttempt((n) => n + 1); }} accessibilityRole="button" className="self-start mt-2 min-h-10 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+        <Pressable onPress={retry} accessibilityRole="button" className="self-start mt-2 min-h-10 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
           <Text className="font-body-semibold text-xs text-ink">Try Again</Text>
         </Pressable>
       </View>
     );
   }
-  const r = compareWithIndex({ funds, ledgers, rows, series: fetched.series, today, equityOnly });
+  const r = compareWithIndex({ funds, ledgers, rows, series, today, equityOnly });
   const rate = (v) => (v == null ? null : `${signedPct(v)} a year`);
   return (
     <View>

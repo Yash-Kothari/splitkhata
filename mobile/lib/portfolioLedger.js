@@ -219,7 +219,7 @@ export function computeReturns({ rows, funds, ledgers, today }) {
     if (!r) continue;
     const first = ledger.flows[0]?.date || today;
     const days = daysBetween(first, today);
-    out.push({ key: f.key, short: r.short || r.name, group: r.group, since: first, days, xirr: days >= XIRR_MIN_DAYS ? xirr(flows) : null, value: end, estimated: ledger.estimated });
+    out.push({ key: f.key, short: r.short || r.name, group: r.group, owner: ownerOf(r), since: first, days, xirr: days >= XIRR_MIN_DAYS ? xirr(flows) : null, value: end, estimated: ledger.estimated });
   }
   const paid = all.filter((x) => x.amount < 0).reduce((a, x) => a - x.amount, 0);
   const received = all.filter((x) => x.amount > 0).reduce((a, x) => a + x.amount, 0);

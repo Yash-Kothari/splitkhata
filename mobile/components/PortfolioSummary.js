@@ -2,6 +2,9 @@ import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Card from './Card';
 import { formatShortDate } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
+import useIndexSeries from '../lib/useIndexSeries';
+import { compareWithIndex } from '../lib/indexCompare';
+import { todayISO } from '../lib/utils';
 
 export const gainClass = (n) => (n > 0 ? 'text-ledger-green' : n < 0 ? 'text-stamp-red' : 'text-muted-text');
 export const arrowOf = (n) => (n > 0 ? '▲ ' : n < 0 ? '▼ ' : '');
@@ -19,27 +22,62 @@ function PnlChip({ pct }) {
   );
 }
 
-// A lakh-crore amount with paise does not fit half a phone screen, so on a phone each tile gets its own row
-// instead of wrapping the figure over two lines.
+// Two tiles share a row; only on a very narrow screen does each get its own, so a crore figure never wraps.
 function Tile({ label, amount, pct, stacked }) {
   const { signed } = usePortfolioPrivacy();
   return (
     <View className="rounded-xl border border-ink/10 bg-paper px-3.5 py-2.5" style={{ flexGrow: 1, flexBasis: stacked ? '100%' : '47%' }}>
       <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text">{label}</Text>
-      <Text className={`font-mono-bold text-lg ${gainClass(amount)}`} numberOfLines={1}>{signed(amount)}</Text>
+      <Text className={`font-mono-bold text-base sm:text-lg ${gainClass(amount)}`} numberOfLines={1}>{signed(amount)}</Text>
       <PnlChip pct={pct} />
     </View>
   );
 }
 
+const yearly = (v) => `${signedPct(v)} a year`;
+
+// The two yearly figures that say whether the total P&L is any good: the portfolio's own, and the equity funds against the
+// same money put into the index on the same days. A line appears only once there is enough history to say it.
+function YearlyFigures({ returns, funds, ledgers, rows, benchmark, partial }) {
+  const { series } = useIndexSeries({ funds, ledgers, rows, benchmark });
+  const versus = series?.length ? compareWithIndex({ funds, ledgers, rows, series, today: todayISO(), equityOnly: true }) : null;
+  const own = returns?.total?.xirr;
+  const mine = versus?.mine?.xirr;
+  const index = versus?.index?.xirr;
+  const compared = mine != null && index != null;
+  if (own == null && !compared) return null;
+  return (
+    <View className="mt-3 pt-3 border-t border-ink/10">
+      {own != null ? (
+        <View className="flex-row items-center justify-between gap-3 py-1">
+          <View className="flex-1">
+            <Text className="font-body text-sm text-ink">Annual Return (XIRR)</Text>
+            {partial ? <Text className="font-body text-2xs text-muted-text">{partial}</Text> : null}
+          </View>
+          <Text className={`font-mono-bold text-sm ${gainClass(own)}`}>{yearly(own)}</Text>
+        </View>
+      ) : null}
+      {compared ? (
+        <View className="flex-row items-center justify-between gap-3 py-1">
+          <View className="flex-1">
+            <Text className="font-body text-sm text-ink">Equity Funds vs Index</Text>
+            <Text className="font-body text-2xs text-muted-text">Same money, same days: index {yearly(index)}</Text>
+          </View>
+          <Text className={`font-mono-bold text-sm ${gainClass(mine - index)}`}>{yearly(mine)}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 // Headline numbers: what it is worth now, what you put in, and how it did overall and on the last trading day.
-export default function PortfolioSummary({ portfolio, view = null, crypto = null }) {
+export default function PortfolioSummary({ portfolio, view = null, crypto = null, returns = null, funds = [], ledgers = {}, benchmark = null }) {
   const { total, byGroup, byKind, byOwner, navDate, rows } = portfolio;
   const hasStocks = byKind?.stocks?.count > 0;
   const people = Object.keys(byOwner || {});
   const { money, hidden, toggle } = usePortfolioPrivacy();
   const { width } = useWindowDimensions();
-  const stacked = width < 560;
+  const stacked = width < 340;
   // A percentage for crypto only when it covers every coin listed, so one coin's gain never reads as the whole holding's.
   const cryptoPct = crypto && !crypto.unknownCost.length ? crypto.pnlPct : null;
   return (
@@ -73,6 +111,15 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
         <Tile label="Total P&L" amount={total.pnl} pct={total.pnlPct} stacked={stacked} />
         <Tile label="Day Change" amount={total.day} pct={total.dayPct} stacked={stacked} />
       </View>
+
+      <YearlyFigures
+        returns={returns}
+        funds={funds}
+        ledgers={ledgers}
+        rows={rows}
+        benchmark={benchmark}
+        partial={[returns?.missing?.length ? 'Funds with history only' : null, hasStocks ? 'Shares not counted' : null].filter(Boolean).join(' · ')}
+      />
 
       <View className="mt-3 pt-3 border-t border-ink/10">
         {people.length > 1
