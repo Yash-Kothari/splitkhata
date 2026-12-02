@@ -1,6 +1,7 @@
 import { useRouter, usePathname } from 'expo-router';
 import { View, Pressable, Text, useWindowDimensions } from 'react-native';
 import { FEATURES, SHARED_APP_URL } from '../lib/edition';
+import { isInstalledApp } from '../lib/homeScreen';
 import { useGroup } from '../lib/GroupContext';
 import { useAuth } from '../lib/AuthContext';
 
@@ -12,7 +13,7 @@ const TABS = [
   FEATURES.travel && { href: '/travel', label: '✈️ Travel' },
   FEATURES.cards && { href: '/cards', label: '💳 Cards' },
   FEATURES.portfolio && { href: '/portfolio', label: '📈 Portfolio' },
-  FEATURES.portfolio && { href: SHARED_APP_URL, label: '👥 Shared', external: true },
+  FEATURES.portfolio && !isInstalledApp(window) && { href: SHARED_APP_URL, label: '👥 Shared', external: true },
 ].filter(Boolean);
 const ADMIN_TAB = { href: '/admin', label: '🛡️ Admin' };
 

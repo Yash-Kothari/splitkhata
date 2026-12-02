@@ -1,4 +1,4 @@
-import { FEATURES, IS_SHARED_EDITION, LEDGER_NAME } from '../lib/edition';
+import { FEATURES, IS_SHARED_EDITION, LEDGER_NAME, SHARED_APP_URL } from '../lib/edition';
 import { portfolioForBackup } from '../lib/portfolio';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
@@ -2384,6 +2384,15 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                   <Text className={`font-body-semibold text-xs ${selectedScheme === 'system' ? 'text-white' : 'text-ink'}`}>💻 System</Text>
                 </Pressable>
               </View>
+            </View>
+          )}
+
+          {activeTab === 'appearance' && FEATURES.portfolio && (
+            <View className="mt-5 pt-4 border-t border-ink/10">
+              <Text className="font-body-semibold text-sm text-ink mb-0.5">Shared App</Text>
+              <Text className="font-body text-xs text-muted-text">
+                The shared app for other people is a separate app with its own sign-in. On a phone, open {SHARED_APP_URL.replace('https://', '').replace('/personal', '')} in Safari, tap Share, then Add to Home Screen, so it has its own icon next to this one.
+              </Text>
             </View>
           )}
 
