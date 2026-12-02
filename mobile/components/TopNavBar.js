@@ -5,6 +5,7 @@ import { isInstalledApp } from '../lib/homeScreen';
 import { useGroup } from '../lib/GroupContext';
 import { useAuth } from '../lib/AuthContext';
 import { useAttentionCount } from '../lib/attentionStore';
+import { useCardsDueCount } from '../lib/cardsDueStore';
 
 const TABS = [
   FEATURES.groups && { href: '/personal', label: '👤 Personal' },
@@ -30,6 +31,7 @@ export default function TopNavBar() {
   const { isAdmin } = useGroup();
   const { viewAs } = useAuth();
   const attention = useAttentionCount();
+  const cardsDue = useCardsDueCount();
   // Not while viewing as someone: they would not see it.
   const tabs = isAdmin && !viewAs ? [...TABS, ADMIN_TAB] : TABS;
 
@@ -53,6 +55,7 @@ export default function TopNavBar() {
               <Text className={`font-body-semibold text-sm ${active ? 'text-white' : 'text-muted-text'}`}>
                 {t.label}
                 {t.href === '/portfolio' && attention ? ` (${attention})` : ''}
+                {t.href === '/cards' && cardsDue ? ` (${cardsDue})` : ''}
               </Text>
             </Pressable>
           );

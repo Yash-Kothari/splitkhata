@@ -18,6 +18,8 @@ import { isInstalledApp } from '../../lib/homeScreen';
 import StartupWait from '../../components/StartupWait';
 import WelcomeTips from '../../components/WelcomeTips';
 import PortfolioBadgeLoader from '../../components/PortfolioBadgeLoader';
+import CardsDueBadge from '../../components/CardsDueBadge';
+import { useCardsDueCount } from '../../lib/cardsDueStore';
 import { useAttentionCount } from '../../lib/attentionStore';
 
 // A plain color-change on the emoji (the old behavior) is subtle enough
@@ -199,6 +201,7 @@ export default function TabsLayout() {
   const isDark = colorScheme === 'dark';
   const insets = useSafeAreaInsets();
   const attention = useAttentionCount();
+  const cardsDue = useCardsDueCount();
 
   // index.js used to be the only sign-in check, so signing out (or
   // reloading a deep link like /cards while signed out) left you inside an
@@ -274,7 +277,14 @@ export default function TabsLayout() {
           />
           <Tabs.Screen
             name="cards"
-            options={{ href: FEATURES.cards ? undefined : null, title: 'Cards', tabBarIcon: ({ focused }) => <TabIcon emoji="💳" focused={focused} /> }}
+            options={{
+              href: FEATURES.cards ? undefined : null,
+              title: 'Cards',
+              tabBarIcon: ({ focused }) => <TabIcon emoji="💳" focused={focused} />,
+              // Unpaid bills due within 5 days or overdue; no number when there are none.
+              tabBarBadge: cardsDue || undefined,
+              tabBarBadgeStyle: { backgroundColor: themeColor('stampRed', isDark), color: '#ffffff', fontSize: 10 },
+            }}
           />
           <Tabs.Screen
             name="portfolio"
@@ -299,6 +309,7 @@ export default function TabsLayout() {
           />
         </Tabs>
         {FEATURES.portfolio ? <PortfolioBadgeLoader /> : null}
+        {FEATURES.cards ? <CardsDueBadge /> : null}
         {FEATURES.ai ? <AskQuestion /> : null}
         {IS_SHARED_EDITION ? <WelcomeTips /> : null}
       </View>
