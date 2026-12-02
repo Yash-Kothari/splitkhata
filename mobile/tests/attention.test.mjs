@@ -15,20 +15,22 @@ test('urgent lines come first, and each says where to go', () => {
     today,
     money,
     nudges: [{ key: 'cas', level: 'stale', text: 'CAS due.' }, { key: 'limit-x', level: 'old', text: 'Over a limit.' }],
-    premiums: [{ id: 'a', name: 'Life', premium: 500, next: '2026-12-30', days: 27 }],
+    premiums: [{ id: 'a', name: 'Life', premium: 500, next: '2026-12-08', days: 5 }],
     goals: [{ id: 'g', name: 'House', onTrack: false, short: 90 }, { id: 'h', name: 'Car', onTrack: true, short: 0 }],
   });
-  assert.deepEqual(items.map((i) => i.key), ['limit-x', 'cas', 'goal-g', 'premium-a']);
+  assert.deepEqual(items.map((i) => i.key), ['limit-x', 'premium-a', 'cas', 'goal-g']);
   assert.equal(items[0].settings, 'portfolioLimits');
-  assert.equal(items[1].settings, 'portfolioData');
-  assert.equal(items[2].section, 'plan');
-  assert.equal(items[3].text, 'Life: premium of ₹500 due in 27 days, on 30 Dec 2026.');
+  assert.equal(items[2].settings, 'portfolioData');
+  assert.equal(items[3].section, 'plan');
+  assert.equal(items[1].text, 'Life: premium of ₹500 due in 5 days, on 8 Dec 2026.');
+  assert.deepEqual(items[1].paid, { id: 'a', date: '2026-12-08' });
 });
 
-test('a premium two weeks away or nearer is urgent', () => {
-  const [item] = attentionItems({ today, money, showOwner: true, premiums: [{ id: 'a', name: 'Life', owner: 'Kruti', premium: 5, next: '2026-12-04', days: 1 }] });
-  assert.equal(item.level, 'old');
-  assert.match(item.text, /^Life \(Kruti\): .* due tomorrow/);
+test('a premium is raised from five days before, and as overdue until paid', () => {
+  const say = (days, next) => attentionItems({ today, money, showOwner: true, premiums: [{ id: 'a', name: 'Life', owner: 'Kruti', premium: 5, next, days }] });
+  assert.deepEqual(say(6, '2026-12-09'), []);
+  assert.match(say(5, '2026-12-08')[0].text, /^Life \(Kruti\): .* due in 5 days/);
+  assert.match(say(-2, '2026-12-01')[0].text, /was due on 1 Dec 2026, 2 days ago\.$/);
 });
 
 test('cover gaps are raised once the figures are known', () => {

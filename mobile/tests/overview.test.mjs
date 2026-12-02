@@ -5,6 +5,7 @@ import { riskOf } from '../lib/risk.js';
 import { gainLines, gainsCsv, periodReturn, yearInReview, nextAdvanceDate } from '../lib/gainsReport.js';
 import { indexFor, indexesNeeded, INDEXES } from '../lib/fairBenchmark.js';
 import { moneyCalendar } from '../lib/moneyCalendar.js';
+import { healthOwner } from '../lib/health.js';
 import { attentionItems } from '../lib/attention.js';
 import { partsByOwner, monthRecord, worthByType, checkItem } from '../lib/netWorth.js';
 import { addDaysISO, computeBenchmarkTable } from '../lib/portfolio.js';
@@ -111,4 +112,19 @@ test('a deposit can carry its maturity date', () => {
   const draft = { kind: 'fd', amount: '500', asOf: today, maturity: '2027-01-10' };
   assert.equal(checkItem(draft, { today }).item.maturity, '2027-01-10');
   assert.equal(checkItem({ ...draft, maturity: 'soon' }, { today }).ok, false);
+});
+
+test('unit changes are one line a month for each kind, with the funds counted', () => {
+  const unit = (key, first, value) => ({ id: key + first, key, short: key.toUpperCase(), first, value });
+  const dates = { longTerm: [unit('a', '2026-12-05', 10), unit('b', '2026-12-03', 5), unit('a', '2027-01-09', 7)], exitLoad: [], unlock: [] };
+  const lines = moneyCalendar({ today, dates }).filter((e) => e.kind === 'Units Turn Long Term');
+  assert.deepEqual(lines.map((e) => [e.date, e.name, e.amount]), [['2026-12-03', 'Units in 2 Funds', 15], ['2027-01-09', 'A', 7]]);
+});
+
+test('Needs Attention takes the same person as Health, and names them', () => {
+  assert.equal(healthOwner('Kruti', ['Yash', 'Kruti']), 'Kruti');
+  assert.equal(healthOwner('Both', ['Yash', 'Kruti']), null);
+  assert.equal(healthOwner('Gone', ['Yash', 'Kruti']), 'Yash');
+  const [line] = attentionItems({ today, money: (n) => `₹${n}`, cover: { gap: 5, pct: 43, hasHealth: true, owner: 'Yash' } });
+  assert.equal(line.text, 'Yash’s life cover recorded is 43% of the need, ₹5 short.');
 });

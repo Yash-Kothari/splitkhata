@@ -4,7 +4,7 @@
 import { addDaysISO, daysBetween, isStock, ownerOf } from './portfolio.js';
 import { assetOf, lockInMonthsOf } from './portfolioInsights.js';
 import { itemValue } from './netWorth.js';
-import { nextDue } from './insurance.js';
+import { duesUntil } from './insurance.js';
 import { amortise } from './loan.js';
 import { monthsBefore, isLiquidFund } from './emergencyCover.js';
 import { applyCashFunding, belongsToTrip } from './tripCash.js';
@@ -88,6 +88,13 @@ export function loansOf({ items = [], owner = null, today }) {
 // ---------- 1. savings rate ----------
 
 // Pay per month for these people. `missing` names those with no pay entered; the rate needs everyone's.
+// Whose figures the Health section shows when only one person holds investments: the one picked there, 'Both' for
+// everyone (null), else the first member.
+export function healthOwner(choice, members) {
+  if (choice === 'Both') return null;
+  return members.includes(choice) ? choice : members[0];
+}
+
 export function incomeOf(doc, people) {
   const missing = people.filter((p) => !(Number(doc?.income?.[p]) > 0));
   return { total: sum(people, (p) => doc?.income?.[p]), missing, complete: people.length > 0 && !missing.length };
@@ -232,10 +239,8 @@ export function nextDays({ policies = [], loans = [], bills = [], sipPerDay = 0,
   const end = addDaysISO(today, days);
   const out = [];
   for (const p of policies.filter((x) => !owner || x.owner === owner)) {
-    let due = nextDue(p, today);
-    while (due && due <= end) {
-      out.push({ id: `p_${p.id}_${due}`, kind: 'Premium', name: p.name, date: due, amount: Number(p.premium) || 0 });
-      due = nextDue(p, addDaysISO(due, 1));
+    for (const due of duesUntil(p, today, end)) {
+      out.push({ id: `p_${p.id}_${due}`, kind: due < today ? 'Premium, Overdue' : 'Premium', name: p.name, date: due, amount: Number(p.premium) || 0 });
     }
   }
   for (const l of loans) if (l.monthly > 0) out.push({ id: `l_${l.id}`, kind: 'Loan Instalment', name: l.name, date: null, amount: l.monthly });

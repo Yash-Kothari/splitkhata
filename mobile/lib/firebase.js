@@ -1282,6 +1282,11 @@ export async function getPortfolioDocs() {
   return Object.fromEntries(snapshot.docs.map((d) => [d.id, d.data()]));
 }
 
+// Just the policies, for the premium count on the Portfolio tab.
+export function subscribeToInsurance(onData, onError) {
+  return onSnapshot(doc(portfolioRef(), 'insurance'), (snapshot) => onData(snapshot.data() || null), onError);
+}
+
 export function subscribeToPortfolio(onData, onError) {
   return onSnapshot(
     portfolioRef(),

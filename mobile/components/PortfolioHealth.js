@@ -14,6 +14,7 @@ import { computeEmergencyCover } from '../lib/emergencyCover';
 import { cardBills } from '../lib/useCardBills';
 import {
   settingsOf,
+  healthOwner,
   spendByMonth,
   loansOf,
   incomeOf,
@@ -59,8 +60,8 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
 
   const { members } = data;
   const ownSwitch = p.owners.length < 2;
-  const picked = members.includes(choice) || choice === EVERYONE ? choice : members[0];
-  const owner = ownSwitch ? (picked === EVERYONE ? null : picked) : p.view;
+  const picked = healthOwner(choice, members) || EVERYONE;
+  const owner = ownSwitch ? healthOwner(choice, members) : p.view;
   const who = owner || EVERYONE;
   const mine = (x) => !owner || ownerOf(x) === owner;
 

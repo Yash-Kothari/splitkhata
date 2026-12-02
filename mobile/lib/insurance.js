@@ -1,6 +1,7 @@
 // Insurance policies typed in Settings: cover, premiums and when the next one is due. Pure; tested in
 // tests/insurance.test.mjs.
-import { addDaysISO, daysBetween, isIsoDate } from './portfolio.js';
+import { daysBetween, isIsoDate } from './portfolio.js';
+import { DUE_NOTICE_DAYS } from './dueNotice.js';
 
 export const POLICY_TYPES = [
   ['term', 'Term Life'],
@@ -25,25 +26,61 @@ export function addMonthsISO(date, months) {
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
-// The first due date on or after today, or null once the last premium (`until`, when given) has passed. A date is rolled
-// forward on the assumption that the earlier premium was paid.
-export function nextDue(policy, today) {
-  if (!isIsoDate(policy.due)) return null;
-  let n = 0;
-  let date = policy.due;
-  while (date < today) {
-    n += 1;
-    date = addMonthsISO(policy.due, n * stepOf(policy.frequency));
+// Premiums are marked paid from this date on; anything due before it is taken as paid.
+export const PAID_FROM = '2026-12-01';
+// A premium is raised, and can be marked paid, from this many days before it is due: the same notice as a card bill.
+export const PREMIUM_NOTICE_DAYS = DUE_NOTICE_DAYS;
+
+// The policy's due dates in order, up to the last premium when one is named.
+function* schedule(policy) {
+  if (!isIsoDate(policy.due)) return;
+  const step = stepOf(policy.frequency);
+  for (let n = 0; n < 2400; n += 1) {
+    const date = addMonthsISO(policy.due, n * step);
+    if (policy.until && date > policy.until) return;
+    yield date;
   }
-  return policy.until && date > policy.until ? null : date;
+}
+
+// Not marked paid, and either still to come or due since marking began.
+const owed = (policy, date, today) => !(isIsoDate(policy.paid) && date <= policy.paid) && (date >= today || date >= PAID_FROM);
+
+// Every premium still owed up to `end`, oldest first; an earlier one stays here until it is marked paid.
+export function duesUntil(policy, today, end) {
+  const out = [];
+  for (const date of schedule(policy)) {
+    if (date > end) break;
+    if (owed(policy, date, today)) out.push(date);
+  }
+  return out;
+}
+
+// The earliest premium owed (before today when it is overdue), or null once all are paid.
+export function nextDue(policy, today) {
+  for (const date of schedule(policy)) if (owed(policy, date, today)) return date;
+  return null;
 }
 
 // How many premiums are still to come, from the next one to the last. Null when the policy names no last premium.
 export function premiumsLeft(policy, today) {
-  if (!isIsoDate(policy.until)) return null;
-  let count = 0;
-  for (let due = nextDue(policy, today); due && count < 1200; due = nextDue(policy, addDaysISO(due, 1))) count += 1;
-  return count;
+  return isIsoDate(policy.until) ? duesUntil(policy, today, policy.until).length : null;
+}
+
+// The policy with its premium due on `date` marked paid.
+export const markPaid = (items, id, date) => items.map((p) => (p.id === id ? { ...p, paid: date } : p));
+
+// Takes the last mark back.
+export function undoPaid(items, id) {
+  return items.map((p) => {
+    if (p.id !== id || !p.paid) return p;
+    const { paid, ...rest } = p;
+    let before = null;
+    for (const date of schedule(p)) {
+      if (date >= paid) break;
+      before = date;
+    }
+    return before ? { ...rest, paid: before } : rest;
+  });
 }
 
 export function summariseInsurance({ items = [], owner = null, today }) {
@@ -68,11 +105,9 @@ export function summariseInsurance({ items = [], owner = null, today }) {
   return { policies, cover, yearly: policies.reduce((a, p) => a + p.yearly, 0) };
 }
 
-// The premium or premiums due soonest (several may share a date), or none when every policy is paid up.
-export function upcomingPremiums({ items = [], owner = null, today }) {
-  const { policies } = summariseInsurance({ items, owner, today });
-  return policies.filter((p) => p.next && p.next === policies[0].next);
-}
+// Unpaid premiums that are overdue or due within the notice days, soonest first.
+export const premiumsDueNow = ({ items = [], owner = null, today }) =>
+  summariseInsurance({ items, owner, today }).policies.filter((p) => p.next && p.days <= PREMIUM_NOTICE_DAYS);
 
 const number = (v) => {
   const t = String(v ?? '').replace(/[\s,]/g, '');
@@ -92,6 +127,8 @@ export function checkPolicy(draft) {
   }
   if (!isIsoDate(draft.due)) return { ok: false, error: 'Choose when the next premium is due.' };
   item.due = draft.due;
+  // Editing a policy keeps what was marked paid.
+  if (isIsoDate(draft.paid)) item.paid = draft.paid;
   if (draft.until) {
     if (!isIsoDate(draft.until) || draft.until < draft.due) return { ok: false, error: 'The last premium cannot be before the next one.' };
     item.until = draft.until;

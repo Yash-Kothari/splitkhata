@@ -114,7 +114,7 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
 - **Headline.** Under the P&L, the yearly return (XIRR) and the equity funds against the same money in the benchmark
   (`lib/useIndexSeries.js`, shared with the Insights card). A line is left out until there is enough history.
 - **Needs Attention** (`lib/attention.js`, tested in `tests/attention.test.mjs`): sync reminders and breached limits you
-  saved, the next premium (red within 14 days), goals behind, asset mix 5 points or more off target, tax-free long-term
+  saved, premiums from 5 days before they are due until marked paid, goals behind, asset mix 5 points or more off target, tax-free long-term
   gain from ₹1,000, and tax or exit load dates in the next 30 days. Each line opens its section or setting.
 - **Sync Status** folds to one line; its reminders show on Needs Attention instead.
 - Amounts of ₹100 and up are shown without paise on this tab (`formatRupeesRounded`); editors keep them.
@@ -132,9 +132,10 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
 - **Risk** (`lib/risk.js`): worst fall, worst month and yearly swing over the last year, from daily gains so money in or
   out does not count. The worst fall also shows in the headline.
 - **Money Calendar** (Plan, `lib/moneyCalendar.js`): 90 days of premiums, card bills, maturities (optional on FD and PPF
-  entries), goal and tax dates and unit changes, then instalments and SIPs.
-- **Tab count:** Needs Attention's number shows on the Portfolio tab. `PortfolioBadgeLoader` loads the engine a few
-  seconds after the app opens; it only reads.
+  entries), goal and tax dates and unit changes (one line per kind per month), then instalments and SIPs.
+- **Tab count:** the Portfolio tab shows how many insurance premiums are overdue or due within 5 days and not marked
+  paid (`PremiumsDueBadge`). It shares `components/DueBadge.js`, `lib/dueCounts.js` and the notice period
+  (`lib/dueNotice.js`) with the Cards tab's count.
 - **Words** such as XIRR and exit load can be tapped for one line (`PortfolioExplain`).
 - **Hide Amounts at start** is a per-device choice in Settings → Portfolio → Import & Export.
 - **Net worth by type:** months saved from now on keep their make-up (`p` on each month record); earlier months do not.
@@ -307,7 +308,9 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
   after which it costs nothing. Policy numbers are not stored.
 
-The soonest premium (`upcomingPremiums`) is listed on Overview's **Needs Attention** card.
+A premium shows on Overview's **Needs Attention** from 5 days before it is due (`PREMIUM_NOTICE_DAYS`, the card bills' notice) until **Mark as Paid** is
+tapped (there or on the Insurance card, which can undo it). The mark is `paid` on the policy: the due date it covers. After
+the date it shows as overdue; dates before 1 Dec 2026 (`PAID_FROM`) are taken as paid.
 
 ## Health
 

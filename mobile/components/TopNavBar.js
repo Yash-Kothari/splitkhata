@@ -4,8 +4,7 @@ import { FEATURES, SHARED_APP_URL } from '../lib/edition';
 import { isInstalledApp } from '../lib/homeScreen';
 import { useGroup } from '../lib/GroupContext';
 import { useAuth } from '../lib/AuthContext';
-import { useAttentionCount } from '../lib/attentionStore';
-import { useCardsDueCount } from '../lib/cardsDueStore';
+import { cardsDue, premiumsDue } from '../lib/dueCounts';
 
 const TABS = [
   FEATURES.groups && { href: '/personal', label: '👤 Personal' },
@@ -30,8 +29,7 @@ export default function TopNavBar() {
   const pathname = usePathname();
   const { isAdmin } = useGroup();
   const { viewAs } = useAuth();
-  const attention = useAttentionCount();
-  const cardsDue = useCardsDueCount();
+  const due = { '/cards': cardsDue.useCount(), '/portfolio': premiumsDue.useCount() };
   // Not while viewing as someone: they would not see it.
   const tabs = isAdmin && !viewAs ? [...TABS, ADMIN_TAB] : TABS;
 
@@ -54,8 +52,7 @@ export default function TopNavBar() {
             >
               <Text className={`font-body-semibold text-sm ${active ? 'text-white' : 'text-muted-text'}`}>
                 {t.label}
-                {t.href === '/portfolio' && attention ? ` (${attention})` : ''}
-                {t.href === '/cards' && cardsDue ? ` (${cardsDue})` : ''}
+                {due[t.href] ? ` (${due[t.href]})` : ''}
               </Text>
             </Pressable>
           );

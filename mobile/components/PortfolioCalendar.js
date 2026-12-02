@@ -38,7 +38,7 @@ export default function PortfolioCalendar({ p, today, taxClassFor, detailsFor, l
             {MONTH_NAMES[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}
           </Heading>
           <FundLines
-            first={8}
+            first={12}
             items={events.filter((e) => e.date.startsWith(m)).map((e) => ({ ...e, short: e.name }))}
             render={(e) => <Line key={e.key} label={e.short} sub={`${e.kind} · ${date(e.date)} · ${when(e.days)}`} value={e.amount == null ? '' : money(e.amount)} />}
           />
@@ -49,7 +49,7 @@ export default function PortfolioCalendar({ p, today, taxClassFor, detailsFor, l
         <Line key={l.id} label={l.name} sub="Loan instalment" value={money(l.monthly)} />
       ))}
       {sipPerDay > 0 ? <Line label="SIPs" sub="Each market day" value={`${money(sipPerDay)} a day`} /> : null}
-      <Note>Add a maturity date to a deposit or PPF in Net Worth to see it here. Card bills are those billed and not marked paid.</Note>
+      <Note>Unit changes are grouped by month; Upcoming Dates lists them fund by fund. Add a maturity date to a deposit or PPF in Net Worth to see it here. Card bills are those billed and not marked paid.</Note>
     </FoldCard>
   );
 }

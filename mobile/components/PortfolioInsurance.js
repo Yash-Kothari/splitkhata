@@ -2,7 +2,8 @@ import { View, Text, Pressable } from 'react-native';
 import { FoldCard, Line, Note, Heading } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
-import { summariseInsurance, typeLabel } from '../lib/insurance';
+import { summariseInsurance, typeLabel, PREMIUM_NOTICE_DAYS } from '../lib/insurance';
+import PortfolioPaidButton from './PortfolioPaidButton';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
@@ -25,8 +26,8 @@ export default function PortfolioInsurance({ doc, view, today, onEdit, collapsib
         <View>
           <Heading>Premiums</Heading>
           {s.policies.map((p) => (
+            <View key={p.id}>
             <Line
-              key={p.id}
               label={p.name}
               sub={[
                 p.name === typeLabel(p.type) ? null : typeLabel(p.type),
@@ -35,12 +36,19 @@ export default function PortfolioInsurance({ doc, view, today, onEdit, collapsib
                 p.left ? `${p.left} left (${money(p.leftAmount)}), last ${date(p.until)}` : null,
               ].filter(Boolean).join(' · ')}
               value={money(p.premium)}
-              valueSub={p.days == null ? null : p.days === 0 ? 'Today' : `In ${p.days} day${p.days === 1 ? '' : 's'}`}
-              valueTone={p.days != null && p.days <= 14 ? 'text-stamp-red' : undefined}
+              valueSub={p.days == null ? null : p.days < 0 ? 'Overdue' : p.days === 0 ? 'Today' : `In ${p.days} day${p.days === 1 ? '' : 's'}`}
+              valueTone={p.days != null && p.days <= PREMIUM_NOTICE_DAYS ? 'text-stamp-red' : undefined}
             />
+              {(p.days != null && p.days <= PREMIUM_NOTICE_DAYS) || p.paid ? (
+                <View className="flex-row flex-wrap gap-2 mt-2">
+                  {p.days != null && p.days <= PREMIUM_NOTICE_DAYS ? <PortfolioPaidButton items={doc.items} id={p.id} date={p.next} /> : null}
+                  {p.paid ? <PortfolioPaidButton items={doc.items} id={p.id} date={p.paid} undo /> : null}
+                </View>
+              ) : null}
+            </View>
           ))}
           <Line strong label="Premiums a Year" value={money(s.yearly)} />
-          <Note>A date that has passed moves to the next one, on the assumption that it was paid.</Note>
+          <Note>Mark as Paid appears {PREMIUM_NOTICE_DAYS} days before a premium is due. Until you tap it, the premium stays listed and shows as overdue after its date.</Note>
         </View>
       ) : null}
       <Pressable onPress={onEdit} accessibilityRole="button" className="self-start mt-3 min-h-10 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">

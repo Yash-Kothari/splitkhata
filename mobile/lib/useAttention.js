@@ -1,6 +1,6 @@
 import { ownerOf } from './portfolio';
 import { upcomingDates, harvestPlan, realisedGains, computeTax } from './portfolioLedger';
-import { upcomingPremiums } from './insurance';
+import { summariseInsurance } from './insurance';
 import { goalProgress, TRADING_DAYS } from './goals';
 import { taxClassOf, fundDetails, lockInMonthsOf } from './portfolioInsights';
 import { attentionItems, DATES_DAYS } from './attention';
@@ -24,7 +24,7 @@ export default function useAttention(p, today, money) {
   const withHistory = owners.filter((owner) => p.viewFunds.some((f) => ownerOf(f) === owner && p.ledgers[f.key]));
   return attentionItems({
     nudges: p.nudges,
-    premiums: upcomingPremiums({ items: p.insuranceDoc?.items || [], owner: p.view, today }),
+    premiums: summariseInsurance({ items: p.insuranceDoc?.items || [], owner: p.view, today }).policies,
     goals: (p.goalsDoc?.items || []).map((g) => ({ ...g, ...goalProgress(g, { investments: total.value, sipMonthly, today }) })),
     mix: p.assetMix,
     harvest: withHistory.map((owner) => ({ owner, h: harvestPlan({ ...tax, funds: p.viewFunds, owner }) })),

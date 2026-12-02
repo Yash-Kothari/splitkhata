@@ -3,8 +3,8 @@
 // the tab that explains it, `settings` the settings page that fixes it.
 import { daysBetween, formatShortDate, nudgeTarget } from './portfolio.js';
 import { nextAdvanceDate, ADVANCE_TAX_MIN } from './gainsReport.js';
+import { PREMIUM_NOTICE_DAYS } from './insurance.js';
 
-export const PREMIUM_SOON_DAYS = 14;
 export const MIX_DRIFT_POINTS = 5;
 export const DATES_DAYS = 30;
 // The tax-free gain is worth a line from this much, and turns urgent this close to 31 March.
@@ -16,21 +16,25 @@ const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
 
 export function attentionItems({ nudges = [], premiums = [], goals = [], mix = null, harvest = [], dates = null, cover = null, gainsTax = [], today, money, showOwner = false }) {
-  /** @type {{ key: string, level: 'old'|'stale'|'info', text: string, section?: string, settings?: string|null }[]} */
+  /** @type {{ key: string, level: 'old'|'stale'|'info', text: string, section?: string, settings?: string|null, paid?: { id: string, date: string } }[]} */
   const out = nudges.map((n) => ({ key: n.key, level: /** @type {'old'|'stale'} */ (n.level === 'old' ? 'old' : 'stale'), text: n.text, settings: nudgeTarget(n.key) }));
 
+  // A premium shows from the notice days before it is due, and stays until it is marked paid.
   for (const p of premiums) {
+    if (!(p.next && p.days <= PREMIUM_NOTICE_DAYS)) continue;
+    const who = `${p.name}${showOwner && p.owner ? ` (${p.owner})` : ''}: premium of ${money(p.premium)}`;
     out.push({
       key: `premium-${p.id}`,
-      level: p.days <= PREMIUM_SOON_DAYS ? 'old' : 'info',
-      text: `${p.name}${showOwner && p.owner ? ` (${p.owner})` : ''}: premium of ${money(p.premium)} due ${inDays(p.days)}, on ${date(p.next)}.`,
+      level: 'old',
+      text: p.days < 0 ? `${who} was due on ${date(p.next)}, ${-p.days} day${p.days === -1 ? '' : 's'} ago.` : `${who} due ${inDays(p.days)}, on ${date(p.next)}.`,
       section: 'plan',
+      paid: { id: p.id, date: p.next },
     });
   }
 
   // `cover` is null until spending and policies are loaded.
   if (cover && cover.gap > 0 && cover.pct != null) {
-    out.push({ key: 'life-cover', level: 'stale', text: `Life cover recorded is ${Math.round(cover.pct)}% of the need, ${money(cover.gap)} short.`, section: 'health' });
+    out.push({ key: 'life-cover', level: 'stale', text: `${cover.owner ? `${cover.owner}’s life` : 'Life'} cover recorded is ${Math.round(cover.pct)}% of the need, ${money(cover.gap)} short.`, section: 'health' });
   }
   if (cover && !cover.hasHealth) {
     out.push({ key: 'health-cover', level: 'stale', text: 'No health policy is recorded. Add yours in Settings, including cover from work.', settings: 'portfolioInsurance' });

@@ -1,4 +1,5 @@
 import { IS_SHARED_EDITION } from './edition.js';
+import { DUE_NOTICE_DAYS } from './dueNotice.js';
 
 // Initial default seeds used only when seeding a fresh empty database/storage
 // The admin edition's two people. The shared edition has no built-in people: a new household's own
@@ -2722,7 +2723,7 @@ export function getCardDueCycle(card, today = todayISO()) {
 // cycle with nothing owed, and any cycle already marked paid via
 // saveCardBillingCycle's `paidAt` (see CardBillingHistory's BillingCycleRow).
 // Sorted soonest-due first, like a "what needs attention now" list.
-export function computeCardDueReminders(cards, cardTransactions, cardBillingCycles, today = todayISO(), daysAhead = 5) {
+export function computeCardDueReminders(cards, cardTransactions, cardBillingCycles, today = todayISO(), daysAhead = DUE_NOTICE_DAYS) {
   const reminders = [];
   for (const card of cards || []) {
     // A statement-only card has no cycle to look at: each statement you typed
