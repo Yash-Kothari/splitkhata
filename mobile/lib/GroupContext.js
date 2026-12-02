@@ -71,11 +71,13 @@ export function GroupProvider({ children }) {
           retryTimers.current.add(timer);
         })
         .catch((err) => {
+          // Refused: the group is gone (deleted, or you were removed), so there is nothing to update and no point asking again.
+          if (err?.code === 'permission-denied') return;
           claimedRef.current.delete(id);
           if (err?.code !== 'unavailable') reportError(err, 'Could not update your name');
         });
     for (const g of loaded.groups || []) {
-      if (g.unsaved || claimedRef.current.has(g.id)) continue;
+      if (g.unsaved || g.fromCache || claimedRef.current.has(g.id)) continue;
       claimedRef.current.add(g.id);
       claim(g.id, 0);
     }

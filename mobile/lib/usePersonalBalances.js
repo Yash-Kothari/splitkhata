@@ -10,7 +10,13 @@ import { reportError } from './errorReporting';
 export function usePersonalBalances(allGroups, myEmail) {
   const [data, setData] = useState({});
   // Only groups the server already has (a group you just created is still local for a moment - see subscribeToMyGroups).
-  const groups = useMemo(() => (allGroups === null ? null : allGroups.filter((g) => !g.pending)), [allGroups]);
+  // While online, a group this device has only in its saved copy waits for the server to confirm it: a deleted group
+  // is still listed until then, and reading inside it is refused. Offline, the saved copy is all there is.
+  const groups = useMemo(() => {
+    if (allGroups === null) return null;
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return allGroups.filter((g) => !g.pending && (!g.fromCache || offline));
+  }, [allGroups]);
   const key = (groups || []).map((g) => g.id).sort().join('|');
 
   useEffect(() => {

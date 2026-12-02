@@ -392,7 +392,9 @@ function cleanEmail(email) {
 const toGroup = (d) => {
   const createdAt = d.data().createdAt?.toDate?.()?.toISOString() ?? null;
   const pending = d.metadata.hasPendingWrites;
-  return { id: d.id, ...d.data(), createdAt, pending, unsaved: pending && !createdAt };
+  // fromCache: this device's saved copy, not yet confirmed by the server. After a group is deleted, a device that has
+  // not heard yet still lists it, and anything that reads inside it is refused.
+  return { id: d.id, ...d.data(), createdAt, pending, unsaved: pending && !createdAt, fromCache: d.metadata.fromCache };
 };
 
 // Whether this account may look at every group (read only): an admins/{email} record, added by hand in the
