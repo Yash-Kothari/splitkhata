@@ -5,6 +5,7 @@ import { usePathname } from 'expo-router';
 import GroupPeople from './GroupPeople';
 import MyName from './MyName';
 import DeleteAccount from './DeleteAccount';
+import HowItWorks from './HowItWorks';
 import { PortfolioSettingsNetWorth, PortfolioSettingsCrypto, PortfolioSettingsHealth, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
@@ -214,7 +215,7 @@ const ALL_TAB_GROUPS = [
   { key: 'people', label: 'People', icon: '👥', description: 'Household Members', tabs: ['members'] },
   { key: 'data', label: 'Data & Backup', icon: '☁️', description: 'Sync Status & Export', tabs: ['database', 'export'] },
   { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Financial Health, Goals, Insurance, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioHealth', 'portfolioGoals', 'portfolioInsurance', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
-  { key: 'account', label: 'Account', icon: '👤', description: 'Your name & delete account', tabs: ['account'] },
+  { key: 'account', label: 'Account', icon: '👤', description: 'Your name, the tour & delete account', tabs: ['account'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
 // The shared edition has only group ledgers: no currencies / payment methods / credit cards (all travel & card features).
@@ -2365,6 +2366,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
           {activeTab === 'account' && IS_SHARED_EDITION && (
             <View style={{ gap: 12 }}>
               <MyName />
+              <HowItWorks onOpen={onClose} />
               <DeleteAccount />
             </View>
           )}

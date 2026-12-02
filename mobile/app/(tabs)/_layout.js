@@ -16,6 +16,7 @@ import AskQuestion from '../../components/AskQuestion';
 import { FEATURES, IS_SHARED_EDITION, SHARED_APP_URL } from '../../lib/edition';
 import { isInstalledApp } from '../../lib/homeScreen';
 import StartupWait from '../../components/StartupWait';
+import WelcomeTips from '../../components/WelcomeTips';
 
 // A plain color-change on the emoji (the old behavior) is subtle enough
 // that it wasn't reading as "this is the selected tab" - a filled pill
@@ -288,6 +289,7 @@ export default function TabsLayout() {
           />
         </Tabs>
         {FEATURES.ai ? <AskQuestion /> : null}
+        {IS_SHARED_EDITION ? <WelcomeTips /> : null}
       </View>
     </PinGate>
   );
