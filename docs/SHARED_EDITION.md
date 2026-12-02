@@ -88,7 +88,7 @@ Nobody types a name for someone else. Adding a person (to a group, or by "Split 
 A name belongs to the **account**, not to a group:
 
 - The first time someone signs in, their profile is made from their Google first name (`ensureOwnProfile`, run from
-  `AuthContext`). They change it in one place: the **Your Name** card on the Personal tab (or "Change Name" on their own
+  `AuthContext`). They change it in one place: the **Your Name** card in Settings > Account (or "Change Name" on their own
   row in a group's people list); `setOwnName` changes it for every group and one-to-one tab at once. Nobody can rename someone else.
 - A person who has not signed in has no profile yet, so they show as the first part of their email, marked "Invited". Their
   real name appears the moment they sign in, with no step in any group.
@@ -108,7 +108,7 @@ optional name the person gave it. Nothing else: no IP address, no content. The i
 storage (`lib/deviceInfo.js`), so a cleared browser is a new device. The browser's own profile (Chrome profile) is not
 visible to a page; only the Google account is.
 
-- People see and manage their own on the Personal tab (**Your Devices**: name one, remove an old one). Removing only
+- Only an admin account sees its own list on the Personal tab (**Your Devices**: name one, remove an old one); ordinary people are still recorded (the Admin tab needs that) but are not shown the list. Removing only
   takes it off the list: it returns the next time that browser opens the app. There is no remote sign-out.
 - The owner's Admin tab lists all devices (**All Devices**, newest first, with a filter for ones needing attention: an older
   version than the build the admin is on, or not open for 30 days) and each person's own under their page. Read only.
@@ -174,7 +174,7 @@ Viewing other people's data leaves a copy in that browser's offline cache, so us
 
 ## Deleting your own account
 
-**Delete Your Account** (Personal tab, last card) removes what is the account's own, in this order (`deleteMyAccount`,
+**Delete Your Account** (Settings > Account, under Your Name) removes what is the account's own, in this order (`deleteMyAccount`,
 lib/firebase.js): Google's sign-in confirmation (only if the last sign-in was more than 4 minutes ago), a fresh server check,
 the groups only you were in, your place in every other group, your devices, your profile, then the sign-in itself. The page
 then reloads and the browser's offline copy is cleared (best effort).

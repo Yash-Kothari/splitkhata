@@ -3,6 +3,8 @@ import { portfolioForBackup } from '../lib/portfolio';
 import { useGroup } from '../lib/GroupContext';
 import { usePathname } from 'expo-router';
 import GroupPeople from './GroupPeople';
+import MyName from './MyName';
+import DeleteAccount from './DeleteAccount';
 import { PortfolioSettingsNetWorth, PortfolioSettingsCrypto, PortfolioSettingsHealth, PortfolioSettingsGoals, PortfolioSettingsInsurance, PortfolioSettingsSip, PortfolioSettingsLimits, PortfolioSettingsTargets, PortfolioSettingsData } from './PortfolioSettings';
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, Modal, ScrollView, Switch, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
@@ -188,6 +190,7 @@ const TABS = [
   { key: 'members', label: 'Members' },
   { key: 'database', label: 'Cloud Status' },
   { key: 'export', label: 'Export' },
+  { key: 'account', label: 'Account' },
   { key: 'appearance', label: 'Appearance' },
   { key: 'security', label: '🔒 Security PIN' },
   { key: 'portfolioNetWorth', label: 'Net Worth' },
@@ -211,12 +214,14 @@ const ALL_TAB_GROUPS = [
   { key: 'people', label: 'People', icon: '👥', description: 'Household Members', tabs: ['members'] },
   { key: 'data', label: 'Data & Backup', icon: '☁️', description: 'Sync Status & Export', tabs: ['database', 'export'] },
   { key: 'portfolio', label: 'Portfolio', icon: '📈', description: 'Net Worth, Crypto, Financial Health, Goals, Insurance, SIP Plan, Limits, Targets & Tax, Import & Export', tabs: ['portfolioNetWorth', 'portfolioCrypto', 'portfolioHealth', 'portfolioGoals', 'portfolioInsurance', 'portfolioSip', 'portfolioLimits', 'portfolioTargets', 'portfolioData'] },
+  { key: 'account', label: 'Account', icon: '👤', description: 'Your name & delete account', tabs: ['account'] },
   { key: 'general', label: 'General', icon: '⚙️', description: 'Appearance & Security PIN', tabs: ['appearance', 'security'] },
 ];
 // The shared edition has only group ledgers: no currencies / payment methods / credit cards (all travel & card features).
 const HOME_TAB = '__home__';
 // Which settings tabs exist in this edition, and which of those edit a group's data (and so need one open).
 const TAB_ENABLED = {
+  account: IS_SHARED_EDITION, // your own name and deleting your account: shared edition only
   recurring: FEATURES.recurring,
   reminders: FEATURES.household,
   currencies: FEATURES.cards,
@@ -2354,6 +2359,13 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                   <Text className="font-body-semibold text-xs text-ledger-green">{backingUp ? 'Preparing…' : 'Download Full Backup (JSON)'}</Text>
                 </Pressable>
               </View>
+            </View>
+          )}
+
+          {activeTab === 'account' && IS_SHARED_EDITION && (
+            <View style={{ gap: 12 }}>
+              <MyName />
+              <DeleteAccount />
             </View>
           )}
 

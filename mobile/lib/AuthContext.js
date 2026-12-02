@@ -73,7 +73,7 @@ export function AuthProvider({ children }) {
         timers.add(timer);
       });
     }
-    // Shared edition: this browser is listed under your account (Personal > Your Devices) with its version, and is
+    // Shared edition: this browser is listed under your account (Admin tab > All Devices; an admin also sees theirs under Personal > Your Devices) with its version, and is
     // refreshed when the app comes back to the front after a while. Never blocks anything; a failure is only skipped.
     let current = null;
     let lastTouch = 0;
