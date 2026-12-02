@@ -85,7 +85,7 @@ the app still numbers the second "Raj" ("Raj 2") when a name is set automaticall
 Nobody types a name for someone else. Adding a person (to a group, or by "Split with someone") takes their Gmail only:
 
 - Until they sign in, their person record carries `provisional: true` and the first part of their email as its name,
-  shown as "invited".
+  shown as "Invited".
 - The first time they open the app (`claimOwnName`, run from `GroupContext`), their Google first name replaces it in every
   group they were added to. Only their person record changes: entries name them by Gmail, so none is touched. A name
   another person in the group already has gets a number ("Raj 2"). A record that is not provisional is never touched, so

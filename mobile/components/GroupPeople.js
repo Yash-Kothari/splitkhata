@@ -145,7 +145,7 @@ export default function GroupPeople({ onClosed = null }) {
             <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>
               {nameByEmail[e] || e.split('@')[0]}
               {e === me ? ' (you)' : ''}
-              {invited.has(e) ? <Text className="font-body text-xs text-muted-text"> · invited</Text> : null}
+              {invited.has(e) ? <Text className="font-body text-xs text-muted-text"> · Invited</Text> : null}
             </Text>
             <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>{e}</Text>
           </View>
@@ -195,7 +195,7 @@ export default function GroupPeople({ onClosed = null }) {
             </Pressable>
           </View>
           <Text className="font-body text-2xs text-muted-text mt-1.5">
-            They need to sign in to Splitkhata with that Google account to see this group. Until they do they show as "invited"; their name appears once they sign in.
+            They need to sign in to Splitkhata with that Google account to see this group. Until they do they show as "Invited"; their name appears once they sign in.
           </Text>
         </View>
       )}
