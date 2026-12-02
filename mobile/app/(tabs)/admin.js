@@ -5,12 +5,14 @@ import { FEATURES } from '../../lib/edition';
 import { useGroup } from '../../lib/GroupContext';
 import { useAuth } from '../../lib/AuthContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
-import { subscribeToAllGroups, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
-import { listPeople, describeEntrySplit, groupDisplayName, computeSettlements, formatCurrency, formatDayMonth } from '../../lib/utils';
+import { subscribeToAllGroups, subscribeToAllDevices, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
+import { listPeople, describeEntrySplit, groupDisplayName, computeSettlements, formatCurrency, formatDayMonth, deviceFlags } from '../../lib/utils';
+import { APP_VERSION } from '../../lib/version';
 import { reportError } from '../../lib/errorReporting';
 import { PeopleProvider, usePeople } from '../../lib/PeopleContext';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
+import { DeviceDetails } from '../../components/MyDevices';
 
 // The shared app's owner looking at other people's data. Read only, here and in firestore.shared.rules.
 
@@ -74,7 +76,7 @@ function useAllMembers(groups) {
 }
 
 // What this person's own Personal tab and group list show.
-function PersonView({ person, groups, onBack, onOpenGroup }) {
+function PersonView({ person, groups, devices, nowMs, onBack, onOpenGroup }) {
   const theirs = useMemo(() => groups.filter((g) => (g.memberEmails || []).includes(person.email)), [groups, person.email]);
   const { loading, people, owedToMe, iOwe, net, groupData } = usePersonalBalances(theirs, person.email);
   const { startViewAs } = useAuth();
@@ -122,6 +124,17 @@ function PersonView({ person, groups, onBack, onOpenGroup }) {
                 <Amount net={p.net} positive="owes them" negative="they owe" />
               </Row>
             ))}
+      </Card>
+
+      <Card className="px-4 py-4">
+        <Text className="font-display text-lg text-ink mb-2">Their Devices{devices ? ` (${devices.filter((d) => d.email === person.email).length})` : ''}</Text>
+        {devices && !devices.some((d) => d.email === person.email) ? <Text className={empty}>None recorded yet. A browser is listed once it has opened a version that records devices.</Text> : null}
+        {(devices || []).filter((d) => d.email === person.email).map((d) => (
+          <View key={d.id} className="rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2">
+            {d.label ? <Text className="font-body-semibold text-sm text-ink">{d.label}</Text> : null}
+            <DeviceDetails device={d} nowMs={nowMs} />
+          </View>
+        ))}
       </Card>
 
       <Card className="px-4 py-4">
@@ -203,7 +216,11 @@ function AdminScreen() {
   const [groups, setGroups] = useState(null);
   const [personEmail, setPersonEmail] = useState(null);
   const [groupId, setGroupId] = useState(null);
+  const [devices, setDevices] = useState(null);
+  const [onlyOld, setOnlyOld] = useState(false);
+  const [now] = useState(() => Date.now());
   useEffect(() => subscribeToAllGroups(setGroups, (err) => reportError(err, 'Could not load every group')), []);
+  useEffect(() => subscribeToAllDevices(setDevices, (err) => reportError(err, 'Could not load the devices')), []);
   const members = useAllMembers(groups);
   const people = useMemo(() => listPeople(groups, members), [groups, members]);
   const person = people.find((p) => p.email === personEmail) || null;
@@ -215,7 +232,7 @@ function AdminScreen() {
   } else if (group) {
     body = <GroupView key={group.id} group={group} memberDocs={members[group.id]} backLabel={person ? person.name : 'Everyone'} onBack={() => setGroupId(null)} />;
   } else if (person) {
-    body = <PersonView key={person.email} person={person} groups={groups} onBack={() => setPersonEmail(null)} onOpenGroup={setGroupId} />;
+    body = <PersonView key={person.email} person={person} groups={groups} devices={devices} nowMs={now} onBack={() => setPersonEmail(null)} onOpenGroup={setGroupId} />;
   } else {
     body = (
       <>
@@ -225,6 +242,31 @@ function AdminScreen() {
           {people.map((p) => (
             <Row key={p.email} title={p.name} detail={`${p.email} · ${countOf(p.groupCount, 'group or tab', 'groups and tabs')}`} onPress={() => setPersonEmail(p.email)} />
           ))}
+        </Card>
+        <Card className="px-4 py-4">
+          <View className="flex-row items-center justify-between mb-1">
+            <Text className="font-display text-lg text-ink">All Devices{devices ? ` (${devices.length})` : ''}</Text>
+            <Pressable onPress={() => setOnlyOld((v) => !v)} hitSlop={6}>
+              <Text className="font-body-semibold text-xs text-ledger-green">{onlyOld ? 'Show all' : 'Only ones needing attention'}</Text>
+            </Pressable>
+          </View>
+          <Text className="font-body text-xs text-muted-text mb-3">
+            Every browser signed in to the app, newest first, against the current version (v{APP_VERSION}). Red: an older version, or not open for a month.
+          </Text>
+          {devices === null ? <Text className={empty}>Loading...</Text> : null}
+          {devices && !devices.length ? <Text className={empty}>None recorded yet.</Text> : null}
+          {(devices || [])
+            .filter((d) => !onlyOld || deviceFlags(d, APP_VERSION, now).length)
+            .map((d) => (
+              <View key={d.id} className="rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2">
+                <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>
+                  {people.find((p) => p.email === d.email)?.name || d.email}
+                  <Text className="font-body text-xs text-muted-text"> · {d.email}</Text>
+                </Text>
+                {d.label ? <Text className="font-body text-xs text-ink">{d.label}</Text> : null}
+                <DeviceDetails device={d} nowMs={now} />
+              </View>
+            ))}
         </Card>
         <Card className="px-4 py-4">
           <Text className="font-display text-lg text-ink mb-2">All Groups ({groups.length})</Text>

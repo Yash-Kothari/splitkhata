@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile } from './firebase';
+import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile, recordDevice } from './firebase';
+import { currentDeviceInfo } from './deviceInfo';
 import { reportError } from './errorReporting';
 import { IS_SHARED_EDITION } from './edition';
 
@@ -36,7 +37,12 @@ export function AuthProvider({ children }) {
       setViewAs(null);
       setUser(u);
       setInitializing(false);
-      if (IS_SHARED_EDITION && u) makeProfile(u, 0);
+      if (IS_SHARED_EDITION && u) {
+        makeProfile(u, 0);
+        touchDevice(u);
+      } else {
+        current = null;
+      }
     });
     // Shared edition: your name (shown to everyone you share with) starts as your Google first name. Offline, it is
     // tried again a little later.
@@ -51,9 +57,24 @@ export function AuthProvider({ children }) {
         timers.add(timer);
       });
     }
+    // Shared edition: this browser is listed under your account (Personal > Your Devices) with its version, and is
+    // refreshed when the app comes back to the front after a while. Never blocks anything; a failure is only skipped.
+    let current = null;
+    let lastTouch = 0;
+    function touchDevice(u) {
+      current = u;
+      lastTouch = Date.now();
+      recordDevice(u, currentDeviceInfo()).catch(() => {});
+    }
+    function onVisible() {
+      if (typeof document === 'undefined' || document.visibilityState !== 'visible' || !current) return;
+      if (Date.now() - lastTouch > 30 * 60 * 1000) touchDevice(current);
+    }
+    if (IS_SHARED_EDITION && typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     return () => {
       unsubscribe();
       timers.forEach(clearTimeout);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 

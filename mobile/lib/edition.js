@@ -18,7 +18,7 @@ export const IS_SHARED_EDITION = EDITION === 'shared';
 export const LEDGER_NAME = IS_SHARED_EDITION ? 'Group' : 'Household';
 
 // Shown to everyone who uses the shared edition, because the owner's admin screen can read what they save.
-export const OWNER_ACCESS_NOTICE = "The app's owner can view the groups, people and expenses saved here, to help with support.";
+export const OWNER_ACCESS_NOTICE = "The app's owner can view the groups, people and expenses saved here, and the browsers and app versions people sign in from, to help with support.";
 
 // The shared app, linked from your own app's tab bar.
 export const SHARED_APP_URL = 'https://splitkhata-app.web.app/personal';

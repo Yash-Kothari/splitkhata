@@ -187,6 +187,40 @@ await allowed('bob creates his own profile', () => setDoc(doc(B.db, 'profiles', 
 await allowed('alice deletes her own profile', () => deleteDoc(doc(A.db, 'profiles', A.email)));
 await allowed('alice makes it again', () => setDoc(doc(A.db, 'profiles', A.email), { name: 'Alice', updatedAt: new Date() }));
 
+console.log('Devices (where an account is signed in)');
+const ts = (await import('firebase/firestore')).serverTimestamp;
+const device = (who, id = 'dev-12345678', extra = {}) => ({
+  email: who.email, deviceId: id, browser: 'Chrome', browserVersion: '131', os: 'Windows', kind: 'computer', standalone: false,
+  appVersion: '3.46.0', origin: 'splitkhata-app.web.app', firstSeen: ts(), lastSeen: ts(), ...extra,
+});
+const devId = (who, id = 'dev-12345678') => `${who.email}~${id}`;
+await allowed('alice records her browser', () => setDoc(doc(A.db, 'devices', devId(A)), device(A)));
+await allowed('alice refreshes it (last seen and version)', () => updateDoc(doc(A.db, 'devices', devId(A)), { lastSeen: ts(), appVersion: '3.46.1' }));
+await allowed('alice names the device', () => updateDoc(doc(A.db, 'devices', devId(A)), { lastSeen: ts(), label: 'Work laptop' }));
+await denied('first seen can never change', () => updateDoc(doc(A.db, 'devices', devId(A)), { lastSeen: ts(), firstSeen: new Date(2020, 1, 1) }));
+await denied('last seen has to be the real time', () => updateDoc(doc(A.db, 'devices', devId(A)), { lastSeen: new Date(2020, 1, 1) }));
+await denied('a device cannot be moved to another account', () => updateDoc(doc(A.db, 'devices', devId(A)), { lastSeen: ts(), email: B.email }));
+await denied('bob cannot record a device for alice', () => setDoc(doc(B.db, 'devices', devId(A, 'dev-87654321')), device(A, 'dev-87654321')));
+await denied('bob cannot record one under alice\'s id', () => setDoc(doc(B.db, 'devices', devId(A, 'dev-aaaaaaaa')), device(B, 'dev-aaaaaaaa')));
+await denied('the id must match the email and device id', () => setDoc(doc(B.db, 'devices', 'whatever'), device(B)));
+await denied('bob cannot change alice\'s device', () => updateDoc(doc(B.db, 'devices', devId(A)), { lastSeen: ts() }));
+await denied('bob cannot delete alice\'s device', () => deleteDoc(doc(B.db, 'devices', devId(A))));
+await denied('bob cannot read alice\'s device', () => getDoc(doc(B.db, 'devices', devId(A))));
+await denied('bob cannot list everyone\'s devices', () => getDocs(collection(B.db, 'devices')));
+await denied('bob cannot list alice\'s devices by asking for her email', () => getDocs(query(collection(B.db, 'devices'), where('email', '==', A.email))));
+await allowed('alice reads her own devices', async () => {
+  const snap = await getDocs(query(collection(A.db, 'devices'), where('email', '==', A.email)));
+  if (snap.size !== 1) throw new Error(`expected 1 device, got ${snap.size}`);
+});
+await denied('a record cannot carry extra fields', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb', { ip: '1.2.3.4' })));
+await denied('an unknown kind is refused', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb', { kind: 'fridge' })));
+await denied('an oversize browser name is refused', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb', { browser: 'x'.repeat(41) })));
+await denied('a short device id is refused', () => setDoc(doc(B.db, 'devices', devId(B, 'abc')), device(B, 'abc')));
+await denied('first seen must be the real time when recording', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb', { firstSeen: new Date(2020, 1, 1) })));
+await denied('an unverified email cannot record a device', () => setDoc(doc(U.db, 'devices', devId(U)), device(U)));
+await allowed('bob records his browser', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb')));
+await allowed('bob removes it', () => deleteDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb'))));
+
 console.log('The admin (read only)');
 const admin = await login('olive', 'olive@example.com');
 const fakeAdmin = await login('mallory', 'mallory@example.com', { verified: false });
@@ -214,6 +248,15 @@ await denied('the admin cannot join the group', () => updateDoc(doc(admin.db, 'g
 await denied('the admin cannot rename the group', () => updateDoc(doc(admin.db, 'groups', 'flat'), { name: 'Mine' }));
 await denied('the admin cannot delete the group', () => deleteDoc(doc(admin.db, 'groups', 'flat')));
 await denied('an unverified email gains nothing from being listed', () => getDocs(collection(fakeAdmin.db, 'groups')));
+await allowed('the admin lists everyone\'s devices', async () => {
+  const snap = await getDocs(collection(admin.db, 'devices'));
+  if (snap.size < 1) throw new Error('expected alice\'s device');
+});
+await allowed('the admin reads one device', () => getDoc(doc(admin.db, 'devices', devId(A))));
+await denied('the admin cannot change a device', () => updateDoc(doc(admin.db, 'devices', devId(A)), { lastSeen: ts() }));
+await denied('the admin cannot delete a device', () => deleteDoc(doc(admin.db, 'devices', devId(A))));
+await denied('the admin cannot record a device for someone', () => setDoc(doc(admin.db, 'devices', devId(A, 'dev-cccccccc')), device(A, 'dev-cccccccc')));
+await denied('an unverified email gains nothing from being listed for devices', () => getDocs(collection(fakeAdmin.db, 'devices')));
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

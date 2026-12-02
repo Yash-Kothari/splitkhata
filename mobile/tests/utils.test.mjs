@@ -4322,6 +4322,10 @@ import {
   computePersonalBalances as personalBalances,
   planPersonalSettlement as planSettlement,
   memberLabels,
+  parseDevice,
+  describeDevice,
+  compareVersions,
+  deviceFlags,
   applyProfileNames,
   memberNameForEmail as nameForEmail,
   groupDisplayName as displayNameForGroup,
@@ -4866,4 +4870,44 @@ test('comparePassbookEntries: pinned, then newest date, then newest created, wit
     { id: 'pinned-old', date: '2026-10-01', createdAt: '2026-10-01T00:00:00Z', pinned: true },
   ];
   assert.deepEqual([...list].sort(comparePassbookEntries).map((e) => e.id), ['pinned-old', 'newer-day', 'unsaved', 'late', 'old']);
+});
+
+test('parseDevice reads the browser, system and kind from a user-agent', () => {
+  const chromeWin = parseDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+  assert.deepEqual(chromeWin, { browser: 'Chrome', browserVersion: '131', os: 'Windows', kind: 'computer', standalone: false });
+  const edge = parseDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/130.0.2849.5');
+  assert.equal(edge.browser, 'Edge');
+  assert.equal(edge.browserVersion, '130');
+  const safariPhone = parseDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', { standalone: true });
+  assert.deepEqual(safariPhone, { browser: 'Safari', browserVersion: '18', os: 'iOS', kind: 'phone', standalone: true });
+  const chromeIos = parseDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1');
+  assert.equal(chromeIos.browser, 'Chrome');
+  const androidPhone = parseDevice('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36');
+  assert.equal(androidPhone.kind, 'phone');
+  const androidTablet = parseDevice('Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36');
+  assert.equal(androidTablet.kind, 'tablet');
+  const mac = parseDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15');
+  assert.deepEqual([mac.browser, mac.os, mac.kind], ['Safari', 'macOS', 'computer']);
+  // An iPad that asks for desktop sites says "Macintosh"; touch gives it away.
+  const ipad = parseDevice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15', { touchPoints: 5 });
+  assert.deepEqual([ipad.os, ipad.kind], ['iPadOS', 'tablet']);
+  const firefox = parseDevice('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0');
+  assert.deepEqual([firefox.browser, firefox.browserVersion, firefox.os], ['Firefox', '133', 'Linux']);
+  assert.deepEqual(parseDevice(''), { browser: 'Browser', browserVersion: '', os: 'Unknown', kind: 'computer', standalone: false });
+  assert.deepEqual(parseDevice(undefined).os, 'Unknown');
+  assert.equal(describeDevice(safariPhone), 'Safari 18 on iOS (Home Screen app)');
+  assert.equal(describeDevice(chromeWin), 'Chrome 131 on Windows');
+});
+
+test('compareVersions and deviceFlags point out old versions and long-unused devices', () => {
+  assert.equal(compareVersions('3.45.0', '3.44.9'), 1);
+  assert.equal(compareVersions('3.44.9', '3.45.0'), -1);
+  assert.equal(compareVersions('3.45.0', '3.45'), 0);
+  assert.equal(compareVersions('3.9.0', '3.10.0'), -1);
+  assert.equal(compareVersions(undefined, '3.45.0'), -1);
+  const now = Date.UTC(2026, 11, 2);
+  assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 86400000 }, '3.45.0', now), []);
+  assert.deepEqual(deviceFlags({ appVersion: '3.44.0', lastSeenMs: now }, '3.45.0', now), ['older version (3.44.0)']);
+  assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 45 * 86400000 }, '3.45.0', now), ['not open for 45 days']);
+  assert.equal(deviceFlags({ appVersion: '3.46.0', lastSeenMs: now }, '3.45.0', now).length, 0);
 });

@@ -611,6 +611,61 @@ export function provisionalName(email) {
   return String(email || '').trim().toLowerCase().split('@')[0];
 }
 
+// What a browser tells a page about itself (the shared edition's device list). ua: navigator.userAgent. hints (optional):
+// { touchPoints, standalone } - an iPad asks for desktop sites and says "Macintosh", so touch gives it away.
+// Returns { browser, browserVersion (major), os, kind: 'phone' | 'tablet' | 'computer', standalone }. Never throws.
+export function parseDevice(ua, hints = {}) {
+  const text = String(ua || '');
+  const major = (re) => (text.match(re) || [])[1]?.split('.')[0] || '';
+  let browser = 'Browser';
+  let version = '';
+  if (/Edg(?:e|A|iOS)?\//.test(text)) [browser, version] = ['Edge', major(/Edg(?:e|A|iOS)?\/([\d.]+)/)];
+  else if (/OPR\/|Opera/.test(text)) [browser, version] = ['Opera', major(/OPR\/([\d.]+)/)];
+  else if (/SamsungBrowser\//.test(text)) [browser, version] = ['Samsung Internet', major(/SamsungBrowser\/([\d.]+)/)];
+  else if (/Firefox\/|FxiOS\//.test(text)) [browser, version] = ['Firefox', major(/(?:Firefox|FxiOS)\/([\d.]+)/)];
+  else if (/Chrome\/|CriOS\//.test(text)) [browser, version] = ['Chrome', major(/(?:Chrome|CriOS)\/([\d.]+)/)];
+  else if (/Safari\//.test(text) && /Version\//.test(text)) [browser, version] = ['Safari', major(/Version\/([\d.]+)/)];
+  const touch = Number(hints.touchPoints) > 1;
+  let os = 'Unknown';
+  if (/iPhone|iPod/.test(text)) os = 'iOS';
+  else if (/iPad/.test(text) || (/Macintosh/.test(text) && touch)) os = 'iPadOS';
+  else if (/Android/.test(text)) os = 'Android';
+  else if (/Windows/.test(text)) os = 'Windows';
+  else if (/CrOS/.test(text)) os = 'ChromeOS';
+  else if (/Mac OS X|Macintosh/.test(text)) os = 'macOS';
+  else if (/Linux|X11/.test(text)) os = 'Linux';
+  const kind = os === 'iOS' || (os === 'Android' && /Mobile/.test(text)) ? 'phone' : os === 'iPadOS' || os === 'Android' ? 'tablet' : 'computer';
+  return { browser, browserVersion: version, os, kind, standalone: Boolean(hints.standalone) };
+}
+
+// "Chrome 131 on Windows", "Safari 18 on iOS (Home Screen app)".
+export function describeDevice(d) {
+  const browser = `${d.browser || 'Browser'}${d.browserVersion ? ` ${d.browserVersion}` : ''}`;
+  return `${browser} on ${d.os || 'Unknown'}${d.standalone ? ' (Home Screen app)' : ''}`;
+}
+
+// -1, 0 or 1 for "3.45.0" against "3.44.9". Anything missing counts as 0.
+export function compareVersions(a, b) {
+  const x = String(a || '').split('.').map((n) => parseInt(n, 10) || 0);
+  const y = String(b || '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length, 3); i += 1) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+export const STALE_DEVICE_DAYS = 30;
+
+// What is worth pointing out about a device: it is running an older version than `currentVersion`, or has not been open
+// for STALE_DEVICE_DAYS. lastSeenMs: milliseconds. Returns a list of short phrases (empty: nothing).
+export function deviceFlags(device, currentVersion, nowMs) {
+  const flags = [];
+  if (compareVersions(device.appVersion, currentVersion) < 0) flags.push(`older version (${device.appVersion || '?'})`);
+  if (device.lastSeenMs && nowMs - device.lastSeenMs > STALE_DEVICE_DAYS * 86400000) flags.push(`not open for ${Math.floor((nowMs - device.lastSeenMs) / 86400000)} days`);
+  return flags;
+}
+
 // The example in the shared edition's empty email box, made from the signed-in person's own first name so it reads as
 // someone they might add. The group's is fixed.
 export const EXAMPLE_GROUP = 'e.g. Goa';

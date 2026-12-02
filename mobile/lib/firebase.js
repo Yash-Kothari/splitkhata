@@ -689,6 +689,56 @@ export async function ensureOwnMemberDoc(user) {
   await addMemberDocIfMissing(String(user.email).toLowerCase());
 }
 
+// ---- Devices: where an account is signed in --------------------------------------------------------------------------
+// One record per browser (devices/{gmail}~{random device id}): browser, system, app version, first and last time it was
+// open. You read, name and remove your own; the owner's admin screen reads all of them. Content is never in them.
+const deviceRef = (email, deviceId) => doc(dbInstance, 'devices', `${cleanEmail(email)}~${deviceId}`);
+
+// Called whenever the app opens signed in (and now and then while it stays open). `info` is currentDeviceInfo().
+export async function recordDevice(user, info) {
+  if (!info) return;
+  const email = cleanEmail(user.email);
+  const ref = deviceRef(email, info.deviceId);
+  const fields = { browser: info.browser, browserVersion: info.browserVersion, os: info.os, kind: info.kind, standalone: info.standalone, appVersion: info.appVersion, origin: info.origin };
+  const snap = await getDocFromServer(ref);
+  if (snap.exists()) {
+    // Everything but the first-seen time and the name you gave it.
+    await track(updateDoc(ref, { ...fields, lastSeen: serverTimestamp() }), 'Could not record this device');
+    return;
+  }
+  await track(setDoc(ref, { email, deviceId: info.deviceId, ...fields, firstSeen: serverTimestamp(), lastSeen: serverTimestamp() }), 'Could not record this device');
+}
+
+function toDevice(d) {
+  const data = d.data();
+  return { id: d.id, ...data, firstSeenMs: data.firstSeen?.toMillis?.() ?? null, lastSeenMs: data.lastSeen?.toMillis?.() ?? null };
+}
+const newestFirst = (a, b) => (b.lastSeenMs || 0) - (a.lastSeenMs || 0);
+
+// Your own devices, most recently open first.
+export function subscribeToMyDevices(email, onData, onError) {
+  if (!IS_SHARED_EDITION) return () => {};
+  const q = query(collection(dbInstance, 'devices'), where('email', '==', cleanEmail(email)));
+  return onSnapshot(q, (snap) => onData(snap.docs.map(toDevice).sort(newestFirst)), onError);
+}
+
+// Every account's devices, for the admin screen only: refused for any other account.
+export function subscribeToAllDevices(onData, onError) {
+  if (!IS_SHARED_EDITION) return () => {};
+  return onSnapshot(collection(dbInstance, 'devices'), (snap) => onData(snap.docs.map(toDevice).sort(newestFirst)), onError);
+}
+
+// Gives one of your devices a name ("Work laptop"); an empty name takes it off.
+export async function nameDevice(email, deviceId, label) {
+  const clean = String(label || '').trim().slice(0, 40);
+  await track(updateDoc(deviceRef(email, deviceId), { label: clean || deleteField(), lastSeen: serverTimestamp() }), 'Could not name the device');
+}
+
+// Takes a device off your list (it comes back, as new, the next time that browser opens the app signed in).
+export async function removeDevice(email, deviceId) {
+  await track(deleteDoc(deviceRef(email, deviceId)), 'Could not remove the device');
+}
+
 // Read-only listeners on a specific group (not necessarily the open one) - the Personal tab adds up
 // balances across every group you are in.
 export function subscribeToGroupExpenses(groupId, onData, onError) {

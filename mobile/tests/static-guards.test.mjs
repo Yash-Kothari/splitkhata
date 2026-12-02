@@ -58,8 +58,8 @@ const repoRoot = join(root, '..');
 test('shared edition: firebase.js builds every data path through the tenant-aware helpers', () => {
   const src = readFileSync(join(root, 'lib', 'firebase.js'), 'utf8');
   // Raw doc(dbInstance, 'x', ...) / collection(dbInstance, 'x') is only allowed for the groups collection itself and
-  // the admins record and the account profiles (a person's name) that sit beside it.
-  const raw = [...src.matchAll(/\b(?:doc|collection)\(dbInstance, '([^']+)'/g)].map((m) => m[1]).filter((name) => !['groups', 'admins', 'profiles'].includes(name));
+  // the admins record, the account profiles (a person's name) and the devices list (where an account is signed in) that sit beside it.
+  const raw = [...src.matchAll(/\b(?:doc|collection)\(dbInstance, '([^']+)'/g)].map((m) => m[1]).filter((name) => !['groups', 'admins', 'profiles', 'devices'].includes(name));
   assert.deepEqual(raw, [], 'use col()/docAt() so the shared edition scopes this path to a household');
   // The one place that may spell a top-level collection is col() itself, and it must refuse to run un-scoped.
   assert.ok(src.includes("throw new Error('No group selected yet')"), 'col() must throw in the shared edition when no group is open');

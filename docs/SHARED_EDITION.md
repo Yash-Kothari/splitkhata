@@ -99,6 +99,23 @@ A name belongs to the **account**, not to a group:
 - A payment (Settle Up) is an entry like any other and shows in the group's passbook, so it can be edited or deleted
   there. The shared edition has no Payments tab.
 
+## Devices (where an account is signed in)
+
+Each browser that opens the shared app signed in is recorded once in `devices/{gmail}~{random device id}` (`recordDevice`,
+from `AuthContext`; refreshed when the app returns to the front after 30 minutes): browser and version, system, phone /
+tablet / computer, Home Screen app or not, the Splitkhata version, the address it used, first and last time open, and an
+optional name the person gave it. Nothing else: no IP address, no content. The id is random and kept in that browser's
+storage (`lib/deviceInfo.js`), so a cleared browser is a new device. The browser's own profile (Chrome profile) is not
+visible to a page; only the Google account is.
+
+- People see and manage their own on the Personal tab (**Your Devices**: name one, remove an old one). Removing only
+  takes it off the list: it returns the next time that browser opens the app. There is no remote sign-out.
+- The owner's Admin tab lists all devices (**All Devices**, newest first, with a filter for ones needing attention: an older
+  version than the build the admin is on, or not open for 30 days) and each person's own under their page. Read only.
+- Rules: you read, rename and delete your own record; `firstSeen` never changes; `lastSeen` must be the server's time;
+  an admin reads all and writes nothing. A device appears only once it has opened a version that records it.
+- The owner notice (`OWNER_ACCESS_NOTICE`) says the owner can see this.
+
 ## The admin screen (the app's owner)
 
 An account listed in the shared project's `admins` collection gets an **Admin** tab (`app/(tabs)/admin.js`): every

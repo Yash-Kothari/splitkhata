@@ -64,6 +64,40 @@ service cloud.firestore {
       allow delete: if signedIn() && email == myEmail();
     }
 
+    // The browsers an account is signed in from (one record per browser, id <gmail>~<random device id>), so people can see
+    // where they are signed in and the owner can help with support. A record holds browser, system and app version, no
+    // content. You read and manage your own; an admin may read all, and writes nothing.
+    function validDevice(d) {
+      return d.keys().hasOnly(['email', 'deviceId', 'browser', 'browserVersion', 'os', 'kind', 'standalone', 'appVersion', 'origin', 'label', 'firstSeen', 'lastSeen'])
+        && d.keys().hasAll(['email', 'deviceId', 'browser', 'browserVersion', 'os', 'kind', 'standalone', 'appVersion', 'origin', 'firstSeen', 'lastSeen'])
+        && d.email == myEmail()
+        && d.deviceId is string && d.deviceId.size() >= 8 && d.deviceId.size() <= 64
+        && d.browser is string && d.browser.size() <= 40
+        && d.browserVersion is string && d.browserVersion.size() <= 20
+        && d.os is string && d.os.size() <= 30
+        && d.kind in ['phone', 'tablet', 'computer']
+        && d.standalone is bool
+        && d.appVersion is string && d.appVersion.size() <= 20
+        && d.origin is string && d.origin.size() <= 100
+        && (!('label' in d) || (d.label is string && d.label.size() <= 40));
+    }
+
+    match /devices/{id} {
+      allow read: if (signedIn() && resource.data.email == myEmail()) || isViewer();
+      allow create: if signedIn()
+        && validDevice(request.resource.data)
+        && id == myEmail() + '~' + request.resource.data.deviceId
+        && request.resource.data.firstSeen == request.time
+        && request.resource.data.lastSeen == request.time;
+      allow update: if signedIn()
+        && resource.data.email == myEmail()
+        && validDevice(request.resource.data)
+        && request.resource.data.firstSeen == resource.data.firstSeen
+        && request.resource.data.deviceId == resource.data.deviceId
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if signedIn() && resource.data.email == myEmail();
+    }
+
     match /groups/{gid} {
       // You can read (and list, filtered by your own email) the groups you belong to.
       allow read: if (signedIn() && myEmail() in resource.data.memberEmails) || isViewer();
