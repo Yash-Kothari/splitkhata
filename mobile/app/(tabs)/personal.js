@@ -37,7 +37,7 @@ function Summary({ owedToMe, iOwe, net }) {
   );
 }
 
-function PersonRow({ person, directId, onSettle, onAddExpense, onOpenPlace, directReady }) {
+function PersonRow({ person, directId, invited, onSettle, onAddExpense, onOpenPlace, directReady }) {
   const [open, setOpen] = useState(false);
   const [settling, setSettling] = useState(false);
   const [amount, setAmount] = useState('');
@@ -85,7 +85,7 @@ function PersonRow({ person, directId, onSettle, onAddExpense, onOpenPlace, dire
         </View>
         <View className="flex-1 min-w-0">
           <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>{person.name}</Text>
-          <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>{person.email}</Text>
+          <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>{person.email}{invited ? ' · Invited' : ''}</Text>
         </View>
         {settled ? (
           <Text className="font-body text-xs text-muted-text ml-3">settled up</Text>
@@ -265,6 +265,12 @@ function PersonalScreen() {
     addExpensesToGroups(lines).catch((err) => notify('Could Not Save', err?.message || String(err)));
   }
 
+  // Still "invited": every record of them across my groups is the placeholder one, made before they signed in.
+  const isInvited = (otherEmail) => {
+    const records = Object.values(groupData || {}).flatMap((d) => (d.memberDocs || []).filter((m) => String(m.email || '').toLowerCase() === otherEmail));
+    return records.length > 0 && records.every((m) => m.provisional);
+  };
+
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge="👤 Personal" />
@@ -287,6 +293,7 @@ function PersonalScreen() {
                     key={p.email}
                     person={p}
                     directId={directGroupId(me, p.email)}
+                    invited={isInvited(p.email)}
                     onSettle={handleSettle}
                     onAddExpense={handleAddExpense}
                     onOpenPlace={handleOpenPlace}
