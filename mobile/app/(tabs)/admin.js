@@ -5,7 +5,7 @@ import { FEATURES } from '../../lib/edition';
 import { useGroup } from '../../lib/GroupContext';
 import { useAuth } from '../../lib/AuthContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
-import { subscribeToAllGroups, subscribeToAllDevices, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
+import { subscribeToAllGroups, subscribeToAllDevices, subscribeToOwnName, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
 import { listPeople, describeEntrySplit, groupDisplayName, computeSettlements, formatCurrency, formatDayMonth, deviceFlags } from '../../lib/utils';
 import { APP_VERSION } from '../../lib/version';
 import { reportError } from '../../lib/errorReporting';
@@ -73,6 +73,18 @@ function useAllMembers(groups) {
     return () => unsubs.forEach((u) => u());
   }, [key]);
   return members;
+}
+
+// Account names (profiles) for these Gmails, so someone who is in no group yet still shows by name.
+function useProfileNames(emails) {
+  const [names, setNames] = useState({});
+  const key = [...new Set(emails)].sort().join('|');
+  useEffect(() => {
+    if (!key) return undefined;
+    const unsubs = key.split('|').map((email) => subscribeToOwnName(email, (name) => setNames((prev) => ({ ...prev, [email]: name }))));
+    return () => unsubs.forEach((u) => u());
+  }, [key]);
+  return names;
 }
 
 // What this person's own Personal tab and group list show.
@@ -223,6 +235,7 @@ function AdminScreen() {
   useEffect(() => subscribeToAllDevices(setDevices, (err) => reportError(err, 'Could not load the devices')), []);
   const members = useAllMembers(groups);
   const people = useMemo(() => listPeople(groups, members), [groups, members]);
+  const deviceNames = useProfileNames((devices || []).map((d) => d.email));
   const person = people.find((p) => p.email === personEmail) || null;
   const group = (groups || []).find((g) => g.id === groupId) || null;
 
@@ -260,8 +273,7 @@ function AdminScreen() {
             .map((d) => (
               <View key={d.id} className="rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2">
                 <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>
-                  {people.find((p) => p.email === d.email)?.name || d.email}
-                  <Text className="font-body text-xs text-muted-text"> · {d.email}</Text>
+                  {deviceNames[d.email] || people.find((p) => p.email === d.email)?.name || d.email}
                 </Text>
                 {d.label ? <Text className="font-body text-xs text-ink">{d.label}</Text> : null}
                 <DeviceDetails device={d} nowMs={now} />
