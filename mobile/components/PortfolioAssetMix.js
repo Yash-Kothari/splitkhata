@@ -1,10 +1,10 @@
 import { View, Text, Pressable } from 'react-native';
-import { FoldCard, Note } from './PortfolioRows';
+import { FoldCard, Note, Line, Heading } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 
 // Where the money sits by asset class, against the targets set in Settings, now and after a year of the current SIPs at
 // today's prices.
-export default function PortfolioAssetMix({ mix, collapsible = false, onEdit }) {
+export default function PortfolioAssetMix({ mix, aim = null, collapsible = false, onEdit }) {
   const { money } = usePortfolioPrivacy();
   const lead = mix.classes[0];
   return (
@@ -37,6 +37,20 @@ export default function PortfolioAssetMix({ mix, collapsible = false, onEdit }) 
           ) : null}
         </View>
       ))}
+      {aim ? (
+        <View className="mb-3">
+          <Heading>Same SIP, Aimed at Your Targets</Heading>
+          {aim.classes.map((c) => (
+            <Line
+              key={c.key}
+              label={c.label}
+              sub={`Now ${money(c.current)} a day · ${c.laterPct.toFixed(1)}% in a year, target ${Math.round(c.target)}%${c.unplaced ? ' · no SIP goes into this class yet' : ''}`}
+              value={`${money(c.aimed)} a day`}
+            />
+          ))}
+          <Note>Arithmetic on your own targets with prices held still, not a recommendation. Fill it into SIP What-If under Plan to see it fund by fund.</Note>
+        </View>
+      ) : null}
       <Pressable onPress={onEdit} className="self-start min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
         <Text className="font-body-semibold text-xs text-ink">{mix.hasTargets ? 'Change Targets' : 'Set Targets'}</Text>
       </Pressable>

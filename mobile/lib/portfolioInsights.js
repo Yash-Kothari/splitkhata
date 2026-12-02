@@ -74,6 +74,51 @@ export function computeAssetMix({ rows, funds, info, targets = null, plan = {} }
   return { total, classes, hasTargets: Boolean(targets) };
 }
 
+// Today's daily SIP total, split between the classes so a year of it moves the mix toward your targets without selling:
+// classes short of their share get the money first, in proportion to how short they are, and anything over goes by target.
+// Within a class it follows the SIPs already there; a class with none is left for you to place. Prices are held still.
+export function aimSips({ rows, funds, info, targets, plan = {} }) {
+  const byKey = new Map((funds || []).map((f) => [f.key, f]));
+  const sips = Object.entries(plan || {}).filter(([key, a]) => Number(a) > 0 && byKey.has(key));
+  const perDay = sips.reduce((a, [, v]) => a + Number(v), 0);
+  const weight = ASSETS.reduce((a, [k]) => a + (Number(targets?.[k]) || 0), 0);
+  if (!(perDay > 0) || !(weight > 0)) return null;
+  const now = Object.fromEntries(ASSETS.map(([k]) => [k, 0]));
+  for (const r of rows || []) if (r.value > 0) now[assetOf(r, info)] = (now[assetOf(r, info)] || 0) + r.value;
+  const total = Object.values(now).reduce((a, v) => a + v, 0);
+  const fresh = perDay * TRADING_DAYS;
+  const share = (k) => (Number(targets[k]) || 0) / weight;
+  const short = Object.fromEntries(ASSETS.map(([k]) => [k, Math.max(0, share(k) * (total + fresh) - now[k])]));
+  const wanted = Object.values(short).reduce((a, v) => a + v, 0);
+  const money = (k) => (wanted >= fresh ? (short[k] / wanted) * fresh : short[k] + share(k) * (fresh - wanted));
+
+  // Whole rupees that still add up to today's total: round down, then give the spare rupees to the largest remainders.
+  const whole = (amounts, sum) => {
+    const out = amounts.map(([k, v]) => [k, Math.floor(v + 1e-6), v - Math.floor(v + 1e-6)]);
+    let spare = Math.round(sum - out.reduce((a, x) => a + x[1], 0));
+    for (const x of [...out].sort((a, b) => b[2] - a[2])) if (spare-- > 0) x[1] += 1;
+    return Object.fromEntries(out.map(([k, v]) => [k, v]));
+  };
+  const daily = whole(ASSETS.map(([k]) => [k, money(k) / TRADING_DAYS]), perDay);
+
+  const aimed = {};
+  const classes = ASSETS.map(([key, label]) => {
+    const inClass = sips.filter(([k]) => assetOf(byKey.get(k), info) === key);
+    const current = inClass.reduce((a, [, v]) => a + Number(v), 0);
+    if (inClass.length) Object.assign(aimed, whole(inClass.map(([k, v]) => [k, (daily[key] * Number(v)) / current]), daily[key]));
+    return {
+      key,
+      label,
+      current,
+      aimed: daily[key],
+      target: share(key) * 100,
+      laterPct: ((now[key] + daily[key] * TRADING_DAYS) / (total + fresh)) * 100,
+      unplaced: daily[key] > 0 && !inClass.length,
+    };
+  }).filter((c) => c.current > 0 || c.aimed > 0);
+  return { perDay, classes, plan: Object.fromEntries(Object.entries(aimed).filter(([, v]) => v > 0)) };
+}
+
 // ---------- fees ----------
 
 // What each fund's expense ratio costs a year on today's value. The fee is already inside the NAV; this only shows it.

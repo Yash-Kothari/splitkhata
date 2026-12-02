@@ -59,4 +59,5 @@ test('amounts lose their paise from ₹100 up', () => {
   assert.equal(formatRupeesRounded(2363770.88), '₹23,63,771');
   assert.equal(formatRupeesRounded(-704), '-₹704');
   assert.equal(formatRupeesRounded(45.5), '₹45.50');
+  assert.equal(formatRupeesRounded(0), '₹0');
 });

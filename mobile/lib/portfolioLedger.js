@@ -537,6 +537,49 @@ export function harvestPlan({ rows, funds, ledgers, taxClassOf, detailsOf, lockI
   };
 }
 
+// ---------- units at a loss ----------
+
+const LONG = new Set(['equityLT', 'otherLT']);
+
+// Fund units that would book a loss if redeemed today, for one person. Units leave oldest first, so each fund offers the run
+// from its oldest unit that adds up to the biggest loss, stopping at a locked one. `short` and `long` are the gain (negative)
+// by how long the units were held, and `booked` is what this year's sales have already made of each kind.
+export function lossPlan({ rows, funds, ledgers, taxClassOf, detailsOf, lockInOf, owner = DEFAULT_OWNER, today }) {
+  const { buckets } = realisedGains({ funds, ledgers, taxClassOf, owner, today });
+  const picks = [];
+  for (const r of rows || []) {
+    const ledger = ledgers?.[r.key];
+    if (!ledger || ownerOf(r) !== owner || isStock(r) || !(r.nav > 0)) continue;
+    const taxClass = taxClassOf(r);
+    const tiers = detailsOf(r).exitLoad;
+    const months = lockInOf(r);
+    const run = { units: 0, value: 0, load: 0, short: 0, long: 0, estimated: false };
+    let best = null;
+    for (const lot of ledger.lots) {
+      if (months > 0 && unlocksOn(lot.date, months) > today) break;
+      const value = lot.units * r.nav;
+      const load = (value * (exitLoadPct(tiers, daysBetween(lot.date, today)) || 0)) / 100;
+      run.units += lot.units;
+      run.value += value;
+      run.load += load;
+      run[LONG.has(taxBucket(taxClass, lot.date, today)) ? 'long' : 'short'] += value - load - lot.cost;
+      run.estimated = run.estimated || Boolean(lot.estimated);
+      if (run.short + run.long < (best ? best.short + best.long : -1)) best = { ...run, since: ledger.lots[0].date };
+    }
+    if (best) picks.push({ key: r.key, label: r.short || r.name, group: r.group, loadKnown: Array.isArray(tiers), ...best });
+  }
+  picks.sort((a, b) => a.short + a.long - (b.short + b.long));
+  const total = (k) => picks.reduce((a, p) => a + p[k], 0);
+  return {
+    picks,
+    loss: total('short') + total('long'),
+    short: total('short'),
+    long: total('long'),
+    booked: { short: buckets.equityST + buckets.slab, long: buckets.equityLT + buckets.otherLT },
+    estimated: picks.some((p) => p.estimated),
+  };
+}
+
 // ---------- importing a history ----------
 
 // A transaction file: { source: 'transactions', asOf, owner?, transactions: [{ key | isin, date, units, amount, type }] },

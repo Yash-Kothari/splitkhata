@@ -39,7 +39,7 @@ import PortfolioGoals from '../../components/PortfolioGoals';
 import PortfolioInsurance from '../../components/PortfolioInsurance';
 import PortfolioHealth from '../../components/PortfolioHealth';
 import PortfolioAttention from '../../components/PortfolioAttention';
-import { fundDetails, taxClassOf, lockInMonthsOf } from '../../lib/portfolioInsights';
+import { fundDetails, taxClassOf, lockInMonthsOf, aimSips } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
 import PortfolioTradeForm from '../../components/PortfolioTradeForm';
@@ -206,6 +206,8 @@ function PortfolioScreen() {
         collapsible={fold}
       />
     );
+    // Today's SIP total split toward the asset targets, shown in Asset Mix and offered to SIP What-If.
+    const aim = aimSips({ rows: p.portfolio.rows, funds: p.viewFunds, info: p.fundInfo, targets: p.targets, plan: p.viewSipPlan });
     const columns = {
       // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
       health: <PortfolioHealth p={p} today={todayISO()} wide={isWide} columns={Columns} onEdit={() => openSettings('portfolioHealth')} />,
@@ -217,7 +219,7 @@ function PortfolioScreen() {
       funds: (
         <Columns
           wide={isWide}
-          left={<PortfolioFundList portfolio={p.portfolio} view={p.view} returns={p.returns.funds} drawdowns={p.drawdowns} onTrade={() => setTrading(true)} />}
+          left={<PortfolioFundList portfolio={p.portfolio} view={p.view} returns={p.returns.funds} drawdowns={p.drawdowns} benchmarkTable={p.benchmarkTable} fundInfo={p.fundInfo} onTrade={() => setTrading(true)} />}
           right={<PortfolioBenchmark table={p.benchmarkTable} benchmark={p.benchmark} rows={p.portfolio.rows} navByCode={p.navByCode} collapsible={fold} />}
         />
       ),
@@ -235,7 +237,7 @@ function PortfolioScreen() {
           right={
             <>
               <PortfolioAllocation key={p.view || 'all'} rows={p.portfolio.rows} byPerson={p.owners.length > 1 && !p.view} hasStocks={p.portfolio.byKind.stocks.count > 0} collapsible={fold} defaultOpen />
-              <PortfolioAssetMix mix={p.assetMix} collapsible={fold} onEdit={() => openSettings('portfolioTargets')} />
+              <PortfolioAssetMix mix={p.assetMix} aim={aim} collapsible={fold} onEdit={() => openSettings('portfolioTargets')} />
               <PortfolioLimits evaluated={p.evaluatedLimits} saved={p.limitsSaved} collapsible={fold} defaultOpen onEdit={() => openSettings('portfolioLimits')} />
               <PortfolioOverlap overlap={p.overlap} asOfDate={p.overlapData?.asOfDate} collapsible={fold} />
               <PortfolioFees fees={p.fees} collapsible={fold} />
@@ -312,6 +314,7 @@ function PortfolioScreen() {
                 overlapData={p.overlapData}
                 metrics={p.metrics}
                 sipPlan={p.viewSipPlan}
+                aim={aim}
                 collapsible={fold}
               />
               <PortfolioProjection key={`projection:${JSON.stringify(p.viewSipPlan)}`} portfolio={p.portfolio} sipPlan={p.viewSipPlan} collapsible={fold} />

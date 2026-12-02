@@ -107,7 +107,7 @@ export function nameTwins(items) {
 // Rupees as shown on the Portfolio tab: no paise from ₹100 up, where they only make the figure harder to read.
 export function formatRupeesRounded(n) {
   const v = Number(n || 0);
-  const whole = Math.abs(v) >= 100;
+  const whole = Math.abs(v) >= 100 || v === 0;
   const digits = Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
   return `${v < 0 ? '-' : ''}₹${digits}`;
 }
@@ -1266,7 +1266,7 @@ export function computeBenchmarkTable({ rows, navByCode, benchmarkCode }) {
       returns[label] = v;
       vs[label] = v != null && benchReturns[label] != null ? v - benchReturns[label] : null;
     }
-    table.push({ key: r.key, short: r.short || r.name, category: r.category, returns, vs });
+    table.push({ key: r.key, schemeCode: code, short: r.short || r.name, category: r.category, returns, vs });
   }
   table.sort((a, b) => (b.vs['1Y'] ?? -Infinity) - (a.vs['1Y'] ?? -Infinity));
   return { benchmark: benchReturns, hasBenchmark: Boolean(bench), table };

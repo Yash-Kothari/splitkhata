@@ -27,7 +27,7 @@ const LINES = [
 // Where the money would sit after a stretch of SIPs: today, with the plan you run now, and with one you try here. Prices are
 // held where they are, so this isolates the effect of the SIP choice; it compares plans, it does not forecast. The columns
 // share the width (no fixed sizes), so it fits a phone and a narrow side column alike.
-export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics, sipPlan, collapsible = false, defaultOpen = false }) {
+export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics, sipPlan, aim = null, collapsible = false, defaultOpen = false }) {
   const { money } = usePortfolioPrivacy();
   const [openState, setOpenState] = useState(defaultOpen);
   const isOpen = !collapsible || openState;
@@ -113,6 +113,19 @@ export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics
               <Text className="font-body-semibold text-xs text-ink">{editing ? 'Done' : 'Change Tried Plan'}</Text>
             </Pressable>
           </View>
+
+          {aim ? (
+            <View className="mb-2">
+              <Pressable onPress={() => setDraft(planToDraft(aim.plan))} accessibilityRole="button" className="self-start min-h-8 px-2.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+                <Text className="font-body-semibold text-xs text-ink">Fill From Asset Targets</Text>
+              </Pressable>
+              {aim.classes.some((c) => c.unplaced) ? (
+                <Text className="font-body text-2xs text-mustard mt-1">
+                  Not placed, as no SIP goes there yet: {aim.classes.filter((c) => c.unplaced).map((c) => `${money(c.aimed)} a day for ${c.label}`).join(', ')}.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
 
           {editing ? (
             <View className="rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2">

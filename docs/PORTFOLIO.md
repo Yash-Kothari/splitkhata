@@ -120,6 +120,16 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
 - Amounts of ₹100 and up are shown without paise on this tab (`formatRupeesRounded`); editors keep them.
 - The Ask button is hidden here, since it only answers questions about the ledgers.
 
+## Fund tags, losses and aimed SIPs
+
+- **Funds** rows use the short name (the full one shows on tapping). An Indian equity fund 1 point or more behind Nifty 50
+  over a year is tagged.
+- **Tax Harvest Planner** also lists units at a loss per person (`lossPlan`): the oldest run of unlocked units with the
+  biggest loss, split by short and long term, with this year's booked gain and the set-off rules.
+- **Same SIP, Aimed at Your Targets** (Asset Mix, `aimSips`): today's daily total split so a year of it moves toward the
+  targets without selling. A class with no SIP fund is reported, never filled with a fund the app picks. **SIP What-If**
+  can load it. It is arithmetic, not a recommendation.
+
 ## Planning cards
 
 All of these use the same holdings, NAVs and overlap data, and fold on a phone like the other charts.
