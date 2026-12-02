@@ -193,14 +193,12 @@ then reloads and the browser's offline copy is cleared (best effort).
 
 ## Protecting the project from misuse (the owner does these)
 
-Both are in the Google consoles; Claude cannot do them. Do them before the link goes beyond people you know.
+The App Check steps are in the Google consoles; Claude cannot do them. Do them before the link goes beyond people you know.
 
-**1. Budget alert** (so a flood of use cannot become a surprise bill). Google Cloud console -> Billing -> Budgets & alerts ->
-Create budget, for the shared project only (`splitkhata-shared`): amount a little above what you would ever expect (for example
-USD 5), alert at 50%, 90% and 100%, emails to you. A budget only warns; it does not stop spending. First check the plan
-under Firebase console -> Usage and billing: on the free **Spark** plan there is no billing account and so no bill (Firestore just
-stops at its daily free limits), and a budget cannot be made; on **Blaze** make the budget, and for a hard stop add a Cloud
-Function that disables billing when a budget alert fires.
+**1. Stay on the free plan (no budget alert needed).** This project is free only. Both Firebase projects are on the **Spark**
+plan (checked under Firebase console -> Usage and billing), which has no billing account, so no bill is possible: when a free
+daily limit is reached (Firestore: 50,000 reads and 20,000 writes a day), that service simply stops until the next day. Never
+switch a project to Blaze. Budget alerts exist only with billing, so there is none to set up.
 
 **2. App Check** (so only this app on a real browser can use the database, not a script with the public Firebase keys). The app
 already sends the token when it has a site key; nothing blocks anyone until you enforce it.
@@ -245,8 +243,8 @@ origins) for testing several accounts side by side.
 - **The owner can't leave** a group, and ownership can't be handed over.
 - **Personal reads every group you are in** (entries + people, live). Fine for a handful of groups; very large
   or very old groups would want a stored summary.
-- **Abuse / cost**: anyone with a Google account can create a group and name others in it. App Check and a budget alert
-  are set up below; both need the owner in the Google consoles.
+- **Abuse / cost**: anyone with a Google account can create a group and name others in it. App Check is set up below (the owner
+  presses Enforce in the console); the projects stay on the free Spark plan, so there is no bill, only daily limits.
 - **Offline**: a new group or one-to-one tab shows as waiting to sync and cannot be opened until the server has it
   (the rules look the group up before anything inside it can be read).
 - **Shared computers**: the browser's offline cache keeps a previous account's data on that device until site

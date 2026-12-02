@@ -230,6 +230,8 @@ export default function TabsLayout() {
             // An explicit lineHeight: the label box was exactly fontSize tall with
             // hidden overflow on web, chopping the descenders (the "y" in Payments).
             tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11, lineHeight: 15 },
+            // Six tabs on a phone (Payments to Shared) leave about 66pt each; the default 5pt side padding cut "Household".
+            tabBarItemStyle: { paddingHorizontal: 0 },
           }}
         >
           <Tabs.Screen
@@ -247,7 +249,9 @@ export default function TabsLayout() {
             // button shows only for the admin.
             options={{
               // (Expo Router refuses `href` and `tabBarButton` together, so each case sets just one.)
-              ...(isAdmin === false || viewAs ? { href: null } : isAdmin ? {} : { tabBarButton: () => null }),
+              // The own app (admin edition) has no Admin screen at all: hiding the button alone left an empty slot that
+              // squeezed the real tabs ("Househ...").
+              ...(!IS_SHARED_EDITION || isAdmin === false || viewAs ? { href: null } : isAdmin ? {} : { tabBarButton: () => null }),
               title: 'Admin',
               tabBarIcon: ({ focused }) => <TabIcon emoji="🛡️" focused={focused} />,
             }}
