@@ -113,9 +113,10 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
 
 - **Headline.** Under the P&L, the yearly return (XIRR) and the equity funds against the same money in the benchmark
   (`lib/useIndexSeries.js`, shared with the Insights card). A line is left out until there is enough history.
-- **Needs Attention** (`lib/attention.js`, tested in `tests/attention.test.mjs`): sync reminders and breached limits you
-  saved, premiums from 5 days before they are due until marked paid, goals behind, asset mix 5 points or more off target, tax-free long-term
-  gain from ₹1,000, and tax or exit load dates in the next 30 days. Each line opens its section or setting.
+- **Needs Attention** (`lib/attention.js`, tested in `tests/attention.test.mjs`) lists only what can be acted on: sync
+  reminders and breached limits you saved, premiums from 5 days before they are due until marked paid, advance tax, life
+  or health cover gaps, goals behind, asset mix 5 points or more off target, and tax-free long-term gain from ₹1,000 in
+  the 60 days before 31 March. Unit dates stay on Plan. Each line opens its section or setting.
 - **Sync Status** folds to one line; its reminders show on Needs Attention instead.
 - Amounts of ₹100 and up are shown without paise on this tab (`formatRupeesRounded`); editors keep them.
 - The Ask button is hidden here, since it only answers questions about the ledgers.

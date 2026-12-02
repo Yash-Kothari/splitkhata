@@ -1,4 +1,5 @@
-// What deserves a look today, gathered from figures the Portfolio tab already works out, for the card on Overview.
+// What can be acted on now, gathered from figures the Portfolio tab already works out, for the card on Overview. Things that
+// are only worth knowing (unit dates, tax-free gain early in the year) stay on Plan.
 // Pure; tested in tests/attention.test.mjs. Each item is { key, level, text, section? , settings? }: `section` is the part of
 // the tab that explains it, `settings` the settings page that fixes it.
 import { daysBetween, formatShortDate, nudgeTarget } from './portfolio.js';
@@ -6,17 +7,16 @@ import { nextAdvanceDate, ADVANCE_TAX_MIN } from './gainsReport.js';
 import { PREMIUM_NOTICE_DAYS } from './insurance.js';
 
 export const MIX_DRIFT_POINTS = 5;
-export const DATES_DAYS = 30;
-// The tax-free gain is worth a line from this much, and turns urgent this close to 31 March.
+// The tax-free gain is worth a line from this much, once 31 March is this close.
 export const HARVEST_MIN = 1000;
 export const HARVEST_URGENT_DAYS = 60;
 
-const ORDER = { old: 0, stale: 1, info: 2 };
+const ORDER = { old: 0, stale: 1 };
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
 
-export function attentionItems({ nudges = [], premiums = [], goals = [], mix = null, harvest = [], dates = null, cover = null, gainsTax = [], today, money, showOwner = false }) {
-  /** @type {{ key: string, level: 'old'|'stale'|'info', text: string, section?: string, settings?: string|null, paid?: { id: string, date: string } }[]} */
+export function attentionItems({ nudges = [], premiums = [], goals = [], mix = null, harvest = [], cover = null, gainsTax = [], today, money, showOwner = false }) {
+  /** @type {{ key: string, level: 'old'|'stale', text: string, section?: string, settings?: string|null, paid?: { id: string, date: string } }[]} */
   const out = nudges.map((n) => ({ key: n.key, level: /** @type {'old'|'stale'} */ (n.level === 'old' ? 'old' : 'stale'), text: n.text, settings: nudgeTarget(n.key) }));
 
   // A premium shows from the notice days before it is due, and stays until it is marked paid.
@@ -65,29 +65,13 @@ export function attentionItems({ nudges = [], premiums = [], goals = [], mix = n
     out.push({ key: 'mix', level: 'stale', text: `Asset mix is off your target: ${drifted.map(say).join(', ')}.`, section: 'insights' });
   }
 
+  // Only once there is a deadline to act by; before that it is information, and stays on Plan.
   for (const { owner, h } of harvest) {
-    if (!(h.gain >= HARVEST_MIN)) continue;
+    if (!(h.gain >= HARVEST_MIN && daysBetween(today, h.fy.end) <= HARVEST_URGENT_DAYS)) continue;
     out.push({
       key: `harvest-${owner}`,
-      level: daysBetween(today, h.fy.end) <= HARVEST_URGENT_DAYS ? 'stale' : 'info',
+      level: 'stale',
       text: `${showOwner ? `${owner}: ` : ''}${money(h.gain)} of long-term gain could be booked tax-free before ${date(h.fy.end)}.`,
-      section: 'plan',
-    });
-  }
-
-  if (dates?.count) {
-    const all = [...dates.longTerm, ...dates.exitLoad, ...dates.unlock];
-    const first = all.map((e) => e.first).sort()[0];
-    const kinds = [
-      dates.longTerm.length ? 'turn long term' : null,
-      dates.exitLoad.length ? 'pay less exit load' : null,
-      dates.unlock.length ? 'leave lock-in' : null,
-    ].filter(Boolean);
-    const funds = new Set(all.map((e) => e.key)).size;
-    out.push({
-      key: 'dates',
-      level: 'info',
-      text: `Units in ${funds} ${funds === 1 ? 'fund' : 'funds'} ${kinds.join(' or ')} in the next ${DATES_DAYS} days, from ${date(first)}.`,
       section: 'plan',
     });
   }

@@ -1,9 +1,9 @@
 import { ownerOf } from './portfolio';
-import { upcomingDates, harvestPlan, realisedGains, computeTax } from './portfolioLedger';
+import { harvestPlan, realisedGains, computeTax } from './portfolioLedger';
 import { summariseInsurance } from './insurance';
 import { goalProgress, TRADING_DAYS } from './goals';
 import { taxClassOf, fundDetails, lockInMonthsOf } from './portfolioInsights';
-import { attentionItems, DATES_DAYS } from './attention';
+import { attentionItems } from './attention';
 import useCoverNeed from './useCoverNeed';
 
 // Needs Attention's lines for the person in view, shared by the card on Overview and the count on the tab. `money` formats
@@ -30,7 +30,6 @@ export default function useAttention(p, today, money) {
     harvest: withHistory.map((owner) => ({ owner, h: harvestPlan({ ...tax, funds: p.viewFunds, owner }) })),
     // Each person's tax is their own.
     gainsTax: withHistory.map((owner) => ({ owner, tax: computeTax(realisedGains({ funds: p.viewFunds, ledgers: p.ledgers, taxClassOf: tax.taxClassOf, owner, today }).buckets, p.slabPct) })),
-    dates: upcomingDates({ ...tax, days: DATES_DAYS }),
     cover,
     today,
     money,

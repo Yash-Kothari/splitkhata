@@ -7,7 +7,7 @@ const today = '2026-12-03';
 const money = (n) => `₹${n}`;
 
 test('nothing to say gives an empty list', () => {
-  assert.deepEqual(attentionItems({ today, money, dates: { count: 0 } }), []);
+  assert.deepEqual(attentionItems({ today, money }), []);
 });
 
 test('urgent lines come first, and each says where to go', () => {
@@ -45,16 +45,11 @@ test('asset mix is raised only from five points off target', () => {
   assert.equal(attentionItems({ today, money, mix })[0].text, 'Asset mix is off your target: Equity 8 points over.');
 });
 
-test('tax-free gain is raised from ₹1,000 and turns urgent near 31 March', () => {
+test('tax-free gain is raised from ₹1,000, and only once 31 March is near', () => {
   const h = (gain) => [{ owner: 'Yash', h: { gain, fy: { end: '2027-03-31' } } }];
-  assert.deepEqual(attentionItems({ today, money, harvest: h(999) }), []);
-  assert.equal(attentionItems({ today, money, harvest: h(5000) })[0].level, 'info');
+  assert.deepEqual(attentionItems({ today, money, harvest: h(5000) }), []);
+  assert.deepEqual(attentionItems({ today: '2027-03-01', money, harvest: h(999) }), []);
   assert.equal(attentionItems({ today: '2027-03-01', money, harvest: h(5000) })[0].level, 'stale');
-});
-
-test('tax and exit load dates are one line', () => {
-  const dates = { count: 2, longTerm: [{ key: 'f', first: '2026-12-20' }], exitLoad: [{ key: 'f', first: '2026-12-10' }], unlock: [] };
-  assert.equal(attentionItems({ today, money, dates })[0].text, 'Units in 1 fund turn long term or pay less exit load in the next 30 days, from 10 Dec 2026.');
 });
 
 test('two lines with one name are told apart by person, or by where they are held', () => {

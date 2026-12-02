@@ -7,10 +7,9 @@ import useAttention from '../lib/useAttention';
 const STYLE = {
   old: 'border-stamp-red/30 bg-stamp-red/10',
   stale: 'border-mustard/40 bg-mustard/10',
-  info: 'border-ink/10 bg-paper',
 };
 
-// Overview's list of what deserves a look. Each line opens the section that explains it, or the setting that fixes it.
+// Overview's list of what can be acted on now. Each line opens the section that explains it, or the setting that fixes it.
 export default function PortfolioAttention({ p, today, onSection, onSettings }) {
   const { money } = usePortfolioPrivacy();
   const items = useAttention(p, today, money);
