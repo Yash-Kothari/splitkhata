@@ -15,6 +15,7 @@ import Card from '../../components/Card';
 import DateField from '../../components/DateField';
 import MyName from '../../components/MyName';
 import MyDevices from '../../components/MyDevices';
+import DeleteAccount from '../../components/DeleteAccount';
 
 const label = 'font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1';
 const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper h-11';
@@ -320,6 +321,9 @@ function PersonalScreen() {
                 <TextInput
                   value={email}
                   onChangeText={setEmail}
+                  onSubmitEditing={() => {
+                    if (!adding && email.trim()) handleAddPerson();
+                  }}
                   placeholder={exampleEmail(user)}
                   autoCapitalize="none"
                   keyboardType="email-address"
@@ -332,6 +336,7 @@ function PersonalScreen() {
             </Card>
             <MyName />
             <MyDevices />
+            <DeleteAccount />
             {/* Also here: someone already signed in does not see the sign-in screen again. */}
             <Text className="font-body text-2xs text-muted-text text-center px-4">{OWNER_ACCESS_NOTICE}</Text>
           </View>

@@ -99,6 +99,8 @@ jobs:
         env:
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
           EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+          # App Check's reCAPTCHA Enterprise site key for your own app's project (public). Empty: App Check stays off.
+          EXPO_PUBLIC_APPCHECK_SITE_KEY: ${{ vars.HOME_APPCHECK_SITE_KEY }}
           EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
 
       # This key may only publish the website (role: Firebase Hosting Admin); it cannot read the data.
@@ -152,6 +154,8 @@ jobs:
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ vars.SHARED_FIREBASE_APP_ID }}
           # Sign-in from the iPhone Home Screen app (lib/googleRedirect.js). Without it that sign-in never finishes.
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.SHARED_GOOGLE_WEB_CLIENT_ID }}
+          # App Check's reCAPTCHA Enterprise site key (public). Empty: App Check stays off. See docs/SHARED_EDITION.md.
+          EXPO_PUBLIC_APPCHECK_SITE_KEY: ${{ vars.SHARED_APPCHECK_SITE_KEY }}
           EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
 
       - uses: google-github-actions/auth@v3

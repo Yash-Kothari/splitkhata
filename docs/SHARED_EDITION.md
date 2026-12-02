@@ -115,6 +115,9 @@ visible to a page; only the Google account is.
 - Rules: you read, rename and delete your own record; `firstSeen` never changes; `lastSeen` must be the server's time;
   an admin reads all and writes nothing. A device appears only once it has opened a version that records it.
 - The owner notice (`OWNER_ACCESS_NOTICE`) says the owner can see this.
+- The app looks its own record up before writing it, and for a browser it has not recorded there is no document to read an
+  email from, so `get` is judged by the id (`<your Gmail>~...`) rather than by the record's contents. Until that was fixed
+  (v3.47.0) the lookup was refused for everyone but an admin and no ordinary account ever got a device record.
 
 ## The admin screen (the app's owner)
 
@@ -169,6 +172,56 @@ Viewing other people's data leaves a copy in that browser's offline cache, so us
    and deploys the rules, the index and the site to the shared project only, alongside your own app. To publish
    without a push: Actions -> "Deploy both apps" -> Run workflow (it publishes both).
 
+## Deleting your own account
+
+**Delete Your Account** (Personal tab, last card) removes what is the account's own, in this order (`deleteMyAccount`,
+lib/firebase.js): Google's sign-in confirmation (only if the last sign-in was more than 4 minutes ago), a fresh server check,
+the groups only you were in, your place in every other group, your devices, your profile, then the sign-in itself. The page
+then reloads and the browser's offline copy is cleared (best effort).
+
+- It is **refused** until you are settled up in every group and one-to-one tab (the same check as leaving), and while you own
+  a group other people are still in (delete the group or remove them first). The screen says which.
+- **What stays**: expenses you shared stay in the groups and tabs of the people you shared them with, so their balances still
+  add up; they show you as the first part of your Gmail ("Invited" until you sign in again). One-to-one tabs stay on the other
+  person's side (the rules never let a tab be deleted or left).
+- Signing in again later with the same Google account makes a new person with a new profile.
+- While it runs the whole app is replaced by a plain "Deleting your account" screen, so nothing is still listening to a group
+  being left. If it stops part way, run it again; nothing needs undoing.
+- No rule changed for this: leaving, deleting an owned group and removing your own devices and profile were already allowed.
+- iPhone Home Screen app: Google's confirmation uses a pop-up, which cannot report back there. If the last sign-in was older
+  than 4 minutes the message says to sign out, sign in again and delete straight away.
+
+## Protecting the project from misuse (the owner does these)
+
+Both are in the Google consoles; Claude cannot do them. Do them before the link goes beyond people you know.
+
+**1. Budget alert** (so a flood of use cannot become a surprise bill). Google Cloud console -> Billing -> Budgets & alerts ->
+Create budget, for the shared project only (`splitkhata-shared`): amount a little above what you would ever expect (for example
+USD 5), alert at 50%, 90% and 100%, emails to you. A budget only warns; it does not stop spending. First check the plan
+under Firebase console -> Usage and billing: on the free **Spark** plan there is no billing account and so no bill (Firestore just
+stops at its daily free limits), and a budget cannot be made; on **Blaze** make the budget, and for a hard stop add a Cloud
+Function that disables billing when a budget alert fires.
+
+**2. App Check** (so only this app on a real browser can use the database, not a script with the public Firebase keys). The app
+already sends the token when it has a site key; nothing blocks anyone until you enforce it.
+1. Create a **reCAPTCHA Enterprise** key (Google now lists it as "Fraud Defense"; the old v3 page only offers this) in the
+   shared project's Google Cloud console: type **website**, domains `splitkhata-app.web.app` and `splitkhata-shared.web.app`
+   (and `localhost` only if you test locally), score-based, no challenge. Its **site key** is public. The app uses
+   `ReCaptchaEnterpriseProvider`, so the key must be an Enterprise one.
+2. Firebase console -> shared project -> App Check -> Apps -> the web app -> choose **reCAPTCHA Enterprise** and paste the
+   **site key** (an Enterprise key needs no secret key; the reCAPTCHA Enterprise API must be enabled on the project, which the
+   console offers to do). Token time-to-live: default is fine.
+3. GitHub -> Settings -> Secrets and variables -> Actions -> Variables: add `SHARED_APPCHECK_SITE_KEY` = the **site key**.
+4. Push anything to main (or Actions -> Deploy both apps -> Run workflow). The deploy builds with the key.
+5. Firebase console -> App Check -> **Cloud Firestore** -> Metrics: after a day of real use, nearly all requests should show as
+   **Verified**. Anything shown as Unverified is a browser still on an old copy of the app, or a script.
+6. When Verified is where you want it, press **Enforce** for Cloud Firestore. Do it once: from then on unverified requests are
+   refused, including old copies of the app until they reload. To undo, press Unenforce.
+**Your own app** (project `splitkhata-96cbd`) works the same way with its own key: make a reCAPTCHA Enterprise key in that project
+for `splitkhata-home.web.app`, register it under App Check in the Firebase console of that project, and set the GitHub variable
+`HOME_APPCHECK_SITE_KEY` to the site key. Without the variable its build is unchanged.
+Sign-in (Firebase Authentication) is not covered by App Check; Google's own sign-in screen and rate limits protect it.
+
 ## Developing locally
 
 ```bash
@@ -192,9 +245,8 @@ origins) for testing several accounts side by side.
 - **The owner can't leave** a group, and ownership can't be handed over.
 - **Personal reads every group you are in** (entries + people, live). Fine for a handful of groups; very large
   or very old groups would want a stored summary.
-- **Abuse / cost**: anyone with a Google account can create a group and name others in it. Consider Firebase App
-  Check and a budget alert before sharing the link widely.
-- **No account deletion** yet.
+- **Abuse / cost**: anyone with a Google account can create a group and name others in it. App Check and a budget alert
+  are set up below; both need the owner in the Google consoles.
 - **Offline**: a new group or one-to-one tab shows as waiting to sync and cannot be opened until the server has it
   (the rules look the group up before anything inside it can be read).
 - **Shared computers**: the browser's offline cache keeps a previous account's data on that device until site

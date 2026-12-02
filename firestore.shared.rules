@@ -82,8 +82,12 @@ service cloud.firestore {
         && (!('label' in d) || (d.label is string && d.label.size() <= 40));
     }
 
+    // `get` is judged by the id alone: the app looks its own record up before writing it, and for a browser it has not
+    // recorded yet there is no document to read an email from (that read was refused, so nothing was ever recorded). Only
+    // the account's own ids (<its Gmail>~...) pass, and a record can only be created under such an id.
     match /devices/{id} {
-      allow read: if (signedIn() && resource.data.email == myEmail()) || isViewer();
+      allow get: if (signedIn() && id.split('~')[0] == myEmail()) || isViewer();
+      allow list: if (signedIn() && resource.data.email == myEmail()) || isViewer();
       allow create: if signedIn()
         && validDevice(request.resource.data)
         && id == myEmail() + '~' + request.resource.data.deviceId

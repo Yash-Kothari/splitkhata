@@ -186,6 +186,9 @@ export default function GroupPeople({ onClosed = null }) {
             <TextInput
               value={email}
               onChangeText={setEmail}
+              onSubmitEditing={() => {
+                if (!saving && email.trim()) handleAdd();
+              }}
               placeholder={exampleEmail(user)}
               autoCapitalize="none"
               keyboardType="email-address"

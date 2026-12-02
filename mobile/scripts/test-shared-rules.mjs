@@ -218,6 +218,12 @@ await denied('an oversize browser name is refused', () => setDoc(doc(B.db, 'devi
 await denied('a short device id is refused', () => setDoc(doc(B.db, 'devices', devId(B, 'abc')), device(B, 'abc')));
 await denied('first seen must be the real time when recording', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb', { firstSeen: new Date(2020, 1, 1) })));
 await denied('an unverified email cannot record a device', () => setDoc(doc(U.db, 'devices', devId(U)), device(U)));
+// The app looks a record up before writing it (recordDevice), and for a browser it has not seen there is nothing to read yet.
+await allowed('bob looks up his own device record before it exists (this is what the app does first)', async () => {
+  const snap = await getDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')));
+  if (snap.exists()) throw new Error('should not exist yet');
+});
+await denied('bob cannot look up a record that would be alice\'s, even before it exists', () => getDoc(doc(B.db, 'devices', devId(A, 'dev-zzzzzzzz'))));
 await allowed('bob records his browser', () => setDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb')), device(B, 'dev-bbbbbbbb')));
 await allowed('bob removes it', () => deleteDoc(doc(B.db, 'devices', devId(B, 'dev-bbbbbbbb'))));
 

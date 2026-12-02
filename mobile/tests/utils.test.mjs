@@ -74,6 +74,9 @@ import {
   waitForSave,
   listPeople,
   describeEntrySplit,
+  accountDeletionPlan,
+  defaultPayer,
+  groupsToCheckForDeletion,
   pairDisplayName,
   splitScopeNote,
   googleFirstName,
@@ -4942,4 +4945,39 @@ test('pairDisplayName names a one-to-one tab from the two people as they are cal
   assert.equal(pairDisplayName(tab, docs), 'Yash & Asha');
   assert.equal(pairDisplayName(tab, []), 'ysk011197 & yash');
   assert.equal(pairDisplayName({ kind: 'group', name: 'Trip', memberEmails: [] }, docs), 'Trip');
+});
+
+test('deleting an account: what goes, what stays and what is in the way', () => {
+  const me = 'me@x.com';
+  const groups = [
+    { id: 'alone', kind: 'group', name: 'Mine', ownerUid: 'u1', memberEmails: [me] },
+    { id: 'busy', kind: 'group', name: 'Flat', ownerUid: 'u1', memberEmails: [me, 'a@x.com', 'b@x.com'] },
+    { id: 'theirs', kind: 'group', name: 'Trip', ownerUid: 'u2', memberEmails: [me, 'a@x.com'] },
+    { id: 'owing', kind: 'group', name: 'Dinner', ownerUid: 'u2', memberEmails: [me, 'a@x.com'] },
+    { id: 'direct~a@x.com~me@x.com', kind: 'direct', name: 'a & me', ownerUid: 'u2', memberEmails: ['a@x.com', me] },
+  ];
+  assert.deepEqual(groupsToCheckForDeletion(groups, 'u1', me).map((g) => g.id), ['theirs', 'owing', 'direct~a@x.com~me@x.com']);
+  const checks = { theirs: { openLines: [] }, owing: { openLines: [{ debtor: 'Me', creditor: 'A', amount: 50 }] }, 'direct~a@x.com~me@x.com': { openLines: [] } };
+  const plan = accountDeletionPlan(groups, 'u1', me, checks);
+  assert.deepEqual(plan.toDelete, ['alone']);
+  assert.deepEqual(plan.toLeave, ['theirs']);
+  assert.deepEqual(plan.toKeep, ['direct~a@x.com~me@x.com']);
+  assert.equal(plan.blockers.length, 2);
+  assert.match(plan.blockers[0].text, /You started "Flat" and 2 other people are still in it/);
+  assert.match(plan.blockers[1].text, /"Dinner" is not settled up:\nMe owes A ₹50\.00/);
+  const settled = accountDeletionPlan(groups.filter((g) => g.id !== 'busy' && g.id !== 'owing'), 'u1', me, checks);
+  assert.deepEqual(settled.blockers, []);
+  const tab = accountDeletionPlan([groups[4]], 'u1', me, { [groups[4].id]: { openLines: [{ debtor: 'Me', creditor: 'A', amount: 5 }] } });
+  assert.match(tab.blockers[0].text, /^Your one-to-one tab is not settled up/);
+});
+
+test('the Add Entry form starts with you as the payer in the shared edition, with the last payer in the household app', () => {
+  const members = ['a@x.com', 'b@x.com'];
+  const base = { lastPayer: 'a@x.com', deviceName: 'b@x.com', members };
+  assert.equal(defaultPayer({ ...base, shared: true }), 'b@x.com');
+  assert.equal(defaultPayer({ ...base, shared: false }), 'a@x.com');
+  assert.equal(defaultPayer({ ...base, choice: 'a@x.com', shared: true }), 'a@x.com');
+  assert.equal(defaultPayer({ ...base, deviceName: 'gone@x.com', shared: true }), 'a@x.com');
+  assert.equal(defaultPayer({ lastPayer: null, deviceName: null, members, shared: true }), 'a@x.com');
+  assert.equal(defaultPayer({ ...base, choice: 'old@x.com', entryPayer: 'old@x.com' }), 'old@x.com');
 });

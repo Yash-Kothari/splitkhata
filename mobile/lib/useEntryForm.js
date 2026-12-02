@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   buildPaymentInstruments,
   checkCustomSharesTotal,
+  defaultPayer,
   formatCurrency,
   getLastEntryDefaults,
   isPointsCard,
@@ -22,7 +23,7 @@ import {
   todayISO,
 } from './utils';
 import { formatCashBreakdown, priceCashPurchase } from './tripCash';
-import { FEATURES } from './edition';
+import { FEATURES, IS_SHARED_EDITION } from './edition';
 
 // The state and rules shared by Add Entry and Edit Entry, so the two forms
 // can't drift apart: the same fields, the same defaults logic, the same
@@ -87,8 +88,7 @@ export function useEntryForm({
   // Derived, so entries arriving late update the default but never override a pick.
   const lastEntry = useMemo(() => (isEdit ? null : getLastEntryDefaults(recentEntries)), [isEdit, recentEntries]);
   const [payerChoice, setPayer] = useState(entry ? entry.payer : null);
-  const payer =
-    [payerChoice, lastEntry?.payer, deviceName].find((p) => p && (members.includes(p) || p === entry?.payer)) || members[0];
+  const payer = defaultPayer({ choice: payerChoice, lastPayer: lastEntry?.payer, deviceName, members, entryPayer: entry?.payer, shared: IS_SHARED_EDITION });
   const [paymentChoice, setPaymentMethod] = useState(
     entry ? resolveInstrument(instruments, entry)?.label || entry.paymentMethod || '' : null,
   );

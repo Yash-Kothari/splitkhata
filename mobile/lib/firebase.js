@@ -1,6 +1,7 @@
 import { reportError } from './errorReporting';
 import { IS_SHARED_EDITION } from './edition';
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   initializeAuth,
   browserLocalPersistence,
@@ -8,8 +9,10 @@ import {
   browserSessionPersistence,
   indexedDBLocalPersistence,
   connectAuthEmulator,
+  deleteUser,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithCredential,
   signInWithPopup,
   signOut,
@@ -18,6 +21,8 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  clearIndexedDbPersistence,
+  terminate,
   connectFirestoreEmulator,
   collection,
   addDoc as rawAddDoc,
@@ -48,6 +53,8 @@ import {
   personRenameUpdates,
   checkMemberRemoval,
   describeSettlements,
+  groupsToCheckForDeletion,
+  accountDeletionPlan,
   evenSplitsToPin,
   DEFAULT_CURRENCIES as CURRENCIES,
   DEFAULT_PAYMENT_METHODS as PAYMENT_METHODS,
@@ -118,6 +125,21 @@ function writeBatch(db) {
 }
 
 const app = initializeApp(firebaseConfig);
+// App Check: every database request carries a token that says it came from this app on a real browser, not from a script
+// using the public Firebase keys. Switched on by a reCAPTCHA Enterprise site key (EXPO_PUBLIC_APPCHECK_SITE_KEY, set in the
+// deploy: SHARED_APPCHECK_SITE_KEY for the shared app, HOME_APPCHECK_SITE_KEY for your own); with none, nothing changes. It
+// only blocks anything once "Enforce" is turned on in the Firebase console (docs/SHARED_EDITION.md). Never against the emulator.
+const APP_CHECK_SITE_KEY = process.env.EXPO_PUBLIC_APPCHECK_SITE_KEY;
+if (APP_CHECK_SITE_KEY && process.env.EXPO_PUBLIC_USE_FIRESTORE_EMULATOR !== 'true') {
+  try {
+    // (Imported at the top, not with require(): require() picks the CommonJS build, a second copy of firebase/app that the
+    // app-check component then registers itself with, and "Component app-check has not been registered" follows.)
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  } catch (err) {
+    // The app works without it until enforcement is on; say so rather than stop.
+    reportError(err, 'App Check did not start');
+  }
+}
 // No popupRedirectResolver here on purpose. getAuth() installs one, and on startup the SDK
 // then waits for Google's hidden sign-in iframe (firebaseapp.com/__/auth/iframe) before it will
 // say whether you are signed in - always for the redirect check, and proactively on Safari and
@@ -556,6 +578,80 @@ export async function leaveGroup(email) {
     const snap = await tx.get(ref);
     tx.update(ref, { memberEmails: (snap.data().memberEmails || []).filter((e) => e !== clean) });
   });
+}
+
+// ---- Deleting your own account (shared edition) --------------------------------------------------------------
+// Whether this account can go, and what would happen group by group (accountDeletionPlan). Reads the server: a stale copy
+// on this device must not decide whether you owe anyone.
+async function settleCheckFor(groupId, email) {
+  const [members, expenses] = await Promise.all([
+    getDocsFromServer(query(col('members', groupId), orderBy('createdAt', 'asc'))),
+    getDocsFromServer(col('expenses', groupId)),
+  ]);
+  const docs = members.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const named = applyProfileNames(docs, await readProfileNames(docs.map((m) => m.id)));
+  return checkMemberRemoval(expenses.docs.map((d) => ({ id: d.id, ...d.data() })), named, email);
+}
+
+export async function checkAccountDeletion(user, groups) {
+  const email = cleanEmail(user.email);
+  const mine = (groups || []).filter((g) => !g.unsaved);
+  const checks = {};
+  await Promise.all(
+    groupsToCheckForDeletion(mine, user.uid, email).map(async (g) => {
+      checks[g.id] = await settleCheckFor(g.id, email);
+    }),
+  );
+  return accountDeletionPlan(mine, user.uid, email, checks);
+}
+
+// Google asks for a sign-in within the last few minutes before it will delete an account.
+const RECENT_SIGN_IN_MS = 4 * 60 * 1000;
+async function confirmItIsYou(current) {
+  const last = Date.parse(current.metadata?.lastSignInTime || '');
+  if (last && Date.now() - last < RECENT_SIGN_IN_MS) return;
+  try {
+    await reauthenticateWithPopup(current, new GoogleAuthProvider(), browserPopupRedirectResolver);
+  } catch (err) {
+    if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+      throw new Error('Deleting your account needs you to confirm with Google. Try again and finish the Google window.');
+    }
+    throw new Error('Could not confirm with Google from here. Sign out, sign in again, then delete your account straight away.');
+  }
+}
+
+// Removes the account and what is its own: groups only you were in, your place in every other group, your devices, your
+// name, then the sign-in itself. Expenses you shared stay for the people you shared them with (they still add up), under the
+// first part of your Gmail; one-to-one tabs stay on the other person's side. Safe to run again if it stops part way.
+// Needs a connection. The first thing it does is the Google confirmation, so call it straight from the button press.
+export async function deleteMyAccount(user, groups) {
+  if (isReadOnly()) throw new Error('This account is only being viewed.');
+  const email = cleanEmail(user.email);
+  const current = auth.currentUser;
+  if (!current || String(current.email || '').toLowerCase() !== email) throw new Error('Sign in again first.');
+  await confirmItIsYou(current);
+  const plan = await checkAccountDeletion(user, groups);
+  if (plan.blockers.length) throw new Error(plan.blockers.map((b) => b.text).join('\n\n'));
+  setTenant(null);
+  for (const id of plan.toDelete) await deleteGroup(id, email);
+  for (const id of plan.toLeave) {
+    const ref = doc(dbInstance, 'groups', id);
+    await runTransaction(dbInstance, async (tx) => {
+      const snap = await tx.get(ref);
+      tx.update(ref, { memberEmails: (snap.data().memberEmails || []).filter((e) => e !== email) });
+    });
+  }
+  const devices = await getDocsFromServer(query(collection(dbInstance, 'devices'), where('email', '==', email)));
+  await inBatches(devices.docs, (batch, d) => batch.delete(d.ref), 'Could not remove your devices');
+  await track(deleteDoc(profileRef(email)), 'Could not remove your name');
+  await deleteUser(current);
+  // Nothing of the account is left on this device either. Best effort: the page reloads after this anyway.
+  try {
+    await terminate(dbInstance);
+    await clearIndexedDbPersistence(dbInstance);
+  } catch {
+    // the copy goes when the browser's site data is cleared
+  }
 }
 
 export async function renameGroup(name) {

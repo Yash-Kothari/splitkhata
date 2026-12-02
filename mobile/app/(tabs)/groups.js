@@ -123,7 +123,15 @@ function GroupList() {
               <Text className="font-body text-xs text-muted-text mb-3">A flat, a trip, a dinner - anything you split with other people. You add them next.</Text>
               <Text className={label}>Group Name</Text>
               <View className="flex-row gap-2">
-                <TextInput value={name} onChangeText={setName} placeholder={EXAMPLE_GROUP} className={`${input} flex-1`} />
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  onSubmitEditing={() => {
+                    if (!creating && name.trim()) handleCreate();
+                  }}
+                  placeholder={EXAMPLE_GROUP}
+                  className={`${input} flex-1`}
+                />
                 <Pressable onPress={handleCreate} disabled={creating || !name.trim()} className="h-11 px-5 rounded-xl bg-ledger-green items-center justify-center disabled:opacity-50">
                   <Text className="font-body-semibold text-white text-sm">{creating ? 'Creating...' : 'Create'}</Text>
                 </Pressable>

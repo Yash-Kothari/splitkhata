@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile, recordDevice } from './firebase';
+import { View, Text, ActivityIndicator } from 'react-native';
+import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile, recordDevice, deleteMyAccount } from './firebase';
 import { currentDeviceInfo } from './deviceInfo';
 import { reportError } from './errorReporting';
 import { IS_SHARED_EDITION } from './edition';
 
-const AuthContext = createContext({ user: null, realUser: null, viewAs: null, startViewAs: (_person) => {}, stopViewAs: () => {}, allowed: false, initializing: true, slowInit: false });
+const AuthContext = createContext({ user: null, realUser: null, viewAs: null, startViewAs: (_person) => {}, stopViewAs: () => {}, deleteAccount: async (_groups) => {}, allowed: false, initializing: true, slowInit: false });
 
 // How long startup may wait for "am I signed in?" before the blank screen explains itself.
 const SLOW_INIT_MS = 8000;
@@ -16,6 +17,21 @@ export function AuthProvider({ children }) {
   // The owner looking at the app as someone else: { email, name }. Everything below sees that person as the signed-in
   // user, and writes are refused (see setReadOnly in firebase.js).
   const [viewAs, setViewAs] = useState(null);
+
+  // Shared edition: deleting your own account. While it runs the whole app is replaced by a plain screen, so no screen is
+  // still listening to a group you are leaving (they would only report "permission denied"). If it fails, the app returns.
+  const [deleting, setDeleting] = useState(false);
+  async function deleteAccount(groups) {
+    if (!user) return;
+    setDeleting(true);
+    try {
+      await deleteMyAccount(user, groups);
+    } catch (err) {
+      setDeleting(false);
+      throw err;
+    }
+    if (typeof window !== 'undefined') window.location.replace('/');
+  }
 
   function startViewAs(person) {
     const email = String(person.email).toLowerCase();
@@ -90,8 +106,18 @@ export function AuthProvider({ children }) {
     ? { uid: `view-as:${viewAs.email}`, email: viewAs.email, displayName: viewAs.name, emailVerified: true }
     : user;
 
+  if (deleting) {
+    return (
+      <View className="flex-1 items-center justify-center bg-paper px-8">
+        <ActivityIndicator />
+        <Text className="font-display text-xl text-ink mt-4 mb-1">Deleting your account...</Text>
+        <Text className="font-body text-sm text-muted-text text-center">This takes a few seconds. Please keep this page open.</Text>
+      </View>
+    );
+  }
+
   return (
-    <AuthContext.Provider value={{ user: shownUser, realUser: user, viewAs, startViewAs, stopViewAs, allowed, initializing, slowInit }}>
+    <AuthContext.Provider value={{ user: shownUser, realUser: user, viewAs, startViewAs, stopViewAs, deleteAccount, allowed, initializing, slowInit }}>
       {children}
     </AuthContext.Provider>
   );

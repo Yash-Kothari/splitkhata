@@ -779,6 +779,51 @@ export function checkMemberRemoval(entries, memberDocs, email) {
   return { name, openLines, onEntries: (entries || []).some((e) => namesOnEntry(e, keys).has(lower)) };
 }
 
+// Who the Add Entry form starts with as the payer: what was picked, else - in the household app, where one person keeps the
+// books for a stretch of entries - whoever paid the last entry, else the person using this device. Everyone in the shared
+// edition is a different person on their own phone, so there it starts with you, not with whoever added something last.
+export function defaultPayer({ choice, lastPayer, deviceName, members, entryPayer = null, shared = false }) {
+  const order = shared ? [choice, deviceName, lastPayer] : [choice, lastPayer, deviceName];
+  return order.find((p) => p && ((members || []).includes(p) || p === entryPayer)) || (members || [])[0];
+}
+
+// --- Shared edition: deleting your own account ----------------------------------------------------
+// A group you own with nobody else in it simply goes with you. Every other group, and every one-to-one tab, needs you
+// settled up first (the same rule as leaving), and a group you own with other people in it has to be dealt with first.
+const othersIn = (group, email) => (group.memberEmails || []).map((e) => String(e).toLowerCase()).filter((e) => e !== email);
+const ownsAlone = (group, uid, email) => group.kind !== 'direct' && group.ownerUid === uid && othersIn(group, email).length === 0;
+
+// The groups whose balance has to be looked up on the server before the account can go.
+export function groupsToCheckForDeletion(groups, uid, email) {
+  const me = String(email || '').toLowerCase();
+  return (groups || []).filter((g) => !ownsAlone(g, uid, me) && !(g.kind !== 'direct' && g.ownerUid === uid));
+}
+
+// What happens to each group, and what is in the way. `checks[groupId]` is checkMemberRemoval's answer for you in that group.
+export function accountDeletionPlan(groups, uid, email, checks = {}) {
+  const me = String(email || '').toLowerCase();
+  const blockers = [];
+  const toDelete = [];
+  const toLeave = [];
+  const toKeep = []; // one-to-one tabs stay, for the other person
+  for (const g of groups || []) {
+    if (g.kind !== 'direct' && g.ownerUid === uid) {
+      const others = othersIn(g, me).length;
+      if (others === 0) toDelete.push(g.id);
+      else blockers.push({ groupId: g.id, text: `You started "${g.name}" and ${others === 1 ? '1 other person is' : `${others} other people are`} still in it. Delete the group, or remove them, first.` });
+      continue;
+    }
+    const open = checks[g.id]?.openLines || [];
+    if (open.length) {
+      const where = g.kind === 'direct' ? 'Your one-to-one tab' : `"${g.name}"`;
+      blockers.push({ groupId: g.id, text: `${where} is not settled up:\n${describeSettlements(open)}` });
+      continue;
+    }
+    (g.kind === 'direct' ? toKeep : toLeave).push(g.id);
+  }
+  return { blockers, toDelete, toLeave, toKeep };
+}
+
 // "Bob owes Alice ₹250.00", one per line.
 export function describeSettlements(lines) {
   return lines.map((l) => `${l.debtor} owes ${l.creditor} ${formatCurrency(l.amount)}`).join('\n');
