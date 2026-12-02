@@ -37,7 +37,7 @@ function Summary({ owedToMe, iOwe, net }) {
   );
 }
 
-function PersonRow({ person, directId, onSettle, onAddExpense, directReady }) {
+function PersonRow({ person, directId, onSettle, onAddExpense, onOpenPlace, directReady }) {
   const [open, setOpen] = useState(false);
   const [settling, setSettling] = useState(false);
   const [amount, setAmount] = useState('');
@@ -100,12 +100,12 @@ function PersonRow({ person, directId, onSettle, onAddExpense, directReady }) {
       {open ? (
         <View className="px-3.5 pb-3 pt-1 border-t border-ink/10">
           {person.perGroup.map((g) => (
-            <View key={g.groupId} className="flex-row justify-between py-1" style={{ gap: 12 }}>
-              <Text className="font-body text-xs text-muted-text flex-1" numberOfLines={1}>{g.kind === 'direct' ? 'Directly' : g.groupName}</Text>
+            <Pressable key={g.groupId} onPress={() => onOpenPlace(person, g)} className="flex-row items-center justify-between py-1.5" style={{ gap: 12 }}>
+              <Text className="font-body-semibold text-xs text-ledger-green flex-1" numberOfLines={1}>{g.kind === 'direct' ? 'Directly' : g.groupName} ›</Text>
               <Text className={`font-mono-medium text-xs ${g.net === 0 ? 'text-muted-text' : g.net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
                 {g.net === 0 ? 'settled' : g.net > 0 ? `owes you ${formatCurrency(g.net)}` : `you owe ${formatCurrency(-g.net)}`}
               </Text>
-            </View>
+            </Pressable>
           ))}
 
           {settling ? (
@@ -151,7 +151,7 @@ function PersonRow({ person, directId, onSettle, onAddExpense, directReady }) {
                 </Pressable>
               ) : null}
               <Pressable onPress={() => onAddExpense(person)} className="px-3.5 py-2 rounded-lg border border-ink/15">
-                <Text className="font-body-semibold text-xs text-ink">{directReady ? 'Add Expense' : 'Add Expense Together'}</Text>
+                <Text className="font-body-semibold text-xs text-ink">{directReady ? 'View & Add Expenses' : 'Add Expense'}</Text>
               </Pressable>
             </View>
           )}
@@ -231,6 +231,13 @@ function PersonalScreen() {
     }
   }
 
+  // A line under a person: the one-to-one tab with them, or the group, opened to see and edit its entries.
+  async function handleOpenPlace(person, place) {
+    if (place.kind === 'direct') return handleAddExpense(person);
+    selectGroup(place.groupId);
+    router.push('/groups');
+  }
+
   // The payment is entered in the groups it pays off (planPersonalSettlement), so each group's balance
   // changes with it and the same debt can't be settled a second time there.
   async function handleSettle(person, amount, date, note) {
@@ -282,6 +289,7 @@ function PersonalScreen() {
                     directId={directGroupId(me, p.email)}
                     onSettle={handleSettle}
                     onAddExpense={handleAddExpense}
+                    onOpenPlace={handleOpenPlace}
                     directReady={(groups || []).some((g) => g.id === directGroupId(me, p.email))}
                   />
                 ))
