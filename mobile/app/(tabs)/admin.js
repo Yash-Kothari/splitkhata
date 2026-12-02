@@ -275,6 +275,7 @@ function AdminScreen() {
                 <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>
                   {deviceNames[d.email] || people.find((p) => p.email === d.email)?.name || d.email}
                 </Text>
+                <Text className="font-body text-2xs text-muted-text">{d.email}</Text>
                 {d.label ? <Text className="font-body text-xs text-ink">{d.label}</Text> : null}
                 <DeviceDetails device={d} nowMs={now} />
               </View>
