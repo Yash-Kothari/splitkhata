@@ -514,7 +514,7 @@ local testing predicted.
   "everything inside".
 - Firestore gotcha: a listener inside a group started before the server has the group doc is rejected and dropped
   for good - wait for `pending` to clear (see `subscribeToMyGroups`, `usePersonalBalances`).
-- People are identified across groups by **email**; the shared edition's entries store the member's **Gmail** (the admin app's store names), so two people
+- People are identified across groups by **email**; the shared edition's entries store the member's **Gmail** (the admin app's store names). A person's name is their account's profile (`profiles/{gmail}`), not part of any group, so two people
   in a group may share a name; they are then shown with the start of their Gmail (`memberLabels`).
 - The Personal tab and a group's own screen must never disagree: both use `computeSettlements` with `keepOrder`,
   and a Personal-tab payment is saved inside the groups it pays off (`planPersonalSettlement`), never only in the

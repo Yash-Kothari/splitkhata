@@ -6,7 +6,7 @@ rules_version = '2';
 // (kind 'group') or a hidden two-person ledger between two people (kind 'direct', id
 // direct~<emailA>~<emailB>, emails sorted). Membership is a list of lowercase verified emails on the
 // group document, so someone can be added before they have ever signed in. Anything not matched
-// below is denied. One exception, for the app's owner: an account listed in `admins` (a record added
+// below is denied. Accounts' names live in `profiles`, outside any group. One exception, for the app's owner: an account listed in `admins` (a record added
 // by hand in the Firebase console, never by the app) may READ every group, and write nothing extra.
 // (The admin app's firestore.rules is a different file for a different project.)
 service cloud.firestore {
@@ -47,6 +47,21 @@ service cloud.firestore {
     // You can look up whether you are listed, and nothing else: nobody can read the list or add to it from the app.
     match /admins/{email} {
       allow get: if signedIn() && email == myEmail();
+    }
+
+    // One profile per account, keyed by its lowercase Gmail: the name everyone sees that person under, in every group.
+    // Only the account itself writes it. Anyone signed in can look a profile up by Gmail (that is how the people in
+    // your groups get their names), and nobody can list them. It holds a first name and nothing else.
+    match /profiles/{email} {
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && email == myEmail()
+        && request.resource.data.keys().hasOnly(['name', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['name', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 40;
+      allow delete: if signedIn() && email == myEmail();
     }
 
     match /groups/{gid} {

@@ -13,6 +13,7 @@ import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
 import DateField from '../../components/DateField';
+import MyName from '../../components/MyName';
 
 const label = 'font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1';
 const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper h-11';
@@ -328,6 +329,7 @@ function PersonalScreen() {
                 </Pressable>
               </View>
             </Card>
+            <MyName />
             {/* Also here: someone already signed in does not see the sign-in screen again. */}
             <Text className="font-body text-2xs text-muted-text text-center px-4">{OWNER_ACCESS_NOTICE}</Text>
           </View>

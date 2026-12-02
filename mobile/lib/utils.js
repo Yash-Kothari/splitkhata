@@ -558,6 +558,17 @@ export function planPersonalSettlement(person, amount, directId) {
   return [...record].filter(([, paise]) => paise).map(([groupId, paise]) => ({ groupId, amount: Math.abs(paise) / 100, theyPaid: paise > 0 }));
 }
 
+// Member records name nobody: a person's name is their account's profile (profiles/{gmail}). This puts the two together.
+// names: Map of lowercase Gmail -> that account's profile name, or null when the account has no profile yet (not signed in
+// yet), who then show as the placeholder name and `provisional`.
+export function applyProfileNames(memberDocs, names) {
+  return (memberDocs || []).map((m) => {
+    const email = String(m.email || m.id || '').toLowerCase();
+    const name = names.get(email);
+    return { ...m, email, name: name || provisionalName(email), provisional: !name };
+  });
+}
+
 // How each person in a group is shown, by lowercase Gmail. People are told apart by Gmail everywhere, so two can share a
 // name; where they do, the start of their Gmail follows it: "Yash (yash.work)". Without a name, the placeholder one.
 // memberDocs: [{ name?, email?, id? }].

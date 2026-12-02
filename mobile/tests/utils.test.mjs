@@ -4322,6 +4322,7 @@ import {
   computePersonalBalances as personalBalances,
   planPersonalSettlement as planSettlement,
   memberLabels,
+  applyProfileNames,
   memberNameForEmail as nameForEmail,
   groupDisplayName as displayNameForGroup,
   directGroupId as directIdFor,
@@ -4489,6 +4490,15 @@ test('the admin ledgers keep matching by amount and their exact zero', () => {
   const halfPaisa = [even(100.01, ASHA), { amount: 50, payer: BO, owedBy: ASHA, split: true, splitType: 'settlement', ledger: 'household' }];
   assert.equal(computeBalance(halfPaisa, 'household', [ASHA, BO]).status, 'owes');
   assert.equal(computeBalance(halfPaisa, 'household', [ASHA, BO], 'amount', { keepOrder: true }).status, 'settled');
+});
+
+test('a person\'s name comes from their account profile; someone who has not signed in yet is a placeholder', () => {
+  const docs = [{ id: 'a@gmail.com', email: 'a@gmail.com' }, { id: 'new.person@gmail.com', email: 'New.Person@gmail.com', name: 'Old Stored Name', provisional: false }];
+  const out = applyProfileNames(docs, new Map([['a@gmail.com', 'Asha'], ['new.person@gmail.com', null]]));
+  assert.deepEqual(out.map((m) => [m.email, m.name, m.provisional]), [['a@gmail.com', 'Asha', false], ['new.person@gmail.com', provisionalName('new.person@gmail.com'), true]]);
+  // A name saved on the record itself is no longer what is shown.
+  assert.notEqual(out[1].name, 'Old Stored Name');
+  assert.deepEqual(applyProfileNames(null, new Map()), []);
 });
 
 test('two people can share a name: they are told apart by the start of their Gmail', () => {

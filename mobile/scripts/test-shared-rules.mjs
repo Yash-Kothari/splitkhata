@@ -161,6 +161,32 @@ await allowed('the deleted group is gone from the owner\'s list', async () => {
   if (snap.docs.some((d) => d.id === 'old')) throw new Error('still listed');
 });
 
+console.log('Profiles (one name per account)');
+await allowed('alice creates her own profile', () => setDoc(doc(A.db, 'profiles', A.email), { name: 'Alice', updatedAt: new Date() }));
+await allowed('alice renames herself', () => setDoc(doc(A.db, 'profiles', A.email), { name: 'Alice K', updatedAt: new Date() }));
+await denied('bob cannot write alice\'s profile', () => setDoc(doc(B.db, 'profiles', A.email), { name: 'Not Alice', updatedAt: new Date() }));
+await denied('bob cannot change alice\'s profile', () => updateDoc(doc(B.db, 'profiles', A.email), { name: 'Not Alice' }));
+await denied('bob cannot delete alice\'s profile', () => deleteDoc(doc(B.db, 'profiles', A.email)));
+await allowed('bob looks up alice\'s profile by Gmail', async () => {
+  const snap = await getDoc(doc(B.db, 'profiles', A.email));
+  if (snap.data().name !== 'Alice K') throw new Error('wrong name');
+});
+await denied('profiles cannot be listed', () => getDocs(collection(B.db, 'profiles')));
+await denied('a profile needs a name', () => setDoc(doc(B.db, 'profiles', B.email), { updatedAt: new Date() }));
+await denied('a profile name cannot be empty', () => setDoc(doc(B.db, 'profiles', B.email), { name: '', updatedAt: new Date() }));
+await denied('a profile name cannot be huge', () => setDoc(doc(B.db, 'profiles', B.email), { name: 'x'.repeat(41), updatedAt: new Date() }));
+await denied('a profile cannot hold anything else', () => setDoc(doc(B.db, 'profiles', B.email), { name: 'Bob', updatedAt: new Date(), phone: '1' }));
+await denied('a profile name must be text', () => setDoc(doc(B.db, 'profiles', B.email), { name: 5, updatedAt: new Date() }));
+await denied('signed-out lookups are refused', async () => {
+  const res = await fetch(`http://127.0.0.1:${FS_PORT}/v1/projects/demo-shared/databases/(default)/documents/profiles/${A.email}`);
+  if (res.status !== 403) throw Object.assign(new Error('open'), { code: 'open' });
+  throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+});
+await denied('an unverified email cannot write a profile', () => setDoc(doc(U.db, 'profiles', U.email), { name: 'Eve', updatedAt: new Date() }));
+await allowed('bob creates his own profile', () => setDoc(doc(B.db, 'profiles', B.email), { name: 'Bob', updatedAt: new Date() }));
+await allowed('alice deletes her own profile', () => deleteDoc(doc(A.db, 'profiles', A.email)));
+await allowed('alice makes it again', () => setDoc(doc(A.db, 'profiles', A.email), { name: 'Alice', updatedAt: new Date() }));
+
 console.log('The admin (read only)');
 const admin = await login('olive', 'olive@example.com');
 const fakeAdmin = await login('mallory', 'mallory@example.com', { verified: false });

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly } from './firebase';
+import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile } from './firebase';
+import { reportError } from './errorReporting';
 import { IS_SHARED_EDITION } from './edition';
 
 const AuthContext = createContext({ user: null, realUser: null, viewAs: null, startViewAs: (_person) => {}, stopViewAs: () => {}, allowed: false, initializing: true, slowInit: false });
@@ -35,8 +36,25 @@ export function AuthProvider({ children }) {
       setViewAs(null);
       setUser(u);
       setInitializing(false);
+      if (IS_SHARED_EDITION && u) makeProfile(u, 0);
     });
-    return unsubscribe;
+    // Shared edition: your name (shown to everyone you share with) starts as your Google first name. Offline, it is
+    // tried again a little later.
+    const timers = new Set();
+    function makeProfile(u, attempt) {
+      ensureOwnProfile(u).catch((err) => {
+        if (attempt >= 4) return reportError(err, 'Could not save your name');
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          makeProfile(u, attempt + 1);
+        }, 10000);
+        timers.add(timer);
+      });
+    }
+    return () => {
+      unsubscribe();
+      timers.forEach(clearTimeout);
+    };
   }, []);
 
   useEffect(() => {

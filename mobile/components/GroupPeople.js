@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
-import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, renameOwnName, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
+import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, setOwnName, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
 import { describeSettlements, exampleEmail, memberLabels } from '../lib/utils';
 import { useAuth } from '../lib/AuthContext';
 import { useGroup } from '../lib/GroupContext';
@@ -119,7 +119,7 @@ export default function GroupPeople({ onClosed = null }) {
   async function handleRenamePerson() {
     setSavingName(true);
     try {
-      await renameOwnName(me, renaming.name);
+      await setOwnName(me, renaming.name);
       setRenaming(null);
     } catch (err) {
       notify('Could Not Rename', err?.message || 'Something went wrong.');
@@ -170,7 +170,7 @@ export default function GroupPeople({ onClosed = null }) {
               </Pressable>
             </View>
             <Text className="font-body text-2xs text-muted-text mt-1.5">
-              Changes your name on every entry in this group. Your name in other groups stays as it is.
+              Your name is one for your whole account: this changes it everywhere, in every group and one-to-one tab.
             </Text>
           </View>
         ) : null}

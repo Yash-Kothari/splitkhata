@@ -34,10 +34,12 @@ fails if that changes.
 - `groups/{id}` = `{ ownerUid, memberEmails: [lowercase emails], name, kind: 'group' | 'direct', createdAt }`.
   A `direct` group is the hidden two-person ledger behind "you and Raj"; its id is `direct~<emailA>~<emailB>`
   (emails sorted), which the rules enforce so nobody can squat on or duplicate someone else's.
-- `groups/{id}/members/{email}` = `{ name, email, provisional? }` - the person records, keyed by lowercase email.
+- `groups/{id}/members/{email}` = `{ email, createdAt }` - the person records, keyed by lowercase email. They hold no name.
   **Entries, splits and balances identify a person by that Gmail** (`payer`, `owedBy`, `splitAmong`, `splitShares`
   all hold Gmails), and the balance engine, which works on any label, is shared with the admin app. A name is only
   looked up to be shown (`PeopleContext`: `label(key)`, `personOptions`), so changing one never touches an entry.
+- `profiles/{email}` = `{ name, updatedAt }` - one per account, keyed by lowercase Gmail: the name that person goes by everywhere.
+  Only that account writes it; anyone signed in can look one up by Gmail; nobody can list them.
 - `groups/{id}/expenses`, `categories`, `settings`, ... - the same collections the admin app uses, under the group.
 - A new group or one-to-one tab gets its own copy of the shared edition's `DEFAULT_CATEGORIES` (`lib/utils.js`) when
   first opened; members then change it in Settings. Editing the defaults never changes a group that already has them.
@@ -82,16 +84,17 @@ the app still numbers the second "Raj" ("Raj 2") when a name is set automaticall
 
 ## Who people are
 
-Nobody types a name for someone else. Adding a person (to a group, or by "Split with someone") takes their Gmail only:
+Nobody types a name for someone else. Adding a person (to a group, or by "Split with someone") takes their Gmail only.
+A name belongs to the **account**, not to a group:
 
-- Until they sign in, their person record carries `provisional: true` and the first part of their email as its name,
-  shown as "Invited".
-- The first time they open the app (`claimOwnName`, run from `GroupContext`), their Google first name replaces it in every
-  group they were added to. Only their person record changes: entries name them by Gmail, so none is touched. Two
-  people may share a name; they are shown as "Yash (yash.work)" (`memberLabels`). A record that is not provisional is never touched, so
-  a name someone chose stays. It does not run while the owner is viewing as someone else.
-- Everyone can change **their own** name in a group (`renameOwnName`, "Change Name" on their row); their name in other
-  groups is separate. Nobody can rename someone else. A name another person has is allowed.
+- The first time someone signs in, their profile is made from their Google first name (`ensureOwnProfile`, run from
+  `AuthContext`). They change it in one place: the **Your Name** card on the Personal tab (or "Change Name" on their own
+  row in a group's people list); `setOwnName` changes it for every group and one-to-one tab at once. Nobody can rename someone else.
+- A person who has not signed in has no profile yet, so they show as the first part of their email, marked "Invited". Their
+  real name appears the moment they sign in, with no step in any group.
+- Group records name nobody. `subscribeToMemberProfiles` (firebase.js) joins each record with that Gmail's profile
+  (`applyProfileNames`), one listener per Gmail however many groups name them, and everything downstream just sees names.
+- Two people may share a name; they are shown as "Yash (yash.work)" (`memberLabels`).
 - Entries made before this (which saved names) are not understood: the shared database was emptied before it went live.
 - A payment (Settle Up) is an entry like any other and shows in the group's passbook, so it can be edited or deleted
   there. The shared edition has no Payments tab.

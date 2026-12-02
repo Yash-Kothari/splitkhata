@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { subscribeToMyGroups, subscribeToAdmin, setTenant, deleteGroup, claimOwnName } from './firebase';
+import { subscribeToMyGroups, subscribeToAdmin, setTenant, deleteGroup } from './firebase';
 import { useAuth } from './AuthContext';
 import { IS_SHARED_EDITION } from './edition';
 import { reportError } from './errorReporting';
@@ -46,42 +46,6 @@ export function GroupProvider({ children }) {
   useEffect(() => {
     setGroupId(null);
   }, [email]);
-
-  // Someone added to a group before they signed in is listed by their email; the first time they open the app, their
-  // Google first name takes its place in every such group. Tried once per group per visit, and only when the server has
-  // the group.
-  const claimedRef = useRef(new Set());
-  const retryTimers = useRef(new Set());
-  useEffect(() => {
-    const timers = retryTimers.current;
-    return () => timers.forEach(clearTimeout);
-  }, []);
-  useEffect(() => {
-    // Never while the owner is looking at the app as someone else: that is read only, and it is not their name to set.
-    if (!email || !user || viewAs || loaded.email !== email) return;
-    const claim = (id, attempt) =>
-      claimOwnName(id, user)
-        .then((result) => {
-          // A person just added sees the group before their own record is written: look again shortly.
-          if (result !== 'missing' || attempt >= 5) return;
-          const timer = setTimeout(() => {
-            retryTimers.current.delete(timer);
-            claim(id, attempt + 1);
-          }, 2000);
-          retryTimers.current.add(timer);
-        })
-        .catch((err) => {
-          // Refused: the group is gone (deleted, or you were removed), so there is nothing to update and no point asking again.
-          if (err?.code === 'permission-denied') return;
-          claimedRef.current.delete(id);
-          if (err?.code !== 'unavailable') reportError(err, 'Could not update your name');
-        });
-    for (const g of loaded.groups || []) {
-      if (g.unsaved || g.fromCache || claimedRef.current.has(g.id)) continue;
-      claimedRef.current.add(g.id);
-      claim(g.id, 0);
-    }
-  }, [email, user, viewAs, loaded]);
 
   const [deletingId, setDeletingId] = useState(null);
   const mine = loaded.email === email && email ? loaded.groups : null;
