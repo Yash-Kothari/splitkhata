@@ -87,7 +87,7 @@ test('installing saves every tab file of the build, including ones nobody has op
   sw.net.files = build('v1');
   await sw.fire('install');
   for (const name of ['entry-v1', 'travel-v1', 'travel-extra-v1', 'cards-v1']) assert.ok(sw.saved().includes(js(name)), `${name} saved`);
-  assert.ok(sw.saved().includes(SCOPE), 'and the page itself');
+  assert.ok(sw.saved().some((url) => url === SCOPE), 'and the page itself');
 });
 
 test('a later launch that opens only the first screen keeps every other tab (it used to delete them)', async () => {

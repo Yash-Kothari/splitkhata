@@ -6,6 +6,10 @@ on:
     # A pull request already runs this; Dependabot branches would run it twice.
     branches-ignore: [main, 'dependabot/**']
 
+# The checks only read the code.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
