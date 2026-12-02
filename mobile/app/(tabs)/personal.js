@@ -8,6 +8,7 @@ import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { createGroup, addExpensesToGroups } from '../../lib/firebase';
 import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave, googleFirstName, provisionalName, exampleEmail } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
+import { navOrigin } from '../../lib/navOrigin';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
@@ -99,12 +100,16 @@ function PersonRow({ person, directId, invited, onSettle, onAddExpense, onOpenPl
 
       {open ? (
         <View className="px-3.5 pb-3 pt-1 border-t border-ink/10">
+          <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mt-2 mb-1.5">Where it adds up</Text>
           {person.perGroup.map((g) => (
-            <Pressable key={g.groupId} onPress={() => onOpenPlace(person, g)} className="flex-row items-center justify-between py-1.5" style={{ gap: 12 }}>
-              <Text className="font-body-semibold text-xs text-ledger-green flex-1" numberOfLines={1}>{g.kind === 'direct' ? 'Directly' : g.groupName} ›</Text>
-              <Text className={`font-mono-medium text-xs ${g.net === 0 ? 'text-muted-text' : g.net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
-                {g.net === 0 ? 'settled' : g.net > 0 ? `owes you ${formatCurrency(g.net)}` : `you owe ${formatCurrency(-g.net)}`}
-              </Text>
+            <Pressable key={g.groupId} onPress={() => onOpenPlace(person, g)} className="flex-row items-center rounded-lg border border-ink/10 px-3 py-2 mb-1.5" style={{ gap: 12 }}>
+              <View className="flex-1 min-w-0">
+                <Text className="font-body-semibold text-xs text-ink" numberOfLines={1}>{g.kind === 'direct' ? 'Directly' : g.groupName}</Text>
+                <Text className={`font-mono-medium text-xs mt-0.5 ${g.net === 0 ? 'text-muted-text' : g.net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
+                  {g.net === 0 ? 'settled' : g.net > 0 ? `owes you ${formatCurrency(g.net)}` : `you owe ${formatCurrency(-g.net)}`}
+                </Text>
+              </View>
+              <Text className="font-body-semibold text-base text-muted-text">›</Text>
             </Pressable>
           ))}
 
@@ -205,6 +210,7 @@ function PersonalScreen() {
       notify('Not Synced Yet', 'It is saved on this device. You can open it once it reaches the server - check your connection.');
       return;
     }
+    navOrigin.directFrom = 'personal';
     selectGroup(id);
     router.push('/groups');
   }

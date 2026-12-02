@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { createGroup, subscribeToMembers, ensureOwnMemberDoc, isReadOnly } from '../../lib/firebase';
-import { groupDisplayName, waitForSave, googleFirstName, EXAMPLE_GROUP } from '../../lib/utils';
+import { groupDisplayName, waitForSave, googleFirstName, formatCurrency, EXAMPLE_GROUP } from '../../lib/utils';
+import { usePersonalBalances } from '../../lib/usePersonalBalances';
+import { navOrigin } from '../../lib/navOrigin';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -51,11 +53,11 @@ function GroupHeader() {
         <Pressable
           onPress={() => {
             selectGroup(null);
-            if (isDirect) router.push('/personal');
+            if (isDirect && navOrigin.directFrom === 'personal') router.push('/personal');
           }}
           hitSlop={8}
         >
-          <Text className="font-body-semibold text-xs text-ledger-green">{isDirect ? '← Personal' : '← All groups'}</Text>
+          <Text className="font-body-semibold text-xs text-ledger-green">{isDirect && navOrigin.directFrom === 'personal' ? '← Personal' : '← All groups'}</Text>
         </Pressable>
         <Pressable onPress={() => setShowPeople((v) => !v)} hitSlop={8}>
           <Text className="font-body-semibold text-xs text-ledger-green">
@@ -82,6 +84,10 @@ function GroupList() {
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const shared = (groups || []).filter((g) => g.kind === 'group');
+  // The hidden one-to-one ledgers (what Personal > Add Expense opens), listed here too, with who and how much.
+  const me = String(user?.email || '').toLowerCase();
+  const direct = useMemo(() => (groups || []).filter((g) => g.kind === 'direct'), [groups]);
+  const { people, groupData } = usePersonalBalances(groups === null ? null : direct, me);
 
   async function handleCreate() {
     if (!name.trim()) return;
@@ -144,6 +150,37 @@ function GroupList() {
                 ))
               )}
             </Card>
+
+            {direct.length ? (
+              <Card className="px-4 py-4">
+                <Text className="font-display text-lg text-ink mb-1">Directly with People</Text>
+                <Text className="font-body text-xs text-muted-text mb-3">Expenses you share one-to-one, outside any group.</Text>
+                {direct.map((g) => {
+                  const person = people.find((p) => p.perGroup.some((x) => x.groupId === g.id));
+                  const net = person?.perGroup.find((x) => x.groupId === g.id)?.net ?? 0;
+                  const name = person?.name || groupDisplayName(g, me, groupData[g.id]?.memberDocs);
+                  return (
+                    <Pressable
+                      key={g.id}
+                      onPress={() => {
+                        navOrigin.directFrom = 'groups';
+                        selectGroup(g.id);
+                      }}
+                      disabled={g.unsaved}
+                      className="flex-row items-center justify-between rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2 disabled:opacity-50"
+                    >
+                      <View className="flex-1 min-w-0">
+                        <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>You & {name}</Text>
+                        <Text className={`font-mono-medium text-2xs mt-0.5 ${g.unsaved || net === 0 ? 'text-muted-text' : net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
+                          {g.unsaved ? 'Waiting to sync' : net === 0 ? 'settled up' : net > 0 ? `${name} owes you ${formatCurrency(net)}` : `you owe ${name} ${formatCurrency(-net)}`}
+                        </Text>
+                      </View>
+                      <Text className="font-body-semibold text-ledger-green">›</Text>
+                    </Pressable>
+                  );
+                })}
+              </Card>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
