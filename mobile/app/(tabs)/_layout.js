@@ -242,7 +242,15 @@ export default function TabsLayout() {
           />
           <Tabs.Screen
             name="admin"
-            options={{ href: isAdmin && !viewAs ? undefined : null, title: 'Admin', tabBarIcon: ({ focused }) => <TabIcon emoji="🛡️" focused={focused} /> }}
+            // While "am I the admin?" is still being answered (isAdmin null) the route has to stay reachable, or reloading
+            // /admin lands on the first tab instead; the screen itself sends anyone who is not the admin away. The tab
+            // button shows only for the admin.
+            options={{
+              // (Expo Router refuses `href` and `tabBarButton` together, so each case sets just one.)
+              ...(isAdmin === false || viewAs ? { href: null } : isAdmin ? {} : { tabBarButton: () => null }),
+              title: 'Admin',
+              tabBarIcon: ({ focused }) => <TabIcon emoji="🛡️" focused={focused} />,
+            }}
           />
           <Tabs.Screen
             name="payments"
