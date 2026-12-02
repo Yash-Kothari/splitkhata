@@ -120,6 +120,37 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
 - Amounts of ₹100 and up are shown without paise on this tab (`formatRupeesRounded`); editors keep them.
 - The Ask button is hidden here, since it only answers questions about the ledgers.
 
+## The wider picture
+
+- **Money Flow** (Health): pay, spending, instalment, fund buying less redemptions and what is left, per month for this or
+  last financial year, with a 12-month savings-rate line (`lib/moneyFlow.js`). Today's pay is used for every month.
+- **Year in Review** (Insights) and the **capital gains CSV**, one line per purchase lot (`lib/gainsReport.js`). Capital
+  Gains, Annual figures and Money Flow can show this or last financial year.
+- **Advance tax:** from ₹10,000 of estimated tax on gains booked, Needs Attention names the next instalment date.
+- **Fair comparisons** (`lib/fairBenchmark.js`): Indian equity funds are set against Nifty Smallcap 250, Midcap 150,
+  Nifty 500, Pharma or the portfolio's benchmark. Their NAVs are fetched and stored like a fund's.
+- **Risk** (`lib/risk.js`): worst fall, worst month and yearly swing over the last year, from daily gains so money in or
+  out does not count. The worst fall also shows in the headline.
+- **Money Calendar** (Plan, `lib/moneyCalendar.js`): 90 days of premiums, card bills, maturities (optional on FD and PPF
+  entries), goal and tax dates and unit changes, then instalments and SIPs.
+- **Tab count:** Needs Attention's number shows on the Portfolio tab. `PortfolioBadgeLoader` loads the engine a few
+  seconds after the app opens; it only reads.
+- **Words** such as XIRR and exit load can be tapped for one line (`PortfolioExplain`).
+- **Hide Amounts at start** is a per-device choice in Settings → Portfolio → Import & Export.
+- **Net worth by type:** months saved from now on keep their make-up (`p` on each month record); earlier months do not.
+
+## Finding things on a phone
+
+- The section bar stays in view while scrolling (`stickyHeaderIndices`).
+- **Funds** can be sorted by value, today or return (remembered per device); holdings under 1% fold into one line when a
+  group has two or more; estimated units are noted once per group. **Preview a Sale** on a row opens Sell Preview first on
+  Plan with that fund picked (it is otherwise folded).
+- **Portfolio Value** starts open and has a **Gain** view (value less money put in).
+- **Annual Return** shows the strongest and weakest three until asked for all. On the headline, the Zerodha and Other Funds
+  rows show their yearly return (`computeReturns().byGroup`).
+- Needs Attention also raises life cover below need and a missing health policy (`lib/useCoverNeed.js`).
+- Cover above three times the need reads "Over 3×".
+
 ## Fund tags, losses and aimed SIPs
 
 - **Funds** rows use the short name (the full one shows on tapping). An Indian equity fund 1 point or more behind Nifty 50
@@ -269,7 +300,7 @@ All in Insights, from the transaction histories.
 
 All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as `portfolio/goals` and `portfolio/insurance`.
 
-- **Loan Prepayment Planner** (`lib/loan.js`): monthly interest on the balance. A loan entry in Net Worth may carry `emi` and
+- **Loan Prepayment** (`lib/loan.js`): monthly interest on the balance. A loan entry in Net Worth may carry `emi` and
   `interest`; with both, its balance comes down by the principal part each month and `monthly` is dropped.
 - **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. "Current SIPs" is the daily
   plan times 21.

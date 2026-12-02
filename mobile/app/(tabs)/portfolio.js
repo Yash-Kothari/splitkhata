@@ -39,6 +39,9 @@ import PortfolioGoals from '../../components/PortfolioGoals';
 import PortfolioInsurance from '../../components/PortfolioInsurance';
 import PortfolioHealth from '../../components/PortfolioHealth';
 import PortfolioAttention from '../../components/PortfolioAttention';
+import PortfolioRisk, { fundRisk } from '../../components/PortfolioRisk';
+import PortfolioYearReview from '../../components/PortfolioYearReview';
+import PortfolioCalendar from '../../components/PortfolioCalendar';
 import { fundDetails, taxClassOf, lockInMonthsOf, aimSips } from '../../lib/portfolioInsights';
 import { todayISO } from '../../lib/utils';
 import PortfolioSheet from '../../components/PortfolioSheet';
@@ -102,9 +105,12 @@ function PortfolioScreen() {
   const fold = !isWide;
   const [section, setSection] = useState('overview');
   const [trading, setTrading] = useState(false);
+  // The fund a sale preview was asked for from its row; it puts Sell Preview first on Plan until another section is picked.
+  const [saleFor, setSaleFor] = useState('');
   const scroller = useRef(null);
   // A line on Needs Attention opens another section, from its top.
   const showSection = (key) => {
+    setSaleFor('');
     setSection(key);
     scroller.current?.scrollTo({ y: 0, animated: false });
   };
@@ -126,6 +132,14 @@ function PortfolioScreen() {
     />
   );
 
+  const previewSaleOf = (key) => {
+    showSection('plan');
+    setSaleFor(key);
+  };
+
+  // The screen's blocks, one per child of the scroll view, so the section bar can stay in view.
+  let blocks;
+  let sticky;
   let body;
   // Until the remembered person has been read, show nothing but the spinner, so the tab never flashes the wrong view first.
   if (p.loading || !viewLoaded) {
@@ -160,17 +174,16 @@ function PortfolioScreen() {
     // What the cards need to look back at an earlier month.
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
     const coins = computeCrypto(p.cryptoDoc, { owner: p.view, today: todayISO() });
+    // Shown in the headline and on Insights.
+    const risk = fundRisk(p);
     const summary = (
-      <PortfolioSummary key="summary" portfolio={p.portfolio} view={p.view} crypto={coins} returns={p.returns} funds={p.viewFunds} ledgers={p.ledgers} benchmark={p.benchmark} />
+      <PortfolioSummary key="summary" risk={risk} portfolio={p.portfolio} view={p.view} crypto={coins} returns={p.returns} funds={p.viewFunds} ledgers={p.ledgers} benchmark={p.benchmark} />
     );
     const attention = (
       <PortfolioAttention
         key="attention"
         p={p}
         today={todayISO()}
-        taxClassFor={taxClassFor}
-        detailsFor={detailsFor}
-        lockInFor={lockInFor}
         onSection={showSection}
         onSettings={openSettings}
       />
@@ -190,6 +203,7 @@ function PortfolioScreen() {
         view={p.view}
         today={todayISO()}
         ready={p.allPriced && !p.backfill.running}
+        fundInfo={p.fundInfo}
         onEdit={() => openSettings('portfolioNetWorth')}
         collapsible={fold}
       />
@@ -208,6 +222,21 @@ function PortfolioScreen() {
     );
     // Today's SIP total split toward the asset targets, shown in Asset Mix and offered to SIP What-If.
     const aim = aimSips({ rows: p.portfolio.rows, funds: p.viewFunds, info: p.fundInfo, targets: p.targets, plan: p.viewSipPlan });
+    const sell = (
+      <PortfolioSellPreview
+        key={`sell:${p.view || 'all'}:${saleFor}`}
+        rows={p.portfolio.rows}
+        funds={p.funds}
+        ledgers={p.ledgers}
+        taxClassFor={taxClassFor}
+        detailsFor={detailsFor}
+        lockInFor={lockInFor}
+        slabPct={p.slabPct}
+        startKey={saleFor}
+        today={todayISO()}
+        collapsible={fold}
+      />
+    );
     const columns = {
       // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
       health: <PortfolioHealth p={p} today={todayISO()} wide={isWide} columns={Columns} onEdit={() => openSettings('portfolioHealth')} />,
@@ -219,7 +248,7 @@ function PortfolioScreen() {
       funds: (
         <Columns
           wide={isWide}
-          left={<PortfolioFundList portfolio={p.portfolio} view={p.view} returns={p.returns.funds} drawdowns={p.drawdowns} benchmarkTable={p.benchmarkTable} fundInfo={p.fundInfo} onTrade={() => setTrading(true)} />}
+          left={<PortfolioFundList portfolio={p.portfolio} view={p.view} returns={p.returns.funds} drawdowns={p.drawdowns} benchmarkTable={p.benchmarkTable} fundInfo={p.fundInfo} onTrade={() => setTrading(true)} ledgers={p.ledgers} onSale={previewSaleOf} />}
           right={<PortfolioBenchmark table={p.benchmarkTable} benchmark={p.benchmark} rows={p.portfolio.rows} navByCode={p.navByCode} collapsible={fold} />}
         />
       ),
@@ -229,6 +258,8 @@ function PortfolioScreen() {
           left={
             <>
               <PortfolioReturns returns={p.returns} collapsible={fold} />
+              <PortfolioRisk risk={risk} collapsible={fold} />
+              <PortfolioYearReview key={`year:${p.view || 'all'}`} p={p} owners={p.view ? [p.view] : p.owners} taxClassFor={taxClassFor} today={todayISO()} collapsible={fold} />
               <PortfolioIndexCompare key={`index:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} rows={p.portfolio.rows} benchmark={p.benchmark} collapsible={fold} />
               <PortfolioMovers key={`movers:${p.view || 'all'}`} rows={p.portfolio.rows} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
               <PortfolioPnlCalendar key={`calendar:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
@@ -250,6 +281,8 @@ function PortfolioScreen() {
           wide={isWide}
           left={
             <>
+              {saleFor ? sell : null}
+              <PortfolioCalendar p={p} today={todayISO()} taxClassFor={taxClassFor} detailsFor={detailsFor} lockInFor={lockInFor} collapsible={fold} />
               <PortfolioGains
                 funds={p.viewFunds}
                 owners={p.view ? [p.view] : p.owners}
@@ -280,18 +313,7 @@ function PortfolioScreen() {
                 today={todayISO()}
                 collapsible={fold}
               />
-              <PortfolioSellPreview
-                key={`sell:${p.view || 'all'}`}
-                rows={p.portfolio.rows}
-                funds={p.funds}
-                ledgers={p.ledgers}
-                taxClassFor={taxClassFor}
-                detailsFor={detailsFor}
-                lockInFor={lockInFor}
-                slabPct={p.slabPct}
-                today={todayISO()}
-                collapsible={fold}
-              />
+              {saleFor ? null : sell}
             </>
           }
           right={
@@ -323,24 +345,23 @@ function PortfolioScreen() {
         />
       ),
     };
-    body = (
-      <View>
-        {p.owners.length > 1 ? (
-          <View className="mb-3">
-            <PortfolioPeopleSwitch owners={p.owners} view={p.view} onChange={changeView} />
-          </View>
-        ) : null}
-        <PortfolioSectionNav sections={SECTIONS} active={section} onChange={setSection} />
-        {columns[section]}
-      </View>
-    );
+    blocks = [
+      <View key="people" className={p.owners.length > 1 ? 'mb-3' : ''}>
+        <PortfolioPeopleSwitch owners={p.owners} view={p.view} onChange={changeView} />
+      </View>,
+      <View key="nav" className="bg-paper pt-1">
+        <PortfolioSectionNav sections={SECTIONS} active={section} onChange={showSection} />
+      </View>,
+      <View key="section">{columns[section]}</View>,
+    ];
+    sticky = [1];
   }
 
   return (
     <View className="flex-1 bg-paper">
       <AppHeader badge="📈 Portfolio" />
-      <ScrollView ref={scroller} contentContainerStyle={{ paddingTop: 16, paddingBottom: 32, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
-        {body}
+      <ScrollView ref={scroller} stickyHeaderIndices={sticky} contentContainerStyle={{ paddingTop: 16, paddingBottom: 32, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
+        {blocks || body}
       </ScrollView>
       <PortfolioSheet visible={trading} onClose={() => setTrading(false)}>
         <PortfolioTradeForm funds={p.viewFunds} navByCode={p.navByCode} rows={p.portfolio.rows} soldKeys={p.portfolio.soldKeys} trades={p.viewTrades} onClose={() => setTrading(false)} />

@@ -39,7 +39,7 @@ const draftOf = (item) => ({
   emi: text(item.emi),
   holdings: (item.holdings || []).map((h) => ({ ...h, units: String(h.units) })),
 });
-const blank = (owner) => ({ id: null, kind: 'epf', name: '', owner, asOf: todayISO(), amount: '', monthly: '', grams: '', rate: '', paid: '', interest: '', emi: '', holdings: [] });
+const blank = (owner) => ({ id: null, kind: 'epf', name: '', owner, asOf: todayISO(), amount: '', monthly: '', grams: '', rate: '', paid: '', interest: '', emi: '', maturity: '', holdings: [] });
 
 // NPS: units per scheme from the CRA statement, each found by typing part of its name.
 function Holdings({ holdings, schemes, navs, onChange }) {
@@ -188,6 +188,9 @@ export default function PortfolioNetWorthEditor({ doc, rows, crypto = [], people
                   <Field title="Interest Rate (% a Year, Optional)" value={draft.interest} onChange={(interest) => set({ interest })} placeholder="7.9" />
                   <Text className="font-body text-2xs text-muted-text">With both, the balance comes down by itself and the Loan Planner can work.</Text>
                 </>
+              ) : null}
+              {draft.kind === 'fd' || draft.kind === 'ppf' ? (
+                <Field title="Matures On (Optional, YYYY-MM-DD)" value={draft.maturity || ''} onChange={(maturity) => set({ maturity })} numeric={false} placeholder="2028-03-31" />
               ) : null}
               {MONTHLY_KINDS.includes(draft.kind) && !(draft.kind === 'loan' && String(draft.emi || '').trim() && String(draft.interest || '').trim()) ? (
                 <Field

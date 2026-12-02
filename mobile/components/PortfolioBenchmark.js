@@ -130,8 +130,8 @@ export default function PortfolioBenchmark({ table, benchmark, rows = [], navByC
   return (
     <Card className="p-4 mb-4">
       <FoldHeader
-        title="Fund vs Nifty 50"
-        subtitle={benchmark?.name ? `Against ${benchmark.name}` : 'Returns over 1 month to 1 year'}
+        title="Fund vs Index"
+        subtitle="Each fund against its own kind of index"
         summary={hasBenchmark ? `Nifty 50 1Y ${fmt(table.benchmark['1Y'])}` : 'No benchmark yet'}
         collapsible={collapsible}
         open={isOpen}
@@ -165,7 +165,10 @@ export default function PortfolioBenchmark({ table, benchmark, rows = [], navByC
                 </View>
                 {table.table.map((r) => (
                   <View key={r.key} className="flex-row items-center py-1.5 border-b border-ink/10">
-                    <Text className="font-body text-sm text-ink px-1" style={{ width: NAME }} numberOfLines={1}>{r.short}</Text>
+                    <View className="px-1" style={{ width: NAME }}>
+                      <Text className="font-body text-sm text-ink" numberOfLines={1}>{r.short}</Text>
+                      <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>vs {r.index}</Text>
+                    </View>
                     {BENCHMARK_PERIODS.map(([label]) => (
                       <Cell key={label} ret={r.returns[label]} vs={r.vs[label]} />
                     ))}
@@ -175,7 +178,7 @@ export default function PortfolioBenchmark({ table, benchmark, rows = [], navByC
             </ScrollView>
             <Text className="font-body text-2xs text-muted-text mt-2">
               Scroll sideways for the 6-month and 1-year columns. NAV to NAV returns over each window, sorted by the 1-year gap to the index. A dash means the stored
-              history does not reach back that far. These are past returns, and funds of different types are not like for like (a liquid fund is not meant to beat the index).
+              history does not reach back that far. These are past returns, and each Indian equity fund is set against its category&apos;s index fund; for debt, gold and overseas funds the Nifty 50 gap is not a like-for-like comparison.
             </Text>
           </View>
         )

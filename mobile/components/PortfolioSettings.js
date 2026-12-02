@@ -1,4 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import PortfolioPills from './PortfolioPills';
+import { getJSON, setJSON } from '../lib/deviceStore';
+import { START_HIDDEN_KEY } from '../lib/PortfolioPrivacyContext';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import usePortfolio from '../lib/usePortfolio';
 import { exportHoldingsCsv } from '../lib/portfolioExport';
@@ -112,6 +115,32 @@ export function PortfolioSettingsHealth() {
   return p.loading ? <Spinner /> : <PortfolioHealthEditor doc={p.healthDoc} />;
 }
 
+// A choice kept on this device only, not shared with the household.
+function ThisDevice() {
+  const [startHidden, setStartHidden] = useState(null);
+  useEffect(() => {
+    let live = true;
+    getJSON(START_HIDDEN_KEY, false).then((v) => live && setStartHidden(Boolean(v)));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (startHidden == null) return null;
+  return (
+    <PortfolioShell variant="settings" title="On This Device" subtitle="Handy for a phone you open in public.">
+      <Text className="font-body text-sm text-ink">Portfolio opens with amounts hidden</Text>
+      <PortfolioPills
+        options={[[false, 'No'], [true, 'Yes']]}
+        value={startHidden}
+        onChange={(v) => {
+          setStartHidden(v);
+          setJSON(START_HIDDEN_KEY, v);
+        }}
+      />
+    </PortfolioShell>
+  );
+}
+
 export function PortfolioSettingsData() {
   const p = usePortfolio({ autoBackfill: false });
   const people = useMemo(() => importPeople(p.owners), [p.owners]);
@@ -125,6 +154,7 @@ export function PortfolioSettingsData() {
   const rows = p.portfolio.rows;
   return (
     <View className="gap-4">
+      <ThisDevice />
       <PortfolioImport
         funds={p.funds}
         existing={{ catalog: p.catalogDoc, overlap: p.overlapData, sip: p.sipDoc, state: p.stateDoc }}

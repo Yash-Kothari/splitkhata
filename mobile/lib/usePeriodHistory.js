@@ -27,7 +27,8 @@ const merge = (a = [], b = []) => [...new Map([...a, ...b])].sort((x, y) => (x[0
 // The history of one picked period ({ year, month }), or null while nothing is picked.
 export default function usePeriodHistory(period, { funds, ledgers, navByCode }) {
   const [fetched, setFetched] = useState({ key: null, navs: {}, failed: 0 });
-  const bounds = period ? periodBounds(period, todayISO()) : null;
+  // A period is a picked month or year, or a stretch given outright ({ from, to }).
+  const bounds = period ? (period.from ? period : periodBounds(period, todayISO())) : null;
   const from = bounds?.from || null;
   const to = bounds?.to || null;
 

@@ -17,6 +17,8 @@ import { FEATURES, IS_SHARED_EDITION, SHARED_APP_URL } from '../../lib/edition';
 import { isInstalledApp } from '../../lib/homeScreen';
 import StartupWait from '../../components/StartupWait';
 import WelcomeTips from '../../components/WelcomeTips';
+import PortfolioBadgeLoader from '../../components/PortfolioBadgeLoader';
+import { useAttentionCount } from '../../lib/attentionStore';
 
 // A plain color-change on the emoji (the old behavior) is subtle enough
 // that it wasn't reading as "this is the selected tab" - a filled pill
@@ -196,6 +198,7 @@ export default function TabsLayout() {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
   const insets = useSafeAreaInsets();
+  const attention = useAttentionCount();
 
   // index.js used to be the only sign-in check, so signing out (or
   // reloading a deep link like /cards while signed out) left you inside an
@@ -275,7 +278,14 @@ export default function TabsLayout() {
           />
           <Tabs.Screen
             name="portfolio"
-            options={{ href: FEATURES.portfolio ? undefined : null, title: 'Portfolio', tabBarIcon: ({ focused }) => <TabIcon emoji="📈" focused={focused} /> }}
+            options={{
+              href: FEATURES.portfolio ? undefined : null,
+              title: 'Portfolio',
+              tabBarIcon: ({ focused }) => <TabIcon emoji="📈" focused={focused} />,
+              // How many things Needs Attention lists; no number when there are none.
+              tabBarBadge: attention || undefined,
+              tabBarBadgeStyle: { backgroundColor: themeColor('stampRed', isDark), color: '#ffffff', fontSize: 10 },
+            }}
           />
           <Tabs.Screen
             name="shared"
@@ -288,6 +298,7 @@ export default function TabsLayout() {
             }}
           />
         </Tabs>
+        {FEATURES.portfolio ? <PortfolioBadgeLoader /> : null}
         {FEATURES.ai ? <AskQuestion /> : null}
         {IS_SHARED_EDITION ? <WelcomeTips /> : null}
       </View>

@@ -14,7 +14,7 @@ export default function PortfolioGoals({ doc, investments, sipPerDay, view, toda
   const behind = results.filter((g) => !g.onTrack).length;
   const sharing = results.filter((g) => g.useInvestments || g.useSips).length;
   return (
-    <FoldCard title="Goals" subtitle="Will the money be there in time?" summary={results.length ? (behind ? `${behind} behind` : 'All on track') : null} collapsible={collapsible}>
+    <FoldCard title="Goals" subtitle="Will the money be there in time?" summary={results.length ? (behind ? `${behind} behind` : 'All on track') : 'None set up yet'} collapsible={collapsible}>
       {!results.length ? <Note>Add a goal with an amount and a date.</Note> : null}
       {results.map((g) => (
         <View key={g.id} className="mb-3">

@@ -31,6 +31,13 @@ test('a premium two weeks away or nearer is urgent', () => {
   assert.match(item.text, /^Life \(Kruti\): .* due tomorrow/);
 });
 
+test('cover gaps are raised once the figures are known', () => {
+  const keys = (cover) => attentionItems({ today, money, cover }).map((i) => i.key);
+  assert.deepEqual(keys({ gap: 500, pct: 40, hasHealth: false }), ['life-cover', 'health-cover']);
+  assert.deepEqual(keys({ gap: 0, pct: 120, hasHealth: true }), []);
+  assert.deepEqual(keys(null), []);
+});
+
 test('asset mix is raised only from five points off target', () => {
   const mix = { classes: [{ label: 'Equity', pct: 78, target: 70 }, { label: 'Debt', pct: 16, target: 20 }, { label: 'Gold', pct: 6, target: null }] };
   assert.equal(attentionItems({ today, money, mix })[0].text, 'Asset mix is off your target: Equity 8 points over.');

@@ -13,6 +13,8 @@ const monthName = (m) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0,
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 const span = (months) => [Math.floor(months / 12) ? `${Math.floor(months / 12)} yr` : null, months % 12 || !months ? `${months % 12} mo` : null].filter(Boolean).join(' ');
 const pct = (n) => `${Math.round(n)}%`;
+// Cover many times the need reads as a mistake ("2895%"), so past three times it is just said to be more.
+const coverPct = (n) => (n > 300 ? 'Over 3×' : pct(n));
 
 function Action({ title, onPress }) {
   return (
@@ -46,7 +48,8 @@ export function HealthScorecard({ scores, months, who, onEdit, collapsible }) {
   const { money } = usePortfolioPrivacy();
   const show = (s, value) => {
     if (s.unit === 'rupees') return money(value);
-    return s.unit === 'months' ? `${value.toFixed(1)} months` : pct(value);
+    if (s.unit === 'months') return `${value.toFixed(1)} months`;
+    return s.key === 'lifeCover' ? coverPct(value) : pct(value);
   };
   const measured = scores.filter((s) => s.ok != null);
   const met = measured.filter((s) => s.ok).length;
@@ -56,7 +59,7 @@ export function HealthScorecard({ scores, months, who, onEdit, collapsible }) {
     .slice(-6)
     .reverse();
   const brief = (v) =>
-    [v.savingsRate != null ? `Saved ${pct(v.savingsRate)}` : null, v.emergencyMonths != null ? `Cover ${v.emergencyMonths.toFixed(1)} mo` : null, v.debtToAssets != null ? `Debt ${pct(v.debtToAssets)}` : null, v.lifeCover != null ? `Life ${pct(v.lifeCover)}` : null]
+    [v.savingsRate != null ? `Saved ${pct(v.savingsRate)}` : null, v.emergencyMonths != null ? `Cover ${v.emergencyMonths.toFixed(1)} mo` : null, v.debtToAssets != null ? `Debt ${pct(v.debtToAssets)}` : null, v.lifeCover != null ? `Life ${coverPct(v.lifeCover)}` : null]
       .filter(Boolean)
       .join(' · ');
   return (
@@ -165,7 +168,7 @@ export function Independence({ fi, additions, yearlySpend, monthsUsed, settings,
 export function CoverCheck({ cover, settings, collapsible }) {
   const { money } = usePortfolioPrivacy();
   return (
-    <FoldCard title="Cover Check" subtitle="Is the cover enough?" summary={cover ? `Life ${pct(cover.pct ?? 0)} of need` : null} collapsible={collapsible}>
+    <FoldCard title="Cover Check" subtitle="Is the cover enough?" summary={cover ? `Life ${coverPct(cover.pct ?? 0)} of need` : null} collapsible={collapsible}>
       {!cover ? (
         <Note>This needs at least one full month of Household entries.</Note>
       ) : (
@@ -265,7 +268,12 @@ export function PrepayOrInvest({ loans, settings, collapsible }) {
   const returnPct = rate ?? String(settings.returnPct);
   const r = loan ? prepayOrInvest({ balance: loan.owed, ratePct: loan.ratePct, emi: loan.emi, lump: num(lump), returnPct: num(returnPct), taxPct: settings.taxPct }) : null;
   return (
-    <FoldCard title="Prepay or Invest" subtitle="The same money, two ways" collapsible={collapsible}>
+    <FoldCard
+      title="Prepay or Invest"
+      subtitle="The same money, two ways"
+      summary={!loan ? 'No loan added' : r ? `${r.difference >= 0 ? 'Investing' : 'Prepaying'} ahead by ${money(Math.abs(r.difference))}` : null}
+      collapsible={collapsible}
+    >
       {!loan ? (
         <Note>Add your loan with its instalment and interest rate in Net Worth.</Note>
       ) : (

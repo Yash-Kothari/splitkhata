@@ -2,7 +2,8 @@ import { View, Text, Pressable } from 'react-native';
 import { FoldCard, Line, Note, Heading } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
-import { computeNetWorth, changeSince, kindLabel, GOLD_ETF } from '../lib/netWorth';
+import { computeNetWorth, changeSince, kindLabel, partsByOwner, GOLD_ETF } from '../lib/netWorth';
+import { assetOf } from '../lib/portfolioInsights';
 import useAssetPrices from '../lib/useAssetPrices';
 import { gainClass } from './PortfolioSummary';
 import PortfolioNetWorthHistory, { useSaveMonth } from './PortfolioNetWorthHistory';
@@ -10,7 +11,7 @@ import PortfolioNetWorthHistory, { useSaveMonth } from './PortfolioNetWorthHisto
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
 // Everything owned less everything owed: funds, stocks and crypto from the Portfolio, the rest from Settings → Portfolio → Net Worth.
-export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view, today, ready = false, onEdit, collapsible = false }) {
+export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view, today, ready = false, fundInfo = null, onEdit, collapsible = false }) {
   const { money, signed } = usePortfolioPrivacy();
   const items = doc?.items || [];
   const prices = useAssetPrices({ gold: items.some((i) => i.kind === 'gold'), nps: items.some((i) => i.holdings?.length) });
@@ -19,7 +20,9 @@ export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view
   const since = changeSince({ log: doc?.log, owners: people, total: n.total, today });
   // A month's figure is saved only from complete prices: every holding valued, and today's gold and NPS prices in hand.
   const priced = (!items.some((i) => i.kind === 'gold') || prices.gold) && (!items.some((i) => i.holdings?.length) || prices.nps);
-  useSaveMonth({ doc, totals: ready && priced ? n.byOwner : null, today });
+  // What the figure is made of is kept with the month, for the history by type.
+  const parts = partsByOwner({ rows: view ? rows.filter((r) => r.owner === view) : rows, crypto: view ? crypto.filter((c) => c.owner === view) : crypto, entries: n.entries, assetOfRow: (r) => assetOf(r, fundInfo) });
+  useSaveMonth({ doc, totals: ready && priced ? n.byOwner : null, parts, today });
   return (
     <FoldCard title="Net Worth" subtitle="Everything you own, less what you owe" summary={money(n.total)} collapsible={collapsible}>
       <Text className="font-mono-bold text-2xl text-ink">{money(n.total)}</Text>

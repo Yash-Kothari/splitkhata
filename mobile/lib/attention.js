@@ -2,6 +2,7 @@
 // Pure; tested in tests/attention.test.mjs. Each item is { key, level, text, section? , settings? }: `section` is the part of
 // the tab that explains it, `settings` the settings page that fixes it.
 import { daysBetween, formatShortDate, nudgeTarget } from './portfolio.js';
+import { nextAdvanceDate, ADVANCE_TAX_MIN } from './gainsReport.js';
 
 export const PREMIUM_SOON_DAYS = 14;
 export const MIX_DRIFT_POINTS = 5;
@@ -14,7 +15,7 @@ const ORDER = { old: 0, stale: 1, info: 2 };
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
 
-export function attentionItems({ nudges = [], premiums = [], goals = [], mix = null, harvest = [], dates = null, today, money, showOwner = false }) {
+export function attentionItems({ nudges = [], premiums = [], goals = [], mix = null, harvest = [], dates = null, cover = null, gainsTax = [], today, money, showOwner = false }) {
   /** @type {{ key: string, level: 'old'|'stale'|'info', text: string, section?: string, settings?: string|null }[]} */
   const out = nudges.map((n) => ({ key: n.key, level: /** @type {'old'|'stale'} */ (n.level === 'old' ? 'old' : 'stale'), text: n.text, settings: nudgeTarget(n.key) }));
 
@@ -27,9 +28,29 @@ export function attentionItems({ nudges = [], premiums = [], goals = [], mix = n
     });
   }
 
+  // `cover` is null until spending and policies are loaded.
+  if (cover && cover.gap > 0 && cover.pct != null) {
+    out.push({ key: 'life-cover', level: 'stale', text: `Life cover recorded is ${Math.round(cover.pct)}% of the need, ${money(cover.gap)} short.`, section: 'health' });
+  }
+  if (cover && !cover.hasHealth) {
+    out.push({ key: 'health-cover', level: 'stale', text: 'No health policy is recorded. Add yours in Settings, including cover from work.', settings: 'portfolioInsurance' });
+  }
+
   for (const g of goals) {
     if (g.onTrack) continue;
     out.push({ key: `goal-${g.id}`, level: 'stale', text: `${g.name} is on course to fall short by ${money(g.short)}.`, section: 'plan' });
+  }
+
+  const advance = nextAdvanceDate(today);
+  for (const { owner, tax } of gainsTax) {
+    if (!advance || !(tax >= ADVANCE_TAX_MIN)) continue;
+    const left = daysBetween(today, advance);
+    out.push({
+      key: `advance-${owner}`,
+      level: left <= 30 ? 'old' : 'stale',
+      text: `${showOwner ? `${owner}: about` : 'About'} ${money(tax)} of tax on gains booked this year. The next advance tax date is ${date(advance)}, ${inDays(left)}.`,
+      section: 'plan',
+    });
   }
 
   const drifted = (mix?.classes || [])

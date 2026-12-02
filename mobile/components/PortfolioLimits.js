@@ -38,10 +38,10 @@ export default function PortfolioLimits({ evaluated, saved, collapsible = false,
           {evaluated.map((e) => (
             <View key={e.id} className="mb-3">
               <View className="flex-row items-center justify-between gap-3">
-                <Text className="font-body text-sm text-ink flex-1" numberOfLines={1}>
-                  {e.label}
-                  {e.detail ? ` · ${e.detail}` : ''}
-                </Text>
+                <View className="flex-1 min-w-0">
+                  <Text className="font-body text-sm text-ink">{e.label}</Text>
+                  {e.detail ? <Text className="font-body text-2xs text-muted-text">{e.detail}</Text> : null}
+                </View>
                 <Text className={`font-mono-bold text-xs ${TEXT[e.status]}`}>
                   {e.value.toFixed(1)}% of {Number(e.max)}%
                 </Text>

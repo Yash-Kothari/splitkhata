@@ -1093,7 +1093,10 @@ export function syncNudges({ sync, hasSetup, overlapDate = null, today = null })
     }
   }
   if (sync.casUsed !== false && sync.cas.due) {
-    out.push({ key: 'cas', level: 'stale', text: `Monthly CAS update due: funds outside Zerodha${whose(sync.casByOwner)} were last updated ${sync.cas.days} days ago.` });
+    // Naming the month and the date says why it is due even when the last import was only days ago, at a month's end.
+    const month = today ? new Date(`${today}T00:00:00Z`).toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' }) : 'this month';
+    const asOf = sync.casDate ? `are as of ${formatShortDate(sync.casDate)}` : `were last updated ${sync.cas.days} days ago`;
+    out.push({ key: 'cas', level: 'stale', text: `No CAS imported in ${month} yet: funds outside Zerodha${whose(sync.casByOwner)} ${asOf}.` });
   }
   // The overlap numbers come from monthly portfolio disclosures, so they go stale on their own.
   if (overlapDate && today && isIsoDate(overlapDate) && daysBetween(overlapDate, today) > OVERLAP_DUE_DAYS) {
@@ -1148,7 +1151,7 @@ export const DEFAULT_LIMITS = [
 ];
 
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'of', 'the', 'in', 'on', 'to', 'for']);
-const titleCase = (text) =>
+export const titleCase = (text) =>
   String(text || '')
     .split(' ')
     .map((w, i) => (i > 0 && SMALL_WORDS.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)))
@@ -1248,7 +1251,7 @@ export function periodReturnPct(series, days) {
 }
 
 // One row per distinct scheme, with the return over each period and how far it is from the benchmark's.
-export function computeBenchmarkTable({ rows, navByCode, benchmarkCode }) {
+export function computeBenchmarkTable({ rows, navByCode, benchmarkCode, indexOf = null }) {
   const bench = navByCode?.[String(benchmarkCode)] || null;
   const benchReturns = {};
   for (const [label, days] of BENCHMARK_PERIODS) benchReturns[label] = bench ? periodReturnPct(bench, days) : null;
@@ -1259,14 +1262,18 @@ export function computeBenchmarkTable({ rows, navByCode, benchmarkCode }) {
     if (seen.has(code)) continue;
     seen.add(code);
     const series = navByCode?.[code];
+    // `own` is the fund's fair index, when it has one other than the benchmark and its prices are in.
+    const own = indexOf?.(r) || null;
+    const ownSeries = own ? navByCode?.[own.schemeCode] || null : null;
     const returns = {};
     const vs = {};
     for (const [label, days] of BENCHMARK_PERIODS) {
       const v = series ? periodReturnPct(series, days) : null;
       returns[label] = v;
-      vs[label] = v != null && benchReturns[label] != null ? v - benchReturns[label] : null;
+      const against = ownSeries ? periodReturnPct(ownSeries, days) : benchReturns[label];
+      vs[label] = v != null && against != null ? v - against : null;
     }
-    table.push({ key: r.key, schemeCode: code, short: r.short || r.name, category: r.category, returns, vs });
+    table.push({ key: r.key, schemeCode: code, short: r.short || r.name, category: r.category, returns, vs, index: ownSeries ? own.name : 'Nifty 50' });
   }
   table.sort((a, b) => (b.vs['1Y'] ?? -Infinity) - (a.vs['1Y'] ?? -Infinity));
   return { benchmark: benchReturns, hasBenchmark: Boolean(bench), table };

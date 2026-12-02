@@ -202,6 +202,7 @@ export function computeReturns({ rows, funds, ledgers, today }) {
   const out = [];
   const missing = [];
   const all = [];
+  const grouped = {};
   let value = 0;
   const byKey = new Map((rows || []).map((r) => [r.key, r]));
   for (const f of funds || []) {
@@ -215,6 +216,7 @@ export function computeReturns({ rows, funds, ledgers, today }) {
     const end = r?.value || 0;
     const flows = [...ledger.flows, ...(end > 0 ? [{ date: r.navDate > today ? today : r.navDate, amount: end }] : [])];
     all.push(...flows);
+    (grouped[f.group] ||= []).push(...flows);
     value += end;
     if (!r) continue;
     const first = ledger.flows[0]?.date || today;
@@ -226,7 +228,14 @@ export function computeReturns({ rows, funds, ledgers, today }) {
   const first = all.reduce((d, x) => (!d || x.date < d ? x.date : d), '');
   const total = first && daysBetween(first, today) >= XIRR_MIN_DAYS ? xirr(all) : null;
   out.sort((a, b) => (b.xirr ?? -Infinity) - (a.xirr ?? -Infinity));
-  return { funds: out, missing, total: { xirr: total, since: first || null, gain: received - paid, value, paid, returned: received - value }, estimated: out.some((x) => x.estimated) };
+  // The same figure for the funds held in one place ('zerodha' or 'other'), null while their history is too short.
+  const byGroup = Object.fromEntries(
+    Object.entries(grouped).map(([group, list]) => {
+      const start = list.reduce((d, x) => (!d || x.date < d ? x.date : d), '');
+      return [group, daysBetween(start, today) >= XIRR_MIN_DAYS ? xirr(list) : null];
+    }),
+  );
+  return { byGroup, funds: out, missing, total: { xirr: total, since: first || null, gain: received - paid, value, paid, returned: received - value }, estimated: out.some((x) => x.estimated) };
 }
 
 // ---------- tax ----------

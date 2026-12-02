@@ -3,6 +3,7 @@ import { View, ActivityIndicator } from 'react-native';
 import PortfolioPills from './PortfolioPills';
 import { HealthScorecard, SavingsRate, Independence, CoverCheck, WholeMix, NextDays, PrepayOrInvest } from './PortfolioHealthCards';
 import useHealthData from '../lib/useHealthData';
+import PortfolioMoneyFlow from './PortfolioMoneyFlow';
 import useAssetPrices from '../lib/useAssetPrices';
 import { savePortfolioHealthMonth } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
@@ -10,7 +11,7 @@ import { getJSON, setJSON } from '../lib/deviceStore';
 import { DEFAULT_OWNER, ownerOf, planForFunds } from '../lib/portfolio';
 import { cryptoByOwner } from '../lib/crypto';
 import { computeEmergencyCover } from '../lib/emergencyCover';
-import { computeCardBillSummary } from '../lib/utils';
+import { cardBills } from '../lib/useCardBills';
 import {
   settingsOf,
   spendByMonth,
@@ -71,6 +72,10 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
   const emi = loans.reduce((a, l) => a + l.monthly, 0);
   const sipPerDay = Object.values(planForFunds(p.sipPlan, p.funds.filter(mine)) || {}).reduce((a, v) => a + (Number(v) || 0), 0);
   const months = spendByMonth({ ...data, owner, today, includeTrips: settings.includeTrips });
+  // Money Flow can look back over last financial year too.
+  const flowMonths = spendByMonth({ ...data, owner, today, includeTrips: settings.includeTrips, count: 24 });
+  // With one investor, the funds' flows are theirs and nobody else's.
+  const theirs = !owner || !ownSwitch || p.owners.includes(owner);
   const yearlySpend = months.length ? (months.reduce((a, m) => a + m.total, 0) / months.length) * 12 : 0;
   const income = incomeOf(p.healthDoc, owner ? [owner] : members);
   const savings = savingsRate({ months, income, emi, addEmi: settings.addEmi });
@@ -83,17 +88,7 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
   const owed = loans.reduce((a, l) => a + l.owed, 0);
   const scores = scorecard({ rate: savings.average, emergencyMonths: emergency.cover, emi, income, owed, assets: mix.total, cover });
 
-  const bills = computeCardBillSummary(data.cards, data.cardTransactions, data.billingCycles, today)
-    .people.filter((x) => !owner || x.owner === owner || x.owner === 'Shared')
-    .flatMap((x) =>
-      x.cards.flatMap((c) =>
-        c.statements
-          ? c.statements.map((s) => ({ id: s.txnId, name: c.name, amount: s.amount, dueDate: s.dueDate }))
-          : c.billed
-            ? [{ id: c.cardId, name: c.name, amount: c.billed.amount, dueDate: c.billed.dueDate }]
-            : [],
-      ),
-    );
+  const bills = cardBills(data, owner, today);
   const coming = nextDays({ policies, loans, bills, sipPerDay, items, owner, today });
 
   const collapsible = !wide;
@@ -103,6 +98,7 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
     left: (
       <>
         <HealthScorecard scores={scores} months={p.healthDoc?.months} who={who} onEdit={onEdit} collapsible={collapsible} />
+        <PortfolioMoneyFlow spend={flowMonths} income={income} flows={theirs ? p.flows.byMonth : {}} emi={emi} addEmi={settings.addEmi} today={today} collapsible={collapsible} />
         <SavingsRate savings={savings} income={income} sips={additions.sips} settings={settings} onEdit={onEdit} collapsible={collapsible} />
         <Independence fi={fi} additions={additions} yearlySpend={yearlySpend} monthsUsed={months.length} settings={settings} today={today} onEdit={onEdit} collapsible={collapsible} />
         <CoverCheck cover={cover} settings={settings} collapsible={collapsible} />
@@ -121,7 +117,7 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
       {ownSwitch && members.length > 1 ? (
         <View className="mb-3">
           <PortfolioPills
-            options={[...members.map((m) => [m, m]), [EVERYONE, EVERYONE]]}
+            options={[...members.map((m) => [m, m]), [EVERYONE, 'Combined']]}
             value={picked}
             onChange={(next) => {
               setChoice(next);

@@ -4,6 +4,7 @@ import { FEATURES, SHARED_APP_URL } from '../lib/edition';
 import { isInstalledApp } from '../lib/homeScreen';
 import { useGroup } from '../lib/GroupContext';
 import { useAuth } from '../lib/AuthContext';
+import { useAttentionCount } from '../lib/attentionStore';
 
 const TABS = [
   FEATURES.groups && { href: '/personal', label: '👤 Personal' },
@@ -28,6 +29,7 @@ export default function TopNavBar() {
   const pathname = usePathname();
   const { isAdmin } = useGroup();
   const { viewAs } = useAuth();
+  const attention = useAttentionCount();
   // Not while viewing as someone: they would not see it.
   const tabs = isAdmin && !viewAs ? [...TABS, ADMIN_TAB] : TABS;
 
@@ -48,7 +50,10 @@ export default function TopNavBar() {
               onPress={() => (t.external ? window.open(t.href, '_blank', 'noopener') : router.push(t.href))}
               className={`flex-1 min-h-11 rounded-lg items-center justify-center ${active ? 'bg-ledger-green' : ''}`}
             >
-              <Text className={`font-body-semibold text-sm ${active ? 'text-white' : 'text-muted-text'}`}>{t.label}</Text>
+              <Text className={`font-body-semibold text-sm ${active ? 'text-white' : 'text-muted-text'}`}>
+                {t.label}
+                {t.href === '/portfolio' && attention ? ` (${attention})` : ''}
+              </Text>
             </Pressable>
           );
         })}

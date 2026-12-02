@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lossPlan } from '../lib/portfolioLedger.js';
+import { lossPlan, computeReturns } from '../lib/portfolioLedger.js';
 import { aimSips } from '../lib/portfolioInsights.js';
 
 const today = '2026-12-03';
@@ -61,4 +61,13 @@ test('a class with no SIP fund is reported, not filled', () => {
 test('nothing to aim without targets or a SIP', () => {
   assert.equal(aimSips({ rows, funds, targets: null, plan: { eq: 1 } }), null);
   assert.equal(aimSips({ rows, funds, targets: { equity: 100 }, plan: {} }), null);
+});
+
+test('the yearly return is also given for each place the funds are held', () => {
+  const held = [{ key: 'a', group: 'zerodha', short: 'A' }, { key: 'b', group: 'other', short: 'B' }];
+  const rows = held.map((f) => ({ ...f, value: 110, navDate: today }));
+  const ledgers = { a: { flows: [{ date: '2025-12-03', amount: -100 }] }, b: { flows: [{ date: '2026-11-20', amount: -100 }] } };
+  const { byGroup } = computeReturns({ rows, funds: held, ledgers, today });
+  assert.ok(Math.abs(byGroup.zerodha - 10) < 0.1);
+  assert.equal(byGroup.other, null);
 });

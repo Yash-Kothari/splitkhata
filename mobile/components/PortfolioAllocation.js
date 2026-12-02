@@ -6,7 +6,7 @@ import FoldHeader from './FoldHeader';
 import PortfolioPills from './PortfolioPills';
 import { useChartColors } from './PortfolioLineChart';
 import { MAX_DONUT_SIZE, MIN_DONUT_SIZE, OUTER_R_RATIO, INNER_R_RATIO, PAD_DEG, donutSlicePath } from './donut';
-import { computeAllocation } from '../lib/portfolio';
+import { computeAllocation, titleCase } from '../lib/portfolio';
 import { CATEGORY_COLORS } from '../lib/utils';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 
@@ -30,7 +30,11 @@ export default function PortfolioAllocation({ rows, byPerson = false, hasStocks 
   // "Person" only exists when more than one person is in view; if it was picked and then goes away, fall back to Category.
   const mode = (!byPerson && by === 'owner') || (!hasStocks && by === 'kind') ? 'category' : by;
   const views = [...VIEWS, ...(byPerson ? [['owner', 'Person']] : []), ...(hasStocks ? [['kind', 'Type']] : [])];
-  const slices = useMemo(() => computeAllocation(rows, mode), [rows, mode]);
+  const slices = useMemo(() => {
+    const list = computeAllocation(rows, mode);
+    // Categories and sectors come in as typed ("Small cap"); labels on screen are in Title Case.
+    return mode === 'category' || mode === 'kind' ? list.map((s) => ({ ...s, label: titleCase(s.label), others: s.others?.map(titleCase) })) : list;
+  }, [rows, mode]);
   const total = slices.reduce((a, s) => a + s.value, 0);
   const colorOf = (s, i) => (s.label === 'Others' && s.others ? c.axis : CATEGORY_COLORS[i % CATEGORY_COLORS.length]);
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
+import Explain from './PortfolioExplain';
 import { FoldCard, Line, Note, Heading, HISTORY_NEEDED } from './PortfolioRows';
 import PickerField from './PickerField';
 import PortfolioPills from './PortfolioPills';
@@ -21,9 +22,9 @@ const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
 // "What if I redeemed this today?": which units go (oldest first), the exit load, the gain and the extra tax. Nothing is
 // recorded or sent anywhere.
-export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor, detailsFor, lockInFor, slabPct, today, collapsible = false }) {
+export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor, detailsFor, lockInFor, slabPct, today, startKey = '', collapsible = false }) {
   const { money, signed, units } = usePortfolioPrivacy();
-  const [key, setKey] = useState('');
+  const [key, setKey] = useState(startKey);
   const [mode, setMode] = useState('amount');
   const [text, setText] = useState('');
   const [showLots, setShowLots] = useState('few');
@@ -58,11 +59,12 @@ export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor
   const lots = result?.ok ? (showLots === 'all' ? result.lots : result.lots.slice(0, 5)) : [];
 
   return (
-    <FoldCard title="Sell Preview" subtitle="Tax and exit load before you redeem" summary={offered.length ? null : 'Needs transaction history'} collapsible={collapsible} defaultOpen>
+    <FoldCard title="Sell Preview" subtitle="Tax and exit load before you redeem" summary={offered.length ? 'Pick a fund to see tax and load' : 'Needs transaction history'} collapsible={collapsible} defaultOpen={Boolean(startKey)}>
       {offered.length === 0 ? (
         <Note>{HISTORY_NEEDED}</Note>
       ) : (
         <View className="gap-2.5">
+          <Explain terms={['exitLoad', 'longTerm', 'lockIn']} />
           <PickerField label="Fund" value={key} options={options} onChange={(v) => { setKey(v); setShowLots('few'); }} />
           <PortfolioPills options={MODES} value={mode} onChange={(m) => { setMode(m); setText(''); }} />
           {mode !== 'all' ? (

@@ -5,7 +5,8 @@ import { Line, Note, Heading } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { savePortfolioNetWorthMonth } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
-import { monthRecord, monthlyNetWorth } from '../lib/netWorth';
+import { monthRecord, monthlyNetWorth, worthByType, WORTH_TYPES } from '../lib/netWorth';
+import { CATEGORY_COLORS } from '../lib/utils';
 import { MONTH_NAMES } from '../lib/portfolioPeriod';
 import { gainClass } from './PortfolioSummary';
 
@@ -13,8 +14,8 @@ const monthName = (m) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1].slice(0, 3)} 
 
 // Saves this month's figure when there is a complete one (`totals`, or null while prices are still loading). Called by
 // the card itself, so it happens with the card folded too.
-export function useSaveMonth({ doc, totals, today }) {
-  const record = totals ? monthRecord({ months: doc?.months, totals, today }) : null;
+export function useSaveMonth({ doc, totals, parts = null, today }) {
+  const record = totals ? monthRecord({ months: doc?.months, totals, parts, today }) : null;
   const key = record ? JSON.stringify(record) : null;
   // The same figures are tried once, so a refused write cannot repeat itself.
   const tried = useRef(null);
@@ -64,11 +65,51 @@ export default function PortfolioNetWorthHistory({ doc, owners, today }) {
           valueTone={p.change == null ? undefined : gainClass(p.change)}
         />
       ))}
+      <ByType months={doc?.months} owners={owners} />
       <Note>
         {n > 1 ? 'Each month keeps the last figure seen in it. ' : 'The first month is saved; the chart appears from the second. '}
         Open this tab at least once a month, as a month you miss is not filled in later.
       </Note>
       {skipped ? <Note>{skipped === 1 ? '1 month is' : `${skipped} months are`} left out, as not everyone has a figure for {skipped === 1 ? 'it' : 'them'}.</Note> : null}
+    </View>
+  );
+}
+
+// Each month's make-up as one bar: what is owned stacked by type, with loans stated beside it.
+function ByType({ months, owners }) {
+  const { money } = usePortfolioPrivacy();
+  const list = worthByType({ months, owners }).slice(-6).reverse();
+  if (!list.length) return null;
+  const owned = (m) => WORTH_TYPES.filter(([k]) => k !== 'loan').reduce((a, [k]) => a + Math.max(0, m.parts[k] || 0), 0);
+  const widest = Math.max(...list.map(owned)) || 1;
+  const used = WORTH_TYPES.filter(([k]) => k !== 'loan' && list.some((m) => m.parts[k] > 0));
+  const colour = (k) => CATEGORY_COLORS[WORTH_TYPES.findIndex(([t]) => t === k) % CATEGORY_COLORS.length];
+  return (
+    <View>
+      <Heading>By Type</Heading>
+      <View className="flex-row flex-wrap" style={{ gap: 10 }}>
+        {used.map(([k, label]) => (
+          <View key={k} className="flex-row items-center gap-1">
+            <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colour(k) }} />
+            <Text className="font-body text-2xs text-muted-text">{label}</Text>
+          </View>
+        ))}
+      </View>
+      {list.map((m) => (
+        <View key={m.month} className="py-1.5 border-b border-ink/10">
+          <View className="flex-row justify-between gap-3">
+            <Text className="font-body text-xs text-ink">{monthName(m.month)}</Text>
+            <Text className="font-mono text-2xs text-muted-text">
+              {money(owned(m))} owned{m.parts.loan ? ` · ${money(-m.parts.loan)} loans` : ''}
+            </Text>
+          </View>
+          <View className="flex-row h-3 rounded-full overflow-hidden mt-1" style={{ width: `${(owned(m) / widest) * 100}%` }}>
+            {used.map(([k]) => (
+              <View key={k} style={{ width: `${(Math.max(0, m.parts[k] || 0) / (owned(m) || 1)) * 100}%`, backgroundColor: colour(k) }} />
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

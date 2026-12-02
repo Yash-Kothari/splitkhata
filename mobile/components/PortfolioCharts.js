@@ -127,7 +127,10 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
   const c = useChartColors();
   const [selected, setSelected] = useState(null);
   const [range, setRange] = useState('3M');
-  const [openState, setOpenState] = useState(false);
+  // Open to start with, on a phone too: value against money put in is the one chart worth seeing at a glance.
+  const [openState, setOpenState] = useState(true);
+  // 'value' draws value and money put in; 'gain' draws the gap between them, so new money does not read as growth.
+  const [show, setShow] = useState('value');
   const isOpen = !collapsible || openState;
 
   const days = RANGES.find(([k]) => k === range)[1];
@@ -140,6 +143,7 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
   const hasCost = invested.length === n && n > 0;
   const sel = selected != null && selected < n ? selected : n - 1;
   const gain = hasCost ? value[sel] - invested[sel] : null;
+  const asGain = show === 'gain' && hasCost;
   // The stored history may not reach back as far as the range asks for (a week of slack, like the benchmark table).
   const lastDate = history.dates[history.dates.length - 1];
   const covers = history.dates.length > 0 && history.dates[0] <= addDaysISO(addDaysISO(lastDate, -days), 7);
@@ -148,7 +152,7 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
     <Card className="p-4 mb-4">
       <FoldHeader
         title="Portfolio Value"
-        subtitle={period ? periodName(period) : hasCost ? 'Value against what you put in' : `Last ${range}`}
+        subtitle={period ? periodName(period) : asGain ? 'Value less what you put in' : hasCost ? 'Value against what you put in' : `Last ${range}`}
         summary={history.value.length ? `${formatShortDate(history.dates[history.dates.length - 1])}: ${money(history.value[history.value.length - 1])}` : null}
         collapsible={collapsible}
         open={isOpen}
@@ -162,6 +166,11 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
         <View className="mt-1">
           <PortfolioPeriod period={period} onChange={(p) => { setPeriod(p); setSelected(null); }} since={since} wholeYear />
           {period ? <PeriodStatus result={past} /> : <PortfolioPills options={RANGES.map(([k]) => [k, k])} value={range} onChange={(k) => { setRange(k); setSelected(null); }} />}
+          {hasCost ? (
+            <View className="mt-2">
+              <PortfolioPills options={[['value', 'Value'], ['gain', 'Gain']]} value={show} onChange={setShow} />
+            </View>
+          ) : null}
           <View className="mt-3">
             {period && past.loading ? null : n < 2 ? (
               <View className="border-2 border-dashed border-ink/20 rounded-xl py-10 items-center justify-center bg-paper/50">
@@ -169,7 +178,8 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
               </View>
             ) : (
               <LineChart
-                series={[
+                zeroLine={asGain}
+                series={asGain ? [{ key: 'gain', color: c.gain, width: 2, values: value.map((v, i) => v - invested[i]) }] : [
                   ...(hasCost ? [{ key: 'invested', color: c.axis, width: 1.5, dash: '4 3', values: invested }] : []),
                   { key: 'value', color: c.gain, width: 2, values: value },
                 ]}
@@ -177,7 +187,7 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
                 formatY={compact}
                 selected={sel}
                 onSelect={setSelected}
-                labelOf={(i) => `${formatShortDate(dates[i])}: ${money(value[i])}`}
+                labelOf={(i) => `${formatShortDate(dates[i])}: ${asGain ? signed(value[i] - invested[i]) : money(value[i])}`}
               />
             )}
           </View>
@@ -186,9 +196,9 @@ export function ValueChart({ history, funds = [], ledgers = {}, navByCode = {}, 
               <View className="flex-row flex-wrap items-center mt-2" style={{ gap: 12 }}>
                 <View className="flex-row items-center gap-1.5">
                   <View style={{ width: 16, height: 2, backgroundColor: c.gain }} />
-                  <Text className="font-body text-2xs text-muted-text">Value</Text>
+                  <Text className="font-body text-2xs text-muted-text">{asGain ? 'Gain' : 'Value'}</Text>
                 </View>
-                {hasCost ? (
+                {hasCost && !asGain ? (
                   <View className="flex-row items-center gap-1.5">
                     <Svg width={16} height={4}>
                       <Line x1={0} y1={2} x2={16} y2={2} stroke={c.axis} strokeWidth={1.5} strokeDasharray="4 3" />

@@ -843,10 +843,10 @@ test('syncNudges: a reminder names whose holdings are stale once more than one p
   const today = '2026-11-22';
   const both = computeSyncStatus({ funds, snapshots: snaps, state: {}, view: null, today });
   const texts = syncNudges({ sync: both, hasSetup: true, today }).map((n) => n.text);
-  assert.deepEqual(texts, ['Monthly CAS update due: funds outside Zerodha (Kruti) were last updated 82 days ago.']);
+  assert.deepEqual(texts, ['No CAS imported in November yet: funds outside Zerodha (Kruti) are as of 1 Sep.']);
   // her own view has one person, so no name is added
   const hers = computeSyncStatus({ funds, snapshots: snaps, state: {}, view: 'Kruti', today });
-  assert.equal(syncNudges({ sync: hers, hasSetup: true, today })[0].text, 'Monthly CAS update due: funds outside Zerodha were last updated 82 days ago.');
+  assert.equal(syncNudges({ sync: hers, hasSetup: true, today })[0].text, 'No CAS imported in November yet: funds outside Zerodha are as of 1 Sep.');
   // a Kite that has never synced, with two people holding Zerodha funds, says whose
   const twoKite = [FUNDS[0], { ...FUNDS[0], key: 'K_Z', owner: 'Kruti' }];
   const never = computeSyncStatus({ funds: twoKite, snapshots: [], state: {}, view: null, today });

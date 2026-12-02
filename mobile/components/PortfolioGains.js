@@ -1,11 +1,16 @@
+import { useState } from 'react';
 import { View, Text } from 'react-native';
+import PortfolioPills from './PortfolioPills';
+import Explain from './PortfolioExplain';
+import { FY_OPTIONS } from './PortfolioMoneyFlow';
+import { fyDate } from '../lib/moneyFlow';
 import { FoldCard, Line, Note, Heading, HISTORY_NEEDED } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate, ownerOf } from '../lib/portfolio';
 import { realisedGains, computeTax, TAX } from '../lib/portfolioLedger';
 import { gainClass } from './PortfolioSummary';
 
-function Person({ name, r, slabPct }) {
+function Person({ name, r, slabPct, past }) {
   const { money, signed } = usePortfolioPrivacy();
   const tax = computeTax(r.buckets, slabPct);
   const rows = [
@@ -23,11 +28,11 @@ function Person({ name, r, slabPct }) {
       <View className="h-2 rounded-full bg-ink/10 mt-1 mb-1 overflow-hidden">
         <View className="h-full rounded-full bg-ledger-green" style={{ width: `${(r.exemptionUsed / TAX.exemption) * 100}%` }} />
       </View>
-      <Text className="font-body text-xs text-muted-text">{money(r.exemptionLeft)} left until 31 March.</Text>
+      <Text className="font-body text-xs text-muted-text">{past ? `${money(r.exemptionLeft)} went unused.` : `${money(r.exemptionLeft)} left until 31 March.`}</Text>
       {rows.map(([k, v]) => (
         <Line key={k} label={k} value={signed(v)} tone={gainClass(v)} />
       ))}
-      <Line strong label="Estimated Tax So Far" value={money(tax)} />
+      <Line strong label={past ? 'Estimated Tax' : 'Estimated Tax So Far'} value={money(tax)} />
       {r.sales.slice(0, 6).map((s) => (
         <Line key={`${s.key}${s.date}${s.units}`} label={s.short} sub={`Redeemed ${formatShortDate(s.date)}`} value={money(s.amount)} valueSub={`${signed(s.gain)} gain`} />
       ))}
@@ -42,24 +47,30 @@ function Person({ name, r, slabPct }) {
 // exemption is each person's own).
 export default function PortfolioGains({ funds, owners, ledgers, taxClassFor, slabPct, today, collapsible = false }) {
   const { money } = usePortfolioPrivacy();
+  const [which, setWhich] = useState('this');
+  const on = fyDate(which, today);
   const people = owners
-    .map((owner) => ({ owner, r: realisedGains({ funds, ledgers, taxClassOf: taxClassFor, owner, today }) }))
+    .map((owner) => ({ owner, r: realisedGains({ funds, ledgers, taxClassOf: taxClassFor, owner, today: on }) }))
     .filter(({ owner }) => funds.some((f) => ownerOf(f) === owner && ledgers[f.key]));
   const first = people[0]?.r;
   return (
     <FoldCard
-      title="Gains This Year"
+      title="Capital Gains"
       subtitle={first ? `Financial year ${first.fy.label}` : 'Realised gains and the tax-free limit'}
-      summary={first ? `${money(first.exemptionLeft)} tax-free gain left` : 'Needs transaction history'}
+      summary={!first ? 'Needs transaction history' : which === 'last' ? `${money(first.exemptionUsed)} tax-free gain used` : `${money(first.exemptionLeft)} tax-free gain left`}
       collapsible={collapsible}
     >
       {people.length === 0 ? (
         <Note>{HISTORY_NEEDED}</Note>
       ) : (
         <View>
+          <View className="mb-3">
+            <PortfolioPills options={FY_OPTIONS} value={which} onChange={setWhich} />
+          </View>
           {people.map(({ owner, r }) => (
-            <Person key={owner} name={people.length > 1 ? owner : null} r={r} slabPct={slabPct} />
+            <Person key={owner} name={people.length > 1 ? owner : null} r={r} slabPct={slabPct} past={which === 'last'} />
           ))}
+          <Explain terms={['longTerm', 'shortTerm']} />
           <Note>Mutual funds only: gains on shares you sold directly also use this limit. Tax is an estimate with 4% cess, before surcharge.</Note>
         </View>
       )}

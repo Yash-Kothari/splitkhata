@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import Explain from './PortfolioExplain';
 import { FoldCard, FundLines, Line, Note, Heading, HISTORY_NEEDED } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
@@ -43,6 +44,7 @@ export default function PortfolioDates({ rows, ledgers, taxClassFor, detailsFor,
               />
             </View>
           ))}
+          <Explain terms={['longTerm', 'exitLoad', 'lockIn']} />
           {d.count > 0 ? <Note>Value and gain are at the latest NAV. Where a range is shown, the units change over day by day.</Note> : null}
           {d.estimated ? <Note tone="text-mustard">Some of these units are estimated entries after the statement date.</Note> : null}
           {noLoad ? <Note tone="text-mustard">Exit load dates are missing for {noLoad} {noLoad === 1 ? 'fund' : 'funds'} with no fund details imported.</Note> : null}

@@ -38,7 +38,7 @@ const yearly = (v) => `${signedPct(v)} a year`;
 
 // The two yearly figures that say whether the total P&L is any good: the portfolio's own, and the equity funds against the
 // same money put into the index on the same days. A line appears only once there is enough history to say it.
-function YearlyFigures({ returns, funds, ledgers, rows, benchmark, partial }) {
+function YearlyFigures({ returns, funds, ledgers, rows, benchmark, partial, risk }) {
   const { series } = useIndexSeries({ funds, ledgers, rows, benchmark });
   const versus = series?.length ? compareWithIndex({ funds, ledgers, rows, series, today: todayISO(), equityOnly: true }) : null;
   const own = returns?.total?.xirr;
@@ -66,12 +66,21 @@ function YearlyFigures({ returns, funds, ledgers, rows, benchmark, partial }) {
           <Text className={`font-mono-bold text-sm ${gainClass(mine - index)}`}>{yearly(mine)}</Text>
         </View>
       ) : null}
+      {risk?.drawdown.pct < 0 ? (
+        <View className="flex-row items-center justify-between gap-3 py-1">
+          <View className="flex-1">
+            <Text className="font-body text-sm text-ink">Worst Fall, Last Year</Text>
+            <Text className="font-body text-2xs text-muted-text">From a high to a later low</Text>
+          </View>
+          <Text className="font-mono-bold text-sm text-stamp-red">{risk.drawdown.pct.toFixed(1)}%</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 // Headline numbers: what it is worth now, what you put in, and how it did overall and on the last trading day.
-export default function PortfolioSummary({ portfolio, view = null, crypto = null, returns = null, funds = [], ledgers = {}, benchmark = null }) {
+export default function PortfolioSummary({ portfolio, view = null, crypto = null, returns = null, funds = [], ledgers = {}, benchmark = null, risk = null }) {
   const { total, byGroup, byKind, byOwner, navDate, rows } = portfolio;
   const hasStocks = byKind?.stocks?.count > 0;
   const people = Object.keys(byOwner || {});
@@ -118,6 +127,7 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
         ledgers={ledgers}
         rows={rows}
         benchmark={benchmark}
+        risk={risk}
         partial={[returns?.missing?.length ? 'Funds with history only' : null, hasStocks ? 'Shares not counted' : null].filter(Boolean).join(' · ')}
       />
 
@@ -138,16 +148,21 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
               ['Stocks', byKind.stocks],
             ]
           : [
-              ['Zerodha', byGroup.zerodha],
-              ['Other Funds', byGroup.other],
+              // Money held for different lengths of time cannot be compared by total return, so these show the yearly one.
+              ['Zerodha', byGroup.zerodha, returns?.byGroup?.zerodha],
+              ['Other Funds', byGroup.other, returns?.byGroup?.other],
             ]
         )
           .filter(([, g]) => g.count > 0)
-          .map(([label, g]) => (
+          .map(([label, g, annual]) => (
             <View key={label} className="flex-row items-center justify-between gap-3 py-1">
               <Text className="font-body text-sm text-ink flex-1">{label}</Text>
               <Text className="font-mono text-sm text-ink">{money(g.value)}</Text>
-              <Text className={`font-mono text-xs w-16 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
+              {annual != null ? (
+                <Text className={`font-mono text-xs w-28 text-right ${gainClass(annual)}`}>{signedPct(annual)} a yr</Text>
+              ) : (
+                <Text className={`font-mono text-xs w-16 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
+              )}
             </View>
           ))}
         {crypto?.value >= 1 ? (

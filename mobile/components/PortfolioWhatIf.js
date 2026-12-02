@@ -56,7 +56,7 @@ export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics
       <FoldHeader
         title="SIP What-If"
         subtitle="Compare plans, prices held still"
-        summary={`${money(tried.perDay)} a day tried`}
+        summary={top(tried.metrics.byAmc) ? `In a year: largest fund house ${pct(top(tried.metrics.byAmc)[1])}` : `${money(tried.perDay)} a day tried`}
         collapsible={collapsible}
         open={isOpen}
         onToggle={() => setOpenState((v) => !v)}

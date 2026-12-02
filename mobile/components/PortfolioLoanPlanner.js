@@ -83,8 +83,10 @@ export default function PortfolioLoanPlanner({ doc, view, today, onEdit, collaps
   const loans = (doc?.items || []).filter((i) => i.kind === 'loan' && (!view || ownerOf(i) === view) && itemValue(i, {}, today).value < 0);
   const [id, setId] = useState(null);
   const loan = loans.find((l) => l.id === id) || loans[0] || null;
+  const asIs = loan?.interest && loan?.emi ? prepaymentPlan({ balance: -itemValue(loan, {}, today).value, ratePct: Number(loan.interest), emi: Number(loan.emi), lumpSum: 0, extraMonthly: 0 }) : null;
+  const summary = !loan ? 'No loan added' : asIs ? `Paid off ${monthName(monthAfter(today, asIs.now.months))}` : 'Add the rate and instalment';
   return (
-    <FoldCard title="Loan Prepayment Planner" subtitle="What paying extra saves" collapsible={collapsible}>
+    <FoldCard title="Loan Prepayment" subtitle="What paying extra saves" summary={summary} collapsible={collapsible}>
       {!loan ? (
         <Note>Add your loan in Net Worth to plan with it.</Note>
       ) : (

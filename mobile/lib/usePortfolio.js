@@ -30,6 +30,7 @@ import {
 import { buildLedgers, computeReturns, monthlyFlows, TAX } from './portfolioLedger';
 import { computePeriodHistory, firstTradeDate, mergerOf } from './portfolioPeriod';
 import { computeAssetMix, computeFees, computeDrawdowns, monthlyChanges, checkSips } from './portfolioInsights';
+import { indexFor, indexesNeeded } from './fairBenchmark';
 
 // The public AMFI mirror. NAVs are free and keyless; only the fund's scheme code is ever sent.
 const NAV_API = 'https://api.mfapi.in/mf';
@@ -150,8 +151,8 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     return viewFunds.every((f) => !(Number(held[f.key]?.units) > 0) || navByCode[String(f.schemeCode)]?.length);
   }, [viewFunds, snapshots, navByCode]);
   const benchmarkTable = useMemo(
-    () => computeBenchmarkTable({ rows: portfolio.rows, navByCode, benchmarkCode: benchmark?.schemeCode }),
-    [portfolio.rows, navByCode, benchmark],
+    () => computeBenchmarkTable({ rows: portfolio.rows, navByCode, benchmarkCode: benchmark?.schemeCode, indexOf: (r) => indexFor(r, fundInfo) }),
+    [portfolio.rows, navByCode, benchmark, fundInfo],
   );
 
   const today = todayISO();
@@ -210,8 +211,10 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
   // Stocks are priced at imports (there is no price feed to ask), so only mutual funds are fetched.
   const navTargets = useMemo(() => {
     const mf = funds.filter((f) => !isStock(f));
-    return benchmark ? [...mf, { key: '__benchmark', schemeCode: benchmark.schemeCode }] : mf;
-  }, [funds, benchmark]);
+    // So are the index funds each equity fund is fairly compared with.
+    const indexes = indexesNeeded(mf, fundInfo).map((i) => ({ key: `__index_${i.schemeCode}`, schemeCode: i.schemeCode }));
+    return benchmark ? [...mf, { key: '__benchmark', schemeCode: benchmark.schemeCode }, ...indexes] : mf;
+  }, [funds, benchmark, fundInfo]);
 
   const runBackfill = useCallback(
     async (force = false) => {

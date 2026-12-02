@@ -98,6 +98,32 @@ export function computeNetWorth({ items = [], rows = [], crypto = [], owner = nu
   };
 }
 
+// What a person's net worth is made of, by type, for the stacked history. `assetOfRow` says what a fund holds.
+export const WORTH_TYPES = [
+  ['equity', 'Equity'],
+  ['debt', 'Debt & Cash'],
+  ['retirement', 'EPF, PPF & NPS'],
+  ['gold', 'Gold & Silver'],
+  ['crypto', 'Crypto'],
+  ['loan', 'Loans'],
+];
+const TYPE_OF_KIND = { epf: 'retirement', ppf: 'retirement', nps: 'retirement', gold: 'gold', loan: 'loan' };
+
+export function partsByOwner({ rows = [], crypto = [], entries = [], assetOfRow }) {
+  const out = {};
+  const add = (owner, type, value) => {
+    const at = (out[owner] ||= {});
+    at[type] = Math.round(((at[type] || 0) + value) * 100) / 100;
+  };
+  for (const r of rows) {
+    const asset = assetOfRow(r);
+    add(ownerOf(r), asset === 'debt' ? 'debt' : asset === 'gold' ? 'gold' : 'equity', r.value || 0);
+  }
+  for (const c of crypto) add(ownerOf(c), 'crypto', c.value || 0);
+  for (const e of entries) add(ownerOf(e), TYPE_OF_KIND[e.kind] || 'debt', e.value);
+  return out;
+}
+
 // The change since the last update before today that recorded everyone being looked at. `log` is { date: { owner: total } }.
 export function changeSince({ log = {}, owners, total, today }) {
   const date = Object.keys(log)
@@ -112,15 +138,15 @@ export function changeSince({ log = {}, owners, total, today }) {
 // `months` is { 'YYYY-MM': { owner: { d, v } } }: each person's latest figure in that month, saved by the app itself.
 
 // The figures to save today, or null when this month already holds them (to the rupee). `totals` is { owner: value }.
-export function monthRecord({ months = {}, totals = {}, today }) {
+export function monthRecord({ months = {}, totals = {}, parts = null, today }) {
   const month = today.slice(0, 7);
   const stored = months[month] || {};
   const values = {};
   for (const [owner, v] of Object.entries(totals)) {
     const old = stored[owner];
     // A device whose date is behind never overwrites a later figure.
-    if (old && (old.d > today || Math.abs(old.v - v) < 1)) continue;
-    values[owner] = { d: today, v: Math.round(v * 100) / 100 };
+    if (old && (old.d > today || (Math.abs(old.v - v) < 1 && (old.p || !parts?.[owner])))) continue;
+    values[owner] = { d: today, v: Math.round(v * 100) / 100, ...(parts?.[owner] ? { p: parts[owner] } : {}) };
   }
   return Object.keys(values).length ? { month, values } : null;
 }
@@ -197,6 +223,10 @@ export function checkItem(draft, { prices = /** @type {Prices} */ ({}), previous
     item.holdings = out;
     return { ok: true, item };
   }
+  if ((kind === 'fd' || kind === 'ppf') && String(draft.maturity || '').trim()) {
+    if (!isIsoDate(draft.maturity)) return { ok: false, error: 'The maturity date is not a date.' };
+    item.maturity = draft.maturity;
+  }
   const amount = number(draft.amount);
   if (amount == null) return { ok: false, error: kind === 'loan' ? 'Enter the amount still owed.' : 'Enter the balance.' };
   item.amount = amount;
@@ -239,3 +269,17 @@ export function findSchemes(schemes, query) {
 
 // npsnav.in answers { data: [[schemeCode, value], ...] }, for both prices and names.
 export const parsePairs = (json) => Object.fromEntries((Array.isArray(json?.data) ? json.data : []).filter((p) => Array.isArray(p) && p[0] && p[1] != null));
+
+// The months that kept their make-up, for these people: [{ month, parts: { type: value } }]. Months saved before types
+// were kept, or missing a person, are left out.
+export function worthByType({ months = {}, owners = [] }) {
+  const known = owners.filter((o) => Object.values(months).some((m) => m?.[o]));
+  return Object.keys(months)
+    .sort()
+    .filter((m) => known.length && known.every((o) => months[m]?.[o]?.p))
+    .map((month) => {
+      const parts = {};
+      for (const o of known) for (const [type, v] of Object.entries(months[month][o].p)) parts[type] = (parts[type] || 0) + v;
+      return { month, parts };
+    });
+}
