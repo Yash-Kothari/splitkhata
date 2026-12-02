@@ -107,6 +107,14 @@ person ticks "Don't show this again"; closing it without ticking hides it for th
 storage, one key per account (`splitkhata_tips_hidden_<gmail>`), so it comes back on a new phone or after site data is cleared.
 Settings > Account > Show the tour opens it again. Nothing is saved on the server. Not in your own app.
 
+## "What's new"
+
+`lib/whatsNew.js` holds `RELEASE_NOTES` (newest first). Add an entry with a release that changes something people can see, and
+only then. When the app opens, anyone with unseen notes gets one card with all of them (`components/WhatsNew.js`, decided in
+`WelcomeTips`), instead of the tour that time; closing it records the running version for that account in that browser
+(`splitkhata_seen_version_<gmail>`). With no record (new person, new phone, cleared data) nothing is announced. Settings >
+Account > What's new shows every note, once there is at least one. A test refuses a note for a version not yet reached, so bump first.
+
 ## Devices (where an account is signed in)
 
 Each browser that opens the shared app signed in is recorded once in `devices/{gmail}~{random device id}` (`recordDevice`,

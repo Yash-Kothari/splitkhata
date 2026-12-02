@@ -5,34 +5,53 @@ import { getJSON, setJSON } from '../lib/deviceStore';
 import { tipSteps, tipsHiddenKey, onShowTips } from '../lib/tips';
 import { isInstalledApp } from '../lib/homeScreen';
 import { shadowStyle } from '../lib/shadow';
+import { RELEASE_NOTES, unseenNotes, shownNotes, seenVersionKey, onShowWhatsNew } from '../lib/whatsNew';
+import { APP_VERSION } from '../lib/version';
+import WhatsNew from './WhatsNew';
 
 // Closing the card without ticking the box hides it for this visit only (until the page is opened again).
 let closedThisVisit = false;
 
-// Shared edition: a short "How it works" card when the app opens, until the person ticks "Don't show this again". It can be
-// opened again from Settings > Account. Mounted once, inside the signed-in tabs.
+// Shared edition: the cards shown when the app opens. "What's new" when there are changes this person has not seen (once
+// each); otherwise the "How it works" tour until they tick "Don't show this again". Never both. Either can be opened again
+// from Settings > Account. Mounted once, inside the signed-in tabs.
 export default function WelcomeTips() {
   const { realUser, viewAs } = useAuth();
   const email = String(realUser?.email || '').toLowerCase();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [dontShow, setDontShow] = useState(false);
+  const [news, setNews] = useState(null); // the release notes on show, or null
 
   useEffect(() => {
     if (!email || viewAs) return undefined;
     let cancelled = false;
-    getJSON(tipsHiddenKey(email), false).then((hidden) => {
+    Promise.all([getJSON(tipsHiddenKey(email), false), getJSON(seenVersionKey(email), null)]).then(([hidden, seen]) => {
       if (cancelled) return;
       setDontShow(Boolean(hidden));
+      const unseen = unseenNotes(RELEASE_NOTES, seen, APP_VERSION);
+      if (unseen.length) {
+        // Marked as seen when it is closed, so a reload before that shows it again.
+        closedThisVisit = true;
+        setNews(unseen);
+        return;
+      }
+      setJSON(seenVersionKey(email), APP_VERSION);
       if (!hidden && !closedThisVisit) setOpen(true);
     });
-    const stop = onShowTips(() => {
+    const stopTips = onShowTips(() => {
+      setNews(null);
       setStep(0);
       setOpen(true);
     });
+    const stopNews = onShowWhatsNew(() => {
+      setOpen(false);
+      setNews(shownNotes(RELEASE_NOTES, APP_VERSION));
+    });
     return () => {
       cancelled = true;
-      stop();
+      stopTips();
+      stopNews();
     };
   }, [email, viewAs]);
 
@@ -48,7 +67,19 @@ export default function WelcomeTips() {
     setJSON(tipsHiddenKey(email), dontShow);
   }
 
-  if (!open || viewAs || !email) return null;
+  if (viewAs || !email) return null;
+  if (news?.length) {
+    return (
+      <WhatsNew
+        notes={news}
+        onClose={() => {
+          setNews(null);
+          setJSON(seenVersionKey(email), APP_VERSION);
+        }}
+      />
+    );
+  }
+  if (!open) return null;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
       <View className="flex-1 bg-black/50 items-center justify-center px-5">
