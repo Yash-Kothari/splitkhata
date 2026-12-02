@@ -126,7 +126,10 @@ test('shared edition: every Firestore write in firebase.js goes through the read
 test('shared edition: the admin screen only reads', async () => {
   const src = readFileSync(join(root, 'app', '(tabs)', 'admin.js'), 'utf8');
   const imported = src.match(/import \{([^}]+)\} from '\.\.\/\.\.\/lib\/firebase';/)[1].split(',').map((n) => n.trim()).filter(Boolean);
-  assert.deepEqual(imported.filter((n) => !n.startsWith('subscribeTo')), [], 'the admin screen must not import anything that writes');
+  // The only two writes the owner has: ask a browser to sign out, and clear device records nobody has opened for 7 days
+  // (firestore.shared.rules allows exactly these and nothing else, and the rules tests check it).
+  const ownerWrites = ['requestDeviceSignOut', 'removeExpiredDevices'];
+  assert.deepEqual(imported.filter((n) => !n.startsWith('subscribeTo') && !ownerWrites.includes(n)), [], 'the admin screen must not import anything else that writes');
   // Every name it takes from utils has to exist: a plain-JS screen is not type-checked.
   const utils = await import('../lib/utils.js');
   const names = src.match(/import \{([^}]+)\} from '\.\.\/\.\.\/lib\/utils';/)[1].split(',').map((n) => n.trim()).filter(Boolean);

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile, recordDevice, deleteMyAccount } from './firebase';
+import { subscribeToAuth, isAllowedUser, setTenant, setReadOnly, ensureOwnProfile, recordDevice, deleteMyAccount, watchOwnDeviceSignOut, signOutUser } from './firebase';
 import { currentDeviceInfo } from './deviceInfo';
 import { reportError } from './errorReporting';
 import { IS_SHARED_EDITION } from './edition';
@@ -53,9 +53,12 @@ export function AuthProvider({ children }) {
       setViewAs(null);
       setUser(u);
       setInitializing(false);
+      stopWatching();
+      stopWatching = () => {};
       if (IS_SHARED_EDITION && u) {
         makeProfile(u, 0);
         touchDevice(u);
+        stopWatching = watchOwnDeviceSignOut(u, () => signOutUser().catch((err) => reportError(err, 'Could not sign out when asked')));
       } else {
         current = null;
       }
@@ -77,6 +80,9 @@ export function AuthProvider({ children }) {
     // refreshed when the app comes back to the front after a while. Never blocks anything; a failure is only skipped.
     let current = null;
     let lastTouch = 0;
+    // The owner can ask this browser to sign out (Admin > All Devices). It watches its own record; signing out also removes
+    // the record, which clears the request.
+    let stopWatching = () => {};
     function touchDevice(u) {
       current = u;
       lastTouch = Date.now();
@@ -89,6 +95,7 @@ export function AuthProvider({ children }) {
     if (IS_SHARED_EDITION && typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
     return () => {
       unsubscribe();
+      stopWatching();
       timers.forEach(clearTimeout);
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
     };

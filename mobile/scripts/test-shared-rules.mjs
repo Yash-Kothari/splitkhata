@@ -259,8 +259,30 @@ await allowed('the admin lists everyone\'s devices', async () => {
   if (snap.size < 1) throw new Error('expected alice\'s device');
 });
 await allowed('the admin reads one device', () => getDoc(doc(admin.db, 'devices', devId(A))));
-await denied('the admin cannot change a device', () => updateDoc(doc(admin.db, 'devices', devId(A)), { lastSeen: ts() }));
-await denied('the admin cannot delete a device', () => deleteDoc(doc(admin.db, 'devices', devId(A))));
+await denied('the admin cannot change a device\'s last seen time', () => updateDoc(doc(admin.db, 'devices', devId(A)), { lastSeen: ts() }));
+await denied('the admin cannot change a device\'s name or account', () => updateDoc(doc(admin.db, 'devices', devId(A)), { label: 'Mine', signOutRequestedAt: ts() }));
+await denied('the admin\'s sign-out request must carry the real time', () => updateDoc(doc(admin.db, 'devices', devId(A)), { signOutRequestedAt: new Date(2020, 1, 1) }));
+await denied('bob cannot ask alice\'s device to sign out', () => updateDoc(doc(B.db, 'devices', devId(A)), { signOutRequestedAt: ts() }));
+await denied('an unverified email cannot ask a device to sign out', () => updateDoc(doc(fakeAdmin.db, 'devices', devId(A)), { signOutRequestedAt: ts() }));
+await allowed('the admin asks alice\'s browser to sign out', () => updateDoc(doc(admin.db, 'devices', devId(A)), { signOutRequestedAt: ts() }));
+await allowed('alice\'s browser still refreshes its record with the request on it', () => updateDoc(doc(A.db, 'devices', devId(A)), { lastSeen: ts() }));
+await allowed('alice\'s browser reads the request on its own record', async () => {
+  const snap = await getDoc(doc(A.db, 'devices', devId(A)));
+  if (!snap.data().signOutRequestedAt) throw new Error('expected the request');
+});
+await denied('the admin cannot delete a device that was opened recently', () => deleteDoc(doc(admin.db, 'devices', devId(A))));
+// A record last opened 8 days ago (the rules insist on the real time when a browser writes, so it is planted directly).
+const staleId = devId(A, 'dev-stale001');
+const eightDaysAgo = new Date(Date.now() - 8 * 86400000).toISOString();
+const planted = await fetch(`http://127.0.0.1:${FS_PORT}/v1/projects/demo-shared/databases/(default)/documents/devices/${encodeURIComponent(staleId)}`, {
+  method: 'PATCH',
+  headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ fields: { email: { stringValue: A.email }, deviceId: { stringValue: 'dev-stale001' }, lastSeen: { timestampValue: eightDaysAgo }, firstSeen: { timestampValue: eightDaysAgo } } }),
+});
+if (!planted.ok) throw new Error(`could not plant the old record: ${planted.status}`);
+await denied('bob cannot delete an old record of alice\'s', () => deleteDoc(doc(B.db, 'devices', staleId)));
+await denied('an unverified email cannot delete an old record', () => deleteDoc(doc(fakeAdmin.db, 'devices', staleId)));
+await allowed('the admin clears a record nobody has opened for 8 days', () => deleteDoc(doc(admin.db, 'devices', staleId)));
 await denied('the admin cannot record a device for someone', () => setDoc(doc(admin.db, 'devices', devId(A, 'dev-cccccccc')), device(A, 'dev-cccccccc')));
 await denied('an unverified email gains nothing from being listed for devices', () => getDocs(collection(fakeAdmin.db, 'devices')));
 

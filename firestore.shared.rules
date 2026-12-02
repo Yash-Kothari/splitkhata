@@ -68,7 +68,7 @@ service cloud.firestore {
     // where they are signed in and the owner can help with support. A record holds browser, system and app version, no
     // content. You read and manage your own; an admin may read all, and writes nothing.
     function validDevice(d) {
-      return d.keys().hasOnly(['email', 'deviceId', 'browser', 'browserVersion', 'os', 'kind', 'standalone', 'appVersion', 'origin', 'label', 'firstSeen', 'lastSeen'])
+      return d.keys().hasOnly(['email', 'deviceId', 'browser', 'browserVersion', 'os', 'kind', 'standalone', 'appVersion', 'origin', 'label', 'firstSeen', 'lastSeen', 'signOutRequestedAt'])
         && d.keys().hasAll(['email', 'deviceId', 'browser', 'browserVersion', 'os', 'kind', 'standalone', 'appVersion', 'origin', 'firstSeen', 'lastSeen'])
         && d.email == myEmail()
         && d.deviceId is string && d.deviceId.size() >= 8 && d.deviceId.size() <= 64
@@ -93,13 +93,21 @@ service cloud.firestore {
         && id == myEmail() + '~' + request.resource.data.deviceId
         && request.resource.data.firstSeen == request.time
         && request.resource.data.lastSeen == request.time;
-      allow update: if signedIn()
-        && resource.data.email == myEmail()
-        && validDevice(request.resource.data)
-        && request.resource.data.firstSeen == resource.data.firstSeen
-        && request.resource.data.deviceId == resource.data.deviceId
-        && request.resource.data.lastSeen == request.time;
-      allow delete: if signedIn() && resource.data.email == myEmail();
+      allow update: if (signedIn()
+          && resource.data.email == myEmail()
+          && validDevice(request.resource.data)
+          && request.resource.data.firstSeen == resource.data.firstSeen
+          && request.resource.data.deviceId == resource.data.deviceId
+          && request.resource.data.lastSeen == request.time)
+        // The owner can ask a browser to sign itself out: the one field they may set, to the real time. The browser watches
+        // its own record and signs out when it appears (this is a request the app honours, not a lock).
+        || (isViewer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signOutRequestedAt'])
+          && request.resource.data.signOutRequestedAt == request.time);
+      // Your own record any time. The owner may also clear one nobody has opened for 7 days (the app does this itself when
+      // the owner opens the Admin tab).
+      allow delete: if (signedIn() && resource.data.email == myEmail())
+        || (isViewer() && resource.data.lastSeen < request.time - duration.value(7, 'd'));
     }
 
     match /groups/{gid} {

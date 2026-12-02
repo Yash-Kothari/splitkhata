@@ -109,11 +109,22 @@ storage (`lib/deviceInfo.js`), so a cleared browser is a new device. The browser
 visible to a page; only the Google account is.
 
 - Only an admin account sees its own list on the Personal tab (**Your Devices**: name one, remove an old one); ordinary people are still recorded (the Admin tab needs that) but are not shown the list. Removing only
-  takes it off the list: it returns the next time that browser opens the app. There is no remote sign-out.
+  takes it off the list: it returns the next time that browser opens the app.
+- **Signing out removes the browser's record** (`signOutUser`), so the list shows where an account is signed in now. It gives up
+  after 4 seconds (offline) and signs out anyway, leaving the record. Closing a tab without signing out leaves it too.
 - The owner's Admin tab lists all devices (**All Devices**, newest first, with a filter for ones needing attention: an older
-  version than the build the admin is on, or not open for 30 days) and each person's own under their page. Read only.
+  version than the build the admin is on, or not open for 3 days) and each person's own under their page. Otherwise read only.
+- **Sign out this device** (Admin > All Devices, or a person's page): sets `signOutRequestedAt` on that record. Each browser watches
+  its own record (`watchOwnDeviceSignOut`, from `AuthContext`) and signs itself out when it appears (which also deletes the record),
+  while it is open and online or the next time it opens. This is a request the app honours, not a lock: the Google session is not
+  revoked (that needs the Admin SDK, which means a Cloud Function and the paid Blaze plan) and the person can sign straight in again.
+- **Records not opened for 7 days are removed automatically**, but only while the owner has the Admin tab open (there is no server
+  to do it on a schedule on the free plan): `removeExpiredDevices` deletes each once, and the rules only let someone other than the
+  person delete a record whose `lastSeen` is over 7 days old, so a record just refreshed by its browser is refused and kept. A
+  browser that comes back later simply records itself again.
 - Rules: you read, rename and delete your own record; `firstSeen` never changes; `lastSeen` must be the server's time;
-  an admin reads all and writes nothing. A device appears only once it has opened a version that records it.
+  an admin reads all and may only set `signOutRequestedAt` (to the real time) or delete a record over 7 days old, nothing else.
+  A device appears only once it has opened a version that records it.
 - The owner notice (`OWNER_ACCESS_NOTICE`) says the owner can see this.
 - The app looks its own record up before writing it, and for a browser it has not recorded there is no document to read an
   email from, so `get` is judged by the id (`<your Gmail>~...`) rather than by the record's contents. Until that was fixed

@@ -1,4 +1,5 @@
 import { reportError } from './errorReporting';
+import { getDeviceId } from './deviceInfo';
 import { IS_SHARED_EDITION } from './edition';
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
@@ -55,6 +56,7 @@ import {
   describeSettlements,
   groupsToCheckForDeletion,
   accountDeletionPlan,
+  isExpiredDevice,
   evenSplitsToPin,
   DEFAULT_CURRENCIES as CURRENCIES,
   DEFAULT_PAYMENT_METHODS as PAYMENT_METHODS,
@@ -807,7 +809,13 @@ export async function recordDevice(user, info) {
 
 function toDevice(d) {
   const data = d.data();
-  return { id: d.id, ...data, firstSeenMs: data.firstSeen?.toMillis?.() ?? null, lastSeenMs: data.lastSeen?.toMillis?.() ?? null };
+  return {
+    id: d.id,
+    ...data,
+    firstSeenMs: data.firstSeen?.toMillis?.() ?? null,
+    lastSeenMs: data.lastSeen?.toMillis?.() ?? null,
+    signOutRequestedMs: data.signOutRequestedAt?.toMillis?.() ?? null,
+  };
 }
 const newestFirst = (a, b) => (b.lastSeenMs || 0) - (a.lastSeenMs || 0);
 
@@ -822,6 +830,42 @@ export function subscribeToMyDevices(email, onData, onError) {
 export function subscribeToAllDevices(onData, onError) {
   if (!IS_SHARED_EDITION) return () => {};
   return onSnapshot(collection(dbInstance, 'devices'), (snap) => onData(snap.docs.map(toDevice).sort(newestFirst)), onError);
+}
+
+// Owner only (Admin tab): asks that browser to sign itself out. It does so while it is open and online, or the next time it
+// opens (see watchOwnDeviceSignOut); nothing locks the account, so the person can sign straight back in.
+export async function requestDeviceSignOut(deviceDocId) {
+  await track(updateDoc(doc(dbInstance, 'devices', deviceDocId), { signOutRequestedAt: serverTimestamp() }), 'Could not ask the device to sign out');
+}
+
+// Owner only: clears records nobody has opened for DEVICE_EXPIRY_DAYS. Returns how many were cleared. A record that has
+// just been refreshed by its browser is refused by the rules and simply skipped.
+export async function removeExpiredDevices(devices, nowMs) {
+  const expired = devices.filter((d) => isExpiredDevice(d, nowMs));
+  let cleared = 0;
+  await Promise.all(
+    expired.map((d) =>
+      deleteDoc(doc(dbInstance, 'devices', d.id))
+        .then(() => {
+          cleared += 1;
+        })
+        .catch(() => {}),
+    ),
+  );
+  return cleared;
+}
+
+// This browser's own record: calls `onRequested` when the owner has asked it to sign out.
+export function watchOwnDeviceSignOut(user, onRequested) {
+  const deviceId = getDeviceId();
+  if (!deviceId || !user?.email) return () => {};
+  return onSnapshot(
+    deviceRef(user.email, deviceId),
+    (snap) => {
+      if (snap.exists() && snap.data().signOutRequestedAt && !snap.metadata.hasPendingWrites) onRequested();
+    },
+    () => {},
+  );
 }
 
 // Gives one of your devices a name ("Work laptop"); an empty name takes it off.
@@ -890,6 +934,16 @@ export async function signInDevTestUser(email = process.env.EXPO_PUBLIC_DEV_TEST
 }
 
 export async function signOutUser() {
+  // Shared edition: signing out takes this browser off the account's device list (Admin > All Devices), so the list shows
+  // where an account is signed in now. Never holds the sign-out up: offline, or on a slow connection, it gives up after a
+  // few seconds and the record simply stays, as it did before.
+  if (IS_SHARED_EDITION && auth.currentUser?.email) {
+    const deviceId = getDeviceId();
+    if (deviceId) {
+      const removal = deleteDoc(deviceRef(auth.currentUser.email, deviceId)).catch(() => {});
+      await Promise.race([removal, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    }
+  }
   setTenant(null);
   await signOut(auth);
 }

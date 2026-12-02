@@ -15,7 +15,7 @@ export const formatWhen = (ms) =>
   ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'just now';
 
 // One browser's details, as the person and the owner both see them.
-export function DeviceDetails({ device, nowMs }) {
+export function DeviceDetails({ device, nowMs, onSignOut }) {
   const flags = deviceFlags(device, APP_VERSION, nowMs);
   return (
     <>
@@ -24,6 +24,12 @@ export function DeviceDetails({ device, nowMs }) {
         Splitkhata v{device.appVersion} · {device.origin} · last open {formatWhen(device.lastSeenMs)} · first signed in {formatWhen(device.firstSeenMs)}
       </Text>
       {flags.length ? <Text className="font-body-semibold text-2xs text-stamp-red mt-0.5">{flags.join(' · ')}</Text> : null}
+      {device.signOutRequestedMs ? <Text className="font-body-semibold text-2xs text-muted-text mt-0.5">Sign-out asked {formatWhen(device.signOutRequestedMs)}; it happens when that browser is open</Text> : null}
+      {onSignOut ? (
+        <Pressable onPress={() => onSignOut(device)} className="self-start min-h-8 mt-1.5 justify-center rounded-lg border border-stamp-red/40 px-3 py-1.5">
+          <Text className="font-body-semibold text-xs text-stamp-red">{device.signOutRequestedMs ? 'Ask again' : 'Sign out this device'}</Text>
+        </Pressable>
+      ) : null}
     </>
   );
 }

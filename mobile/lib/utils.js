@@ -676,7 +676,12 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-export const STALE_DEVICE_DAYS = 30;
+export const STALE_DEVICE_DAYS = 3;
+// A device record nobody has opened for this long is cleared automatically (the owner's Admin tab does it, and the rules
+// only let a record this old be removed by someone other than its person).
+export const DEVICE_EXPIRY_DAYS = 7;
+
+export const isExpiredDevice = (device, nowMs) => Boolean(device.lastSeenMs) && nowMs - device.lastSeenMs > DEVICE_EXPIRY_DAYS * 86400000;
 
 // What is worth pointing out about a device: it is running an older version than `currentVersion`, or has not been open
 // for STALE_DEVICE_DAYS. lastSeenMs: milliseconds. Returns a list of short phrases (empty: nothing).

@@ -4331,6 +4331,7 @@ import {
   describeDevice,
   compareVersions,
   deviceFlags,
+  isExpiredDevice,
   applyProfileNames,
   memberNameForEmail as nameForEmail,
   groupDisplayName as displayNameForGroup,
@@ -4913,8 +4914,18 @@ test('compareVersions and deviceFlags point out old versions and long-unused dev
   const now = Date.UTC(2026, 11, 2);
   assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 86400000 }, '3.45.0', now), []);
   assert.deepEqual(deviceFlags({ appVersion: '3.44.0', lastSeenMs: now }, '3.45.0', now), ['older version (3.44.0)']);
-  assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 45 * 86400000 }, '3.45.0', now), ['not open for 45 days']);
+  assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 2 * 86400000 }, '3.45.0', now), []);
+  assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 5 * 86400000 }, '3.45.0', now), ['not open for 5 days']);
   assert.equal(deviceFlags({ appVersion: '3.46.0', lastSeenMs: now }, '3.45.0', now).length, 0);
+});
+
+test('a device nobody has opened for 7 days is expired, one without a last-seen time never is', () => {
+  const now = Date.UTC(2026, 11, 10);
+  assert.equal(isExpiredDevice({ lastSeenMs: now - 8 * 86400000 }, now), true);
+  assert.equal(isExpiredDevice({ lastSeenMs: now - 7 * 86400000 }, now), false);
+  assert.equal(isExpiredDevice({ lastSeenMs: now - 86400000 }, now), false);
+  assert.equal(isExpiredDevice({ lastSeenMs: null }, now), false);
+  assert.equal(isExpiredDevice({}, now), false);
 });
 
 test('an entry saved with the people it was for says so, even when it was everyone then', () => {

@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useGroup } from '../../lib/GroupContext';
 import { useAuth } from '../../lib/AuthContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
-import { subscribeToAllGroups, subscribeToAllDevices, subscribeToOwnName, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
+import { subscribeToAllGroups, subscribeToAllDevices, requestDeviceSignOut, removeExpiredDevices, subscribeToOwnName, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
 import { listPeople, describeEntrySplit, groupDisplayName, pairDisplayName, activeMemberKeys, computeSettlements, formatCurrency, formatDayMonth, deviceFlags } from '../../lib/utils';
 import { APP_VERSION } from '../../lib/version';
 import { reportError } from '../../lib/errorReporting';
+import { confirmAsync, notify } from '../../lib/dialogs';
 import { PeopleProvider, usePeople } from '../../lib/PeopleContext';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
 import { DeviceDetails } from '../../components/MyDevices';
 
-// The shared app's owner looking at other people's data. Read only, here and in firestore.shared.rules.
+// The shared app's owner looking at other people's data. Read only, here and in firestore.shared.rules, except on device
+// records: asking a browser to sign out, and clearing records nobody has opened for 7 days.
 
 const caption = 'font-body-semibold text-2xs uppercase tracking-wider text-muted-text';
 const empty = 'font-body text-sm text-muted-text';
@@ -88,7 +90,7 @@ function useProfileNames(emails) {
 }
 
 // What this person's own Personal tab and group list show.
-function PersonView({ person, groups, devices, nowMs, onBack, onOpenGroup }) {
+function PersonView({ person, groups, devices, nowMs, onBack, onOpenGroup, onSignOutDevice }) {
   const theirs = useMemo(() => groups.filter((g) => (g.memberEmails || []).includes(person.email)), [groups, person.email]);
   const { loading, people, owedToMe, iOwe, net, groupData } = usePersonalBalances(theirs, person.email);
   const { startViewAs } = useAuth();
@@ -144,7 +146,7 @@ function PersonView({ person, groups, devices, nowMs, onBack, onOpenGroup }) {
         {(devices || []).filter((d) => d.email === person.email).map((d) => (
           <View key={d.id} className="rounded-xl border border-ink/10 bg-paper px-3.5 py-3 mb-2">
             {d.label ? <Text className="font-body-semibold text-sm text-ink">{d.label}</Text> : null}
-            <DeviceDetails device={d} nowMs={nowMs} />
+            <DeviceDetails device={d} nowMs={nowMs} onSignOut={onSignOutDevice} />
           </View>
         ))}
       </Card>
@@ -234,6 +236,35 @@ function AdminScreen() {
   const [now] = useState(() => Date.now());
   useEffect(() => subscribeToAllGroups(setGroups, (err) => reportError(err, 'Could not load every group')), []);
   useEffect(() => subscribeToAllDevices(setDevices, (err) => reportError(err, 'Could not load the devices')), []);
+
+  // Records nobody has opened for 7 days are cleared as you look. Each is tried once; the rules refuse one that has just
+  // been refreshed. (There is no server to do this on a schedule, so it happens when this tab opens.)
+  const triedExpiry = useRef(new Set());
+  useEffect(() => {
+    if (!devices) return;
+    const fresh = devices.filter((d) => !triedExpiry.current.has(d.id));
+    fresh.forEach((d) => triedExpiry.current.add(d.id));
+    if (fresh.length) removeExpiredDevices(fresh, Date.now()).catch((err) => reportError(err, 'Could not clear old devices'));
+  }, [devices]);
+
+  // Devices worth a look: running an older version than this build, or not opened for a few days.
+  const flaggedDevices = (devices || []).filter((d) => deviceFlags(d, APP_VERSION, now).length);
+  const oldVersionCount = flaggedDevices.filter((d) => deviceFlags(d, APP_VERSION, now).some((f) => f.startsWith('older'))).length;
+  const unusedCount = flaggedDevices.filter((d) => deviceFlags(d, APP_VERSION, now).some((f) => f.startsWith('not open'))).length;
+
+  async function signOutDevice(d) {
+    const ok = await confirmAsync({
+      title: 'Sign this device out?',
+      message: `${d.email} on ${d.os || 'a device'}. It signs out while that browser is open and online, or the next time it opens. The person can sign in again straight away.`,
+      confirmLabel: 'Sign out',
+    });
+    if (!ok) return;
+    try {
+      await requestDeviceSignOut(d.id);
+    } catch (err) {
+      notify('Could Not Ask', err?.message || 'Something went wrong.');
+    }
+  }
   const members = useAllMembers(groups);
   const people = useMemo(() => listPeople(groups, members), [groups, members]);
   const deviceNames = useProfileNames((devices || []).map((d) => d.email));
@@ -246,7 +277,7 @@ function AdminScreen() {
   } else if (group) {
     body = <GroupView key={group.id} group={group} memberDocs={members[group.id]} backLabel={person ? person.name : 'Everyone'} onBack={() => setGroupId(null)} />;
   } else if (person) {
-    body = <PersonView key={person.email} person={person} groups={groups} devices={devices} nowMs={now} onBack={() => setPersonEmail(null)} onOpenGroup={setGroupId} />;
+    body = <PersonView key={person.email} person={person} groups={groups} devices={devices} nowMs={now} onBack={() => setPersonEmail(null)} onOpenGroup={setGroupId} onSignOutDevice={signOutDevice} />;
   } else {
     body = (
       <>
@@ -261,14 +292,22 @@ function AdminScreen() {
           <View className="flex-row items-center justify-between mb-1">
             <Text className="font-display text-lg text-ink">All Devices{devices ? ` (${devices.length})` : ''}</Text>
             <Pressable onPress={() => setOnlyOld((v) => !v)} hitSlop={6}>
-              <Text className="font-body-semibold text-xs text-ledger-green">{onlyOld ? 'Show all' : 'Only ones needing attention'}</Text>
+              <Text className="font-body-semibold text-xs text-ledger-green">{onlyOld ? 'Show all' : `Only ones needing attention (${flaggedDevices.length})`}</Text>
             </Pressable>
           </View>
           <Text className="font-body text-xs text-muted-text mb-3">
-            Every browser signed in to the app, newest first, against the current version (v{APP_VERSION}). Red: an older version, or not open for a month.
+            Every browser signed in to the app, newest first, against the current version (v{APP_VERSION}). Red: an older version, or not open for 3 days. A device not opened for 7 days is removed from this list automatically.
           </Text>
+          {flaggedDevices.length ? (
+            <Text className="font-body-semibold text-xs text-stamp-red mb-3">
+              {[oldVersionCount ? `${oldVersionCount} on an older version` : null, unusedCount ? `${unusedCount} not open for 3+ days` : null].filter(Boolean).join(' · ')}. The reason is in red on each one.
+            </Text>
+          ) : devices && devices.length ? (
+            <Text className="font-body text-xs text-muted-text mb-3">Nothing needs attention.</Text>
+          ) : null}
           {devices === null ? <Text className={empty}>Loading...</Text> : null}
           {devices && !devices.length ? <Text className={empty}>None recorded yet.</Text> : null}
+          {onlyOld && devices && devices.length && !flaggedDevices.length ? <Text className={empty}>No device is flagged.</Text> : null}
           {(devices || [])
             .filter((d) => !onlyOld || deviceFlags(d, APP_VERSION, now).length)
             .map((d) => (
@@ -278,7 +317,7 @@ function AdminScreen() {
                 </Text>
                 <Text className="font-body text-2xs text-muted-text">{d.email}</Text>
                 {d.label ? <Text className="font-body text-xs text-ink">{d.label}</Text> : null}
-                <DeviceDetails device={d} nowMs={now} />
+                <DeviceDetails device={d} nowMs={now} onSignOut={signOutDevice} />
               </View>
             ))}
         </Card>
