@@ -5,16 +5,18 @@ import { provisionalName, memberLabels } from './utils';
 // only ever looked up to be shown: change it and nothing saved has to change. Two people may share a name; they are
 // then shown with the start of their Gmail (memberLabels). In the admin app the people are already
 // names, and without a provider `label` hands back what it is given.
-const PeopleContext = createContext({ label: (key) => key });
+const PeopleContext = createContext({ label: (key) => key, memberKeys: null });
 
 // memberDocs: the open group's person records ({ name, email }).
-export function PeopleProvider({ memberDocs, children }) {
+// activeKeys: the people still in the group (shared edition); entries made for fewer than them say so.
+export function PeopleProvider({ memberDocs, activeKeys = null, children }) {
   const value = useMemo(() => {
     const names = memberLabels(memberDocs);
     return {
+      memberKeys: activeKeys,
       label: (key) => names.get(key) ?? (String(key).includes('@') ? provisionalName(key) : key),
     };
-  }, [memberDocs]);
+  }, [memberDocs, activeKeys]);
   return <PeopleContext.Provider value={value}>{children}</PeopleContext.Provider>;
 }
 

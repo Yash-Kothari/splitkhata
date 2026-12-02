@@ -6,7 +6,7 @@ import { useGroup } from '../../lib/GroupContext';
 import { useAuth } from '../../lib/AuthContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { subscribeToAllGroups, subscribeToAllDevices, subscribeToOwnName, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
-import { listPeople, describeEntrySplit, groupDisplayName, computeSettlements, formatCurrency, formatDayMonth, deviceFlags } from '../../lib/utils';
+import { listPeople, describeEntrySplit, groupDisplayName, pairDisplayName, activeMemberKeys, computeSettlements, formatCurrency, formatDayMonth, deviceFlags } from '../../lib/utils';
 import { APP_VERSION } from '../../lib/version';
 import { reportError } from '../../lib/errorReporting';
 import { PeopleProvider, usePeople } from '../../lib/PeopleContext';
@@ -166,8 +166,9 @@ function PersonView({ person, groups, devices, nowMs, onBack, onOpenGroup }) {
 
 // Entries name people by their Gmail; PeopleProvider turns that into the name to show.
 function GroupView({ group, memberDocs, backLabel, onBack }) {
+  const activeKeys = useMemo(() => activeMemberKeys(memberDocs, group.memberEmails), [memberDocs, group.memberEmails]);
   return (
-    <PeopleProvider memberDocs={memberDocs}>
+    <PeopleProvider memberDocs={memberDocs} activeKeys={activeKeys}>
       <GroupBody group={group} memberDocs={memberDocs} backLabel={backLabel} onBack={onBack} />
     </PeopleProvider>
   );
@@ -188,7 +189,7 @@ function GroupBody({ group, memberDocs, backLabel, onBack }) {
     <>
       <Back label={backLabel} onPress={onBack} />
       <Card className="px-4 py-4">
-        <Text className="font-display text-xl text-ink mb-1">{group.name}</Text>
+        <Text className="font-display text-xl text-ink mb-1">{pairDisplayName(group, memberDocs)}</Text>
         {(memberDocs || []).map((m) => (
           <Text key={m.email || m.name} className="font-body text-xs text-muted-text">
             {m.name} · {m.email}
@@ -284,7 +285,7 @@ function AdminScreen() {
         <Card className="px-4 py-4">
           <Text className="font-display text-lg text-ink mb-2">All Groups ({groups.length})</Text>
           {groups.map((g) => (
-            <Row key={g.id} title={g.name} detail={g.kind === 'direct' ? 'One-to-one tab' : countOf(g.memberEmails.length, 'person', 'people')} onPress={() => setGroupId(g.id)} />
+            <Row key={g.id} title={pairDisplayName(g, members[g.id])} detail={g.kind === 'direct' ? 'One-to-one tab' : countOf(g.memberEmails.length, 'person', 'people')} onPress={() => setGroupId(g.id)} />
           ))}
         </Card>
       </>

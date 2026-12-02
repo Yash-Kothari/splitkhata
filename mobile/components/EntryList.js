@@ -9,7 +9,7 @@ import { cardShadow } from './Card';
 import { notify, confirmAsync } from '../lib/dialogs';
 import { deleteInstallmentGroup, updateExpense } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
-import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth, comparePassbookEntries } from '../lib/utils';
+import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth, comparePassbookEntries, splitScopeNote } from '../lib/utils';
 import { themeRgba, themeColor } from '../lib/theme';
 import { usePeople } from '../lib/PeopleContext';
 
@@ -37,7 +37,8 @@ const EntryRow = memo(function EntryRow({
   onDeleteGroup,
   onDelete,
 }) {
-    const { label } = usePeople();
+    const { label, memberKeys } = usePeople();
+    const scopeNote = splitScopeNote(item, memberKeys, label);
     const isSettlement = item.splitType === 'settlement';
     const hasPoints = (isTravel || item.isTripRollup || isSettlement) && Number(item.rewardPoints || 0) !== 0;
     const isCashPool = isTravel && !item.split && isCashPaid(item) && !item.ownCash;
@@ -135,7 +136,7 @@ const EntryRow = memo(function EntryRow({
                         // installment shows its own slice, not the whole purchase's.
                         const total = Object.values(item.splitShares).reduce((a, b) => a + Number(b), 0) || 1;
                         const amounts = Object.entries(item.splitShares)
-                          .map(([name, v]) => `${name} ${formatCurrency((Number(v) / total) * item.amount)}`)
+                          .map(([name, v]) => `${label(name)} ${formatCurrency((Number(v) / total) * item.amount)}`)
                           .join(' · ');
                         // An entry split by ratio also shows its ratio ("2 : 3").
                         return item.splitMode === 'ratio'
@@ -144,6 +145,9 @@ const EntryRow = memo(function EntryRow({
                       })()}
                     </Text>
                   )}
+                  {scopeNote ? (
+                    <Text className="font-body-medium text-xs text-ledger-green bg-ledger-green/15 rounded px-1.5 py-0.5">{scopeNote}</Text>
+                  ) : null}
                   {item.splitType === 'owed' && item.owedBy && (
                     <Text className="font-body-medium text-xs text-ledger-green bg-ledger-green/15 rounded px-1.5 py-0.5">
                       {label(item.owedBy)} owes full amount

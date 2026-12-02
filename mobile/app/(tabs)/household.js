@@ -151,7 +151,7 @@ export function HouseholdScreen({ topSlot = null }) {
   );
 
   return (
-    <PeopleProvider memberDocs={memberDocs}>
+    <PeopleProvider memberDocs={memberDocs} activeKeys={FEATURES.groups ? activeMembers : null}>
     <View className="flex-1 bg-paper">
       <AppHeader badge={FEATURES.groups ? '👥 Groups' : '🏠 Household Ledger'} />
       <KeyboardAvoidingView style={{ flex: 1 }}>

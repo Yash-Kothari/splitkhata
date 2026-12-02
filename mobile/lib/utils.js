@@ -467,6 +467,27 @@ export function directGroupId(emailA, emailB) {
   return `direct~${a}~${b}`;
 }
 
+// A one-to-one tab named for both people as they are called now ("Yash & Asha"); the name saved on the tab is only what
+// they were called when it was made (often the start of a Gmail, for someone who had not signed in yet). Other groups: their name.
+export function pairDisplayName(group, memberDocs) {
+  if (group?.kind !== 'direct') return group?.name || 'Group';
+  const inOrder = [...(memberDocs || [])].map((m) => String(m.email || m.id || '').toLowerCase());
+  const emails = (group.memberEmails || []).map((e) => String(e).toLowerCase()).sort((a, b) => (inOrder.indexOf(a) + 1 || 99) - (inOrder.indexOf(b) + 1 || 99));
+  const names = emails.map((e) => memberNameForEmail(memberDocs, e) || e.split('@')[0]);
+  return names.length === 2 ? `${names[0]} & ${names[1]}` : group.name || 'Direct';
+}
+
+// For an even split that was between only some of the people now in the group (an expense made before someone joined, or one
+// that left someone out), what the entry row says so; null when it was everyone. `memberKeys` are everyone in the group.
+export function splitScopeNote(entry, memberKeys, label = (key) => key) {
+  if (!entry || !entry.split || !Array.isArray(memberKeys) || !memberKeys.length) return null;
+  if (entry.splitType && entry.splitType !== 'shared') return null;
+  const among = (entry.splitAmong || []).map((k) => String(k).toLowerCase());
+  if (!among.length) return null;
+  if (memberKeys.every((k) => among.includes(String(k).toLowerCase()))) return null;
+  return among.length === 1 ? `Only ${label(entry.splitAmong[0])}` : `Between ${entry.splitAmong.map(label).join(', ')}`;
+}
+
 // The member (by name) a signed-in email is, in one group's member docs ({ name, email }).
 export function memberNameForEmail(memberDocs, email) {
   const lower = String(email || '').toLowerCase();
@@ -717,7 +738,7 @@ export function describeEntrySplit(entry, label = (key) => key) {
   if (!entry.split) return `Paid by ${payer} · personal`;
   const shares = Object.keys(entry.splitShares || {});
   if (shares.length) return `Paid by ${payer} · custom split between ${shares.map(label).join(', ')}`;
-  if (!entry.splitAll && entry.splitAmong?.length) return `Paid by ${payer} · split between ${entry.splitAmong.map(label).join(', ')}`;
+  if (entry.splitAmong?.length) return `Paid by ${payer} · split between ${entry.splitAmong.map(label).join(', ')}`;
   return `Paid by ${payer} · split equally`;
 }
 

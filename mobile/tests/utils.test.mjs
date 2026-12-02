@@ -74,6 +74,8 @@ import {
   waitForSave,
   listPeople,
   describeEntrySplit,
+  pairDisplayName,
+  splitScopeNote,
   googleFirstName,
   provisionalName,
   exampleEmail,
@@ -4910,4 +4912,34 @@ test('compareVersions and deviceFlags point out old versions and long-unused dev
   assert.deepEqual(deviceFlags({ appVersion: '3.44.0', lastSeenMs: now }, '3.45.0', now), ['older version (3.44.0)']);
   assert.deepEqual(deviceFlags({ appVersion: '3.45.0', lastSeenMs: now - 45 * 86400000 }, '3.45.0', now), ['not open for 45 days']);
   assert.equal(deviceFlags({ appVersion: '3.46.0', lastSeenMs: now }, '3.45.0', now).length, 0);
+});
+
+test('an entry saved with the people it was for says so, even when it was everyone then', () => {
+  const e = { payer: 'a@x.com', split: true, splitType: 'shared', splitAll: true, splitAmong: ['a@x.com'] };
+  assert.equal(describeEntrySplit(e, (k) => k.split('@')[0]), 'Paid by a · split between a');
+});
+
+test('splitScopeNote names who an even split was between, only when that is not everyone in the group now', () => {
+  const label = (k) => ({ 'a@x.com': 'Yash', 'b@x.com': 'Asha' })[k];
+  const both = ['a@x.com', 'b@x.com'];
+  const base = { split: true, splitType: 'shared' };
+  assert.equal(splitScopeNote({ ...base, splitAll: true, splitAmong: ['a@x.com'] }, both, label), 'Only Yash');
+  assert.equal(splitScopeNote({ ...base, splitAmong: both }, both, label), null);
+  assert.equal(splitScopeNote({ ...base, splitAmong: ['a@x.com', 'b@x.com', 'c@x.com'] }, both, label), null);
+  assert.equal(splitScopeNote({ ...base, splitAmong: ['a@x.com', 'b@x.com'] }, ['a@x.com', 'b@x.com', 'c@x.com'], (k) => k[0]), 'Between a, b');
+  assert.equal(splitScopeNote({ ...base }, both, label), null);
+  assert.equal(splitScopeNote({ ...base, splitAmong: ['a@x.com'] }, null, label), null);
+  assert.equal(splitScopeNote({ split: false, splitAmong: ['a@x.com'] }, both, label), null);
+  assert.equal(splitScopeNote({ split: true, splitType: 'custom', splitAmong: ['a@x.com'] }, both, label), null);
+});
+
+test('pairDisplayName names a one-to-one tab from the two people as they are called now', () => {
+  const tab = { kind: 'direct', name: 'Yash & ysk011197', memberEmails: ['ysk011197@gmail.com', 'yash@gmail.com'] };
+  const docs = [
+    { id: 'yash@gmail.com', email: 'yash@gmail.com', name: 'Yash' },
+    { id: 'ysk011197@gmail.com', email: 'ysk011197@gmail.com', name: 'Asha' },
+  ];
+  assert.equal(pairDisplayName(tab, docs), 'Yash & Asha');
+  assert.equal(pairDisplayName(tab, []), 'ysk011197 & yash');
+  assert.equal(pairDisplayName({ kind: 'group', name: 'Trip', memberEmails: [] }, docs), 'Trip');
 });
