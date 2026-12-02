@@ -11,6 +11,7 @@ import { deleteInstallmentGroup, updateExpense } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
 import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth, comparePassbookEntries } from '../lib/utils';
 import { themeRgba, themeColor } from '../lib/theme';
+import { usePeople } from '../lib/PeopleContext';
 
 // Rows drawn at once. "All Months" and long trips can hold hundreds of entries; drawing every
 // one slows a phone down, so the rest wait behind a "Show more" button. The count above the
@@ -36,6 +37,7 @@ const EntryRow = memo(function EntryRow({
   onDeleteGroup,
   onDelete,
 }) {
+    const { label } = usePeople();
     const isSettlement = item.splitType === 'settlement';
     const hasPoints = (isTravel || item.isTripRollup || isSettlement) && Number(item.rewardPoints || 0) !== 0;
     const isCashPool = isTravel && !item.split && isCashPaid(item) && !item.ownCash;
@@ -94,7 +96,7 @@ const EntryRow = memo(function EntryRow({
               {isSettlement ? (
                 <View className="mt-1.5 flex-row">
                   <Text className="font-body-medium text-xs text-ledger-green bg-ledger-green/15 rounded px-1.5 py-0.5">
-                    ⇄ {item.payer} paid {item.owedBy}
+                    ⇄ {label(item.payer)} paid {label(item.owedBy)}
                   </Text>
                 </View>
               ) : (
@@ -104,7 +106,7 @@ const EntryRow = memo(function EntryRow({
                   </Text>
                   {isExchange && !item.amount ? null : (
                     <Text className="font-body text-xs text-muted-text">
-                      Paid by <Text className="font-body-semibold text-ink">{item.payer}</Text>
+                      Paid by <Text className="font-body-semibold text-ink">{label(item.payer)}</Text>
                     </Text>
                   )}
                   {isExchange ? (
@@ -144,7 +146,7 @@ const EntryRow = memo(function EntryRow({
                   )}
                   {item.splitType === 'owed' && item.owedBy && (
                     <Text className="font-body-medium text-xs text-ledger-green bg-ledger-green/15 rounded px-1.5 py-0.5">
-                      {item.owedBy} owes full amount
+                      {label(item.owedBy)} owes full amount
                     </Text>
                   )}
                   {item.paymentMethod && (
@@ -259,6 +261,7 @@ export default function EntryList({
 }) {
   const isTravel = ledger === 'travel';
   const [searchTerm, setSearchTerm] = useState('');
+  const { label } = usePeople();
   // The rail and dividers are drawn with raw colors (SVG / RN styles), so they
   // need the scheme picked explicitly - ink is light-on-dark in dark mode.
   const { colorScheme } = useColorScheme();
@@ -326,7 +329,7 @@ export default function EntryList({
         if (pendingDeletes[e.id]) return false;
         if (excludePaymentEntries && (e.splitType === 'settlement' || e.isTripRollup)) return false;
         if (!isTravel && selectedMonth !== 'all' && e.date?.slice(0, 7) !== selectedMonth) return false;
-        return entryMatchesSearch(e, searchTerm);
+        return entryMatchesSearch(e, searchTerm, label);
       })
       .sort((a, b) => {
         if (activeHighlightId) {
@@ -335,7 +338,7 @@ export default function EntryList({
         }
         return comparePassbookEntries(a, b);
       });
-  }, [entries, searchTerm, selectedMonth, isTravel, pendingDeletes, excludePaymentEntries, activeHighlightId]);
+  }, [entries, searchTerm, selectedMonth, isTravel, pendingDeletes, excludePaymentEntries, activeHighlightId, label]);
 
   const loading = entries === null;
 

@@ -8,6 +8,7 @@ import { useJump } from '../lib/JumpContext';
 import { formatCurrency, normalizeLedger, searchAllEntries, getMonthKey } from '../lib/utils';
 import { reportError } from '../lib/errorReporting';
 import PickerField from './PickerField';
+import { usePeople, personOptions } from '../lib/PeopleContext';
 import DateField from './DateField';
 
 function formatDate(dateStr) {
@@ -29,6 +30,7 @@ function uniqueSortedField(entries, field) {
 // the way web's App.jsx passes them down.
 export default function GlobalSearch({ visible, onClose: onCloseProp }) {
   const { height: windowHeight } = useWindowDimensions();
+  const { label } = usePeople();
   const router = useRouter();
   const { setPendingJump } = useJump();
   const [term, setTerm] = useState('');
@@ -100,7 +102,7 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
     paymentMethod: paymentMethodFilter || undefined,
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
-  });
+  }, label);
 
   function handleJumpTo(entry) {
     if (normalizeLedger(entry.ledger) === 'travel') {
@@ -141,7 +143,7 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
           <View className="px-4 py-3 border-b border-ink/10 bg-paper/30">
             <View className="flex-row flex-wrap" style={{ gap: 8 }}>
               <View className="w-[calc(50%-4px)]">
-                <PickerField label="Payer" value={payerFilter || 'Anyone'} options={['Anyone', ...payerOptions]} onChange={(v) => setPayerFilter(v === 'Anyone' ? '' : v)} />
+                <PickerField label="Payer" value={payerFilter || 'Anyone'} options={[{ value: 'Anyone', label: 'Anyone' }, ...personOptions(payerOptions, label)]} onChange={(v) => setPayerFilter(v === 'Anyone' ? '' : v)} />
               </View>
               <View className="w-[calc(50%-4px)]">
                 <PickerField label="Category" value={categoryFilter || 'Any category'} options={['Any category', ...categoryOptions]} onChange={(v) => setCategoryFilter(v === 'Any category' ? '' : v)} />
@@ -200,7 +202,7 @@ export default function GlobalSearch({ visible, onClose: onCloseProp }) {
                         <Text numberOfLines={1} className="font-body text-xs text-muted-text mt-1">{entry.note}</Text>
                       ) : null}
                       <Text className="font-body text-2xs text-muted-text mt-0.5">
-                        {formatDate(entry.date)} · Paid by {entry.payer}
+                        {formatDate(entry.date)} · Paid by {label(entry.payer)}
                       </Text>
                     </View>
                     <Text className="font-mono-bold text-sm text-ink shrink-0">{formatCurrency(entry.amount, 'INR')}</Text>

@@ -28,6 +28,7 @@ import {
   doc,
   getDocs,
   getDocsFromServer,
+  getDocFromServer,
   getDoc,
   onSnapshot,
   serverTimestamp,
@@ -43,6 +44,9 @@ import {
   DEFAULT_TRAVEL_CATEGORIES as TRAVEL_CATEGORIES,
   DEFAULT_PERSONS as PERSONS,
   uniqueMemberName,
+  googleFirstName,
+  provisionalName,
+  personRenameUpdates,
   checkMemberRemoval,
   describeSettlements,
   evenSplitsToPin,
@@ -430,7 +434,8 @@ export function createGroup({ name, kind = 'group', owner, others = [], id }) {
   const people = [{ name: owner.name, email: ownerEmail }];
   for (const o of others) {
     const email = cleanEmail(o.email);
-    if (!people.some((p) => p.email === email)) people.push({ name: String(o.name || '').trim() || email.split('@')[0], email });
+    // Someone added by another person has no name of their own yet: they show as their email until they sign in.
+    if (!people.some((p) => p.email === email)) people.push({ name: provisionalName(email), email, provisional: true });
   }
   if (people.length > MAX_GROUP_MEMBERS) throw new Error(`A group can have at most ${MAX_GROUP_MEMBERS} people.`);
   people.forEach((p, i) => {
@@ -442,7 +447,9 @@ export function createGroup({ name, kind = 'group', owner, others = [], id }) {
     'Could not create the group',
   );
   const batch = writeBatch(dbInstance);
-  people.forEach((p) => batch.set(doc(col('members', groupRef.id), p.email), { name: p.name, email: p.email, createdAt: serverTimestamp() }));
+  people.forEach((p) =>
+    batch.set(doc(col('members', groupRef.id), p.email), { name: p.name, email: p.email, ...(p.provisional ? { provisional: true } : {}), createdAt: serverTimestamp() }),
+  );
   batch.set(doc(col('settings', groupRef.id), 'seed_state'), { members: true }, { merge: true });
   const saved = Promise.all([groupSaved, track(batch.commit(), 'Could not save the group\'s people')]);
   saved.catch(() => {}); // a caller that does not wait still learns of it: whatever it writes to the group is refused too
@@ -450,7 +457,7 @@ export function createGroup({ name, kind = 'group', owner, others = [], id }) {
 }
 
 // Adds someone to the open group (any member may). They see the group as soon as they sign in.
-export async function addGroupMember({ name, email }) {
+export async function addGroupMember({ email }) {
   const clean = cleanEmail(email);
   const ref = doc(dbInstance, 'groups', tenantId);
   await runTransaction(dbInstance, async (tx) => {
@@ -460,19 +467,19 @@ export async function addGroupMember({ name, email }) {
     if (emails.length >= MAX_GROUP_MEMBERS) throw new Error(`A group can have at most ${MAX_GROUP_MEMBERS} people.`);
     tx.update(ref, { memberEmails: [...emails, clean] });
   });
-  await addMemberDocIfMissing(clean, String(name || '').trim() || clean.split('@')[0]);
+  await addMemberDocIfMissing(clean, provisionalName(clean), true);
 }
 
 // The person record for an email in the open group. One that exists is never renamed (past entries carry
 // that name), and a new one never takes a name already in use.
-async function addMemberDocIfMissing(email, name) {
+async function addMemberDocIfMissing(email, name, provisional = false) {
   const people = (await getDocsFromServer(col('members'))).docs.map((d) => d.data());
   if (people.some((p) => p.email === email)) return;
   const names = people.map((p) => p.name);
-  // First name the people on every even split that names nobody, so the newcomer is not counted into past expenses.
-  const toPin = evenSplitsToPin(await readOpenGroupExpenses(), names.filter(Boolean));
+  // First name the people (their Gmails) on every even split that names nobody, so the newcomer is not counted into past expenses.
+  const toPin = evenSplitsToPin(await readOpenGroupExpenses(), people.filter((p) => p.name).map((p) => p.email));
   await inBatches(toPin, (batch, { id, updates }) => batch.update(docAt('expenses', id), updates), 'Could not update past expenses');
-  await setDoc(doc(col('members'), email), { name: uniqueMemberName(name, names), email, createdAt: serverTimestamp() });
+  await setDoc(doc(col('members'), email), { name: uniqueMemberName(name, names), email, ...(provisional ? { provisional: true } : {}), createdAt: serverTimestamp() });
 }
 
 // Server reads: a stale or partial copy on this device must not decide who owes what, or leave data behind.
@@ -558,12 +565,46 @@ export async function renameGroup(name) {
   await updateDoc(doc(dbInstance, 'groups', tenantId), { name: String(name).trim() });
 }
 
+// Changes the name a person goes by in one group. Entries name people by their Gmail, so only their record changes; the
+// record's `provisional` mark (set while someone has not signed in) is cleared. `fixedName` renames to exactly that
+// name or fails; otherwise a name another person already has gets a number.
+async function setMemberName(groupId, email, newName, { fixedName }) {
+  const clean = cleanEmail(email);
+  const wanted = String(newName || '').trim();
+  if (!wanted) throw new Error('Enter a name.');
+  /** @type {Array<{id: string, name?: string}>} */
+  const people = (await getDocsFromServer(col('members', groupId))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (!people.some((p) => p.id === clean)) throw new Error('That person is not in this group.');
+  const others = people.filter((p) => p.id !== clean).map((p) => p.name);
+  if (fixedName && others.some((n) => String(n || '').trim().toLowerCase() === wanted.toLowerCase())) {
+    throw new Error(`Someone in this group is already called ${wanted}.`);
+  }
+  const name = fixedName ? wanted : uniqueMemberName(wanted, others);
+  await track(updateDoc(doc(col('members', groupId), clean), { name, provisional: false }), 'Could not rename');
+}
+
+// You changing your own name in the open group. (Other people's names are theirs to change.)
+export async function renameOwnName(email, newName) {
+  await setMemberName(tenantId, email, newName, { fixedName: true });
+}
+
+// When someone first signs in to a group they were added to, their name becomes their Google first name instead of
+// whatever they were listed as. Only a name still marked provisional is touched, so a name they chose is kept.
+// Returns 'missing' when their record is not there yet (the group is shown to them a moment before it is written), so
+// the caller can try again; otherwise 'done' (renamed) or 'kept' (nothing to change).
+export async function claimOwnName(groupId, user) {
+  const email = String(user.email).toLowerCase();
+  const mine = await getDocFromServer(doc(col('members', groupId), email));
+  if (!mine.exists()) return 'missing';
+  if (!mine.data().provisional) return 'kept';
+  await setMemberName(groupId, email, googleFirstName(user), { fixedName: false });
+  return 'done';
+}
+
 // Makes sure the signed-in person has their own member doc in the open group (for a group whose
 // creation was interrupted, or one they were added to by someone else).
 export async function ensureOwnMemberDoc(user) {
-  const email = String(user.email).toLowerCase();
-  const first = (user.displayName || email.split('@')[0]).trim().split(/\s+/)[0];
-  await addMemberDocIfMissing(email, first.charAt(0).toUpperCase() + first.slice(1));
+  await addMemberDocIfMissing(String(user.email).toLowerCase(), googleFirstName(user));
 }
 
 // Read-only listeners on a specific group (not necessarily the open one) - the Personal tab adds up
@@ -771,7 +812,8 @@ export function subscribeToMembers(onData, onError) {
       if (IS_SHARED_EDITION) {
         /** @type {Array<{id: string, name?: string, email?: string}>} */
         const rawDocs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        onData({ members: rawDocs.map((m) => m.name).filter(Boolean), rawDocs });
+        // People are their Gmail (the record's id) everywhere in a group; their names are only shown (PeopleContext).
+        onData({ members: rawDocs.filter((m) => m.name).map((m) => m.id), rawDocs });
         return;
       }
       // An empty result straight from the local cache says nothing about the
@@ -1424,28 +1466,7 @@ async function batchUpdateDocs(collectionRef, computeUpdates) {
 // additionally touches trip.guests arrays (a member never appears there);
 // a member rename touches nothing extra, so one function covers both.
 async function renamePersonEverywhere(oldName, newName) {
-  const entriesUpdated = await batchUpdateDocs(expensesRef(), (entry) => {
-    const updates = {};
-    let changed = false;
-    if (entry.payer === oldName) {
-      updates.payer = newName;
-      changed = true;
-    }
-    if (entry.owedBy === oldName) {
-      updates.owedBy = newName;
-      changed = true;
-    }
-    if (Array.isArray(entry.splitAmong) && entry.splitAmong.includes(oldName)) {
-      updates.splitAmong = entry.splitAmong.map((m) => (m === oldName ? newName : m));
-      changed = true;
-    }
-    if (entry.splitShares && Object.prototype.hasOwnProperty.call(entry.splitShares, oldName)) {
-      const { [oldName]: value, ...rest } = entry.splitShares;
-      updates.splitShares = { ...rest, [newName]: value };
-      changed = true;
-    }
-    return changed ? updates : null;
-  });
+  const entriesUpdated = await batchUpdateDocs(expensesRef(), (entry) => personRenameUpdates(entry, oldName, newName));
 
   await batchUpdateDocs(tripsRef(), (trip) => {
     const updates = {};

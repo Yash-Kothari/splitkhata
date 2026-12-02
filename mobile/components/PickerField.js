@@ -24,6 +24,7 @@ export default function PickerField({ label, value, options, onChange, labelExtr
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const rowRef = useRef(null);
+  const listRef = useRef(null);
   const normalized = normalizeOptions(options);
   const selected = normalized.find((o) => o.value === value);
 
@@ -84,10 +85,13 @@ export default function PickerField({ label, value, options, onChange, labelExtr
               style={{ position: 'absolute', ...menuVertical, left: menuLeft, width: menuWidth, maxHeight: maxMenuHeight }}
               className="bg-paper-card rounded-xl border border-ink/10 shadow-lg overflow-hidden"
             >
-              <ScrollView bounces={false}>
+              <ScrollView ref={listRef} bounces={false}>
                 {normalized.map((o) => (
                   <Pressable
                     key={o.value}
+                    // A long list opens with the chosen option at the top (the rest of the list is a scroll away in
+                    // both directions), not at its first option.
+                    onLayout={o.value === value ? (e) => listRef.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false }) : undefined}
                     onPress={() => handleSelect(o.value)}
                     className={`flex-row items-center justify-between px-3.5 py-2.5 ${o.value === value ? 'bg-ledger-green/10' : ''}`}
                   >

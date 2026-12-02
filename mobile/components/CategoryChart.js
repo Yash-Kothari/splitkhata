@@ -3,6 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Card from './Card';
 import PickerField from './PickerField';
+import { usePeople } from '../lib/PeopleContext';
 import SpendDrilldownModal from './SpendDrilldownModal';
 import { MAX_DONUT_SIZE, MIN_DONUT_SIZE, OUTER_R_RATIO, INNER_R_RATIO, PAD_DEG, donutSlicePath } from './donut';
 import {
@@ -20,6 +21,7 @@ import {
 // sectors via SVG arc paths) - tapping a legend row opens the
 // drill-down.
 export default function CategoryChart({ entries, selectedMonth, onMonthChange, availableMonths, ledger, budgets = {}, collapsible = false }) {
+  const { label } = usePeople();
   // The passbook's "All Months" choice is shared with this chart: treat it as
   // no month filter. It used to be passed through as the month 'all', which
   // matched nothing - an empty donut captioned "Invalid Date".
@@ -205,7 +207,7 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
           period={isTravel ? 'Whole trip' : selectedMonth === 'all' ? 'All months' : formatMonthLabel(selectedMonth)}
           entries={drilldownEntries}
           currency={currency}
-          detail={(e) => `${e.date} · Paid by ${e.payer}`}
+          detail={(e) => `${e.date} · Paid by ${label(e.payer)}`}
           budgetStatus={budgetStatus}
           emptyText="No expenses found for this category."
           onClose={() => setSelectedCategory(null)}

@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import { computePaymentReminder, formatCurrency } from '../lib/utils';
 import { cardShadow } from './Card';
+import { usePeople } from '../lib/PeopleContext';
 
 export default function PaymentReminderBanner({ entries, dbMembers, config }) {
+  const { label } = usePeople();
   const reminder = useMemo(
     () => computePaymentReminder(entries, 'household', dbMembers, config),
     [entries, dbMembers, config],
@@ -18,8 +20,8 @@ export default function PaymentReminderBanner({ entries, dbMembers, config }) {
     >
       <Text className="font-display text-sm text-ink mb-1">⏰ Payment Reminder</Text>
       <Text className="font-body text-sm text-ink">
-        <Text className="font-body-semibold">{reminder.debtor}</Text> owes{' '}
-        <Text className="font-body-semibold">{reminder.creditor}</Text> {formatCurrency(reminder.amount)}
+        <Text className="font-body-semibold">{label(reminder.debtor)}</Text> owes{' '}
+        <Text className="font-body-semibold">{label(reminder.creditor)}</Text> {formatCurrency(reminder.amount)}
       </Text>
       {reminder.daysSince != null && (
         <Text className="font-body text-2xs text-muted-text mt-0.5">

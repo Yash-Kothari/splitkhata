@@ -5,6 +5,7 @@ import Card from './Card';
 import PickerField from './PickerField';
 import FoldHeader from './FoldHeader';
 import { computeMemberTotalsForPeriod, getAvailableYears, getDefaultYear, formatCurrency, getMonthKey, todayISO, PERSON_COLORS } from '../lib/utils';
+import { usePeople } from '../lib/PeopleContext';
 import { themeColor } from '../lib/theme';
 import { LEDGER_NAME } from '../lib/edition';
 
@@ -16,6 +17,7 @@ import { LEDGER_NAME } from '../lib/edition';
 // shared expense - "my share" of a 50/50 dinner is half of it, not the
 // whole amount just because I happened to pay.
 export default function PersonSpendCard({ entries, members, activeMembers = null, deviceMemberName, collapsible = false }) {
+  const { label } = usePeople();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === 'dark';
   // On a phone the card folds to one line (my share and the year's total) like the Category Breakdown.
@@ -87,7 +89,7 @@ export default function PersonSpendCard({ entries, members, activeMembers = null
                 <View className="flex-row items-center justify-between mb-1">
                   <View className="flex-row items-center gap-1.5">
                     <View className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color }} />
-                    <Text className="font-body-semibold text-sm text-ink">{m}</Text>
+                    <Text className="font-body-semibold text-sm text-ink">{label(m)}</Text>
                   </View>
                   <Text className="font-mono-bold text-sm text-ink">{formatCurrency(amount)}</Text>
                 </View>

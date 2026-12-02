@@ -5,11 +5,13 @@ import Card from './Card';
 import SpendDrilldownModal from './SpendDrilldownModal';
 import { MAX_DONUT_SIZE, MIN_DONUT_SIZE, OUTER_R_RATIO, INNER_R_RATIO, PAD_DEG, donutSlicePath } from './donut';
 import { groupByPaymentMethod, getPaymentMethodEntries, formatCurrency, CATEGORY_COLORS } from '../lib/utils';
+import { usePeople } from '../lib/PeopleContext';
 
 // How the money was paid - cash, each card, UPI - as a donut with a legend; tapping a method opens its entries, like the
 // Category Breakdown. It counts exactly what the Category Breakdown counts, so the two totals match. `collapsible` folds it to a one-line
 // summary on a phone, like the Category Breakdown.
 export default function PaymentMethodChart({ entries, ledger, collapsible = false }) {
+  const { label } = usePeople();
   const data = useMemo(() => groupByPaymentMethod(entries, null, ledger), [entries, ledger]);
   const total = useMemo(() => data.reduce((sum, d) => sum + d.amount, 0), [data]);
   // Money received can leave a method net negative; a donut only draws what was spent, so slices and
@@ -126,7 +128,7 @@ export default function PaymentMethodChart({ entries, ledger, collapsible = fals
           title={selectedMethod}
           period={ledger === 'travel' ? 'Whole trip' : 'All months'}
           entries={drilldownEntries}
-          detail={(e) => `${e.date} · ${e.category} · Paid by ${e.payer}`}
+          detail={(e) => `${e.date} · ${e.category} · Paid by ${label(e.payer)}`}
           emptyText="No expenses found for this payment method."
           onClose={() => setSelectedMethod(null)}
         />

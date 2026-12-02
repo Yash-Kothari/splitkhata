@@ -10,6 +10,7 @@ import { updateExpense, updateExpenseWithCard } from '../lib/firebase';
 import { settleOrHandOff } from '../lib/saveHandoff';
 import { reportError } from '../lib/errorReporting';
 import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
+import { usePeople } from '../lib/PeopleContext';
 import {
   splitFieldsToSave,
   parseCustomShares,
@@ -60,6 +61,7 @@ export default function EditEntryRow({
     cashMovements,
   });
   const { amount, payer, category, splitType, owedBy, splitAmong, customShares, date, note, paymentMethod, selectedInstrument } = f;
+  const { label } = usePeople();
   const [saving, setSaving] = useState(false);
 
   // Keeps the card transaction an entry created in step with the entry:
@@ -235,9 +237,9 @@ export default function EditEntryRow({
     return (
       <View style={cardShadow} className="mx-4 my-3 p-4 rounded-2xl bg-paper-card border border-ledger-green/40">
         <Text className="font-body text-sm text-ink mb-3">
-          <Text className="font-body-semibold text-stamp-red">{entry.payer}</Text>
+          <Text className="font-body-semibold text-stamp-red">{label(entry.payer)}</Text>
           <Text> paid </Text>
-          <Text className="font-body-semibold text-ledger-green">{entry.owedBy}</Text>
+          <Text className="font-body-semibold text-ledger-green">{label(entry.owedBy)}</Text>
         </Text>
 
         <View className="flex-row flex-wrap" style={{ gap: 14 }}>

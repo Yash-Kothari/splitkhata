@@ -5,7 +5,7 @@ import { FEATURES } from '../../lib/edition';
 import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { createGroup, subscribeToMembers, ensureOwnMemberDoc, isReadOnly } from '../../lib/firebase';
-import { groupDisplayName, waitForSave, EXAMPLE_GROUP } from '../../lib/utils';
+import { groupDisplayName, waitForSave, googleFirstName, EXAMPLE_GROUP } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -15,11 +15,6 @@ import { HouseholdScreen } from './household';
 
 const label = 'font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1';
 const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper h-11';
-
-function firstName(user) {
-  const first = String(user?.displayName || user?.email || 'Me').trim().split(/[\s@]+/)[0];
-  return first.charAt(0).toUpperCase() + first.slice(1);
-}
 
 // Above the open group's ledger: where you are, who is in it, and a way back.
 function GroupHeader() {
@@ -94,7 +89,7 @@ function GroupList() {
     try {
       const { id, saved } = createGroup({
         name,
-        owner: { uid: user.uid, email: user.email, name: firstName(user) },
+        owner: { uid: user.uid, email: user.email, name: googleFirstName(user) },
       });
       const reached = await waitForSave(saved);
       setName('');

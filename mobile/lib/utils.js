@@ -246,17 +246,18 @@ const GLOBAL_SEARCH_RESULT_LIMIT = 50;
 // a filter, not just an empty term.
 // True when every word of `term` appears somewhere in the entry: note, category, who paid, trip, payment method, either amount
 // or a tag. The passbook search and the search across all entries both use it, so they always find the same things.
-export function entryMatchesSearch(entry, term) {
+// `label` turns a person's key into the name shown for them (the shared edition keys people by Gmail).
+export function entryMatchesSearch(entry, term, label = (key) => key) {
   const tokens = (term || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!tokens.length) return true;
-  const haystack = [entry.note, entry.category, entry.payer, entry.tripName, entry.paymentMethod, entry.amount, entry.localAmount, ...(entry.tags || [])]
+  const haystack = [entry.note, entry.category, entry.payer && label(entry.payer), entry.tripName, entry.paymentMethod, entry.amount, entry.localAmount, ...(entry.tags || [])]
     .filter((v) => v != null && v !== '')
     .join(' ')
     .toLowerCase();
   return tokens.every((t) => haystack.includes(t));
 }
 
-export function searchAllEntries(entries, term, filters = {}) {
+export function searchAllEntries(entries, term, filters = {}, label = (key) => key) {
   const { payer, category, paymentMethod, dateFrom, dateTo } = filters;
   const tokens = (term || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hasFilter = Boolean(payer || category || paymentMethod || dateFrom || dateTo);
@@ -268,7 +269,7 @@ export function searchAllEntries(entries, term, filters = {}) {
     .filter((e) => !paymentMethod || e.paymentMethod === paymentMethod)
     .filter((e) => !dateFrom || e.date >= dateFrom)
     .filter((e) => !dateTo || e.date <= dateTo)
-    .filter((e) => entryMatchesSearch(e, term))
+    .filter((e) => entryMatchesSearch(e, term, label))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, GLOBAL_SEARCH_RESULT_LIMIT);
 }
@@ -495,16 +496,17 @@ export function computePersonalBalances(groupsData, myEmail) {
   const me = String(myEmail || '').toLowerCase();
   const byEmail = new Map();
   for (const g of groupsData || []) {
-    const docs = (g.memberDocs || []).filter((m) => m.name);
-    const mine = docs.find((m) => String(m.email || '').toLowerCase() === me);
+    // Entries name people by their Gmail, so the balance is worked out on Gmails and only shown with names.
+    const docs = (g.memberDocs || []).filter((m) => m.name && m.email);
+    const mine = docs.find((m) => String(m.email).toLowerCase() === me);
     if (!mine) continue;
-    const lines = computeSettlements(g.entries || [], 'household', docs.map((m) => m.name), 'amount', { keepOrder: true });
+    const lines = computeSettlements(g.entries || [], 'household', docs.map((m) => String(m.email).toLowerCase()), 'amount', { keepOrder: true });
     for (const other of docs) {
       const otherEmail = String(other.email || '').toLowerCase();
       if (!otherEmail || otherEmail === me) continue;
       const paise = lines.reduce((sum, line) => {
-        if (line.debtor === other.name && line.creditor === mine.name) return sum + toPaise(line.amount);
-        if (line.debtor === mine.name && line.creditor === other.name) return sum - toPaise(line.amount);
+        if (line.debtor === otherEmail && line.creditor === me) return sum + toPaise(line.amount);
+        if (line.debtor === me && line.creditor === otherEmail) return sum - toPaise(line.amount);
         return sum;
       }, 0);
       if (!paise && g.memberEmails && !g.memberEmails.includes(otherEmail)) continue;
@@ -575,17 +577,41 @@ export function formatDayMonth(dateStr) {
   }
 }
 
-// The examples in the shared edition's empty name and email boxes, made from the signed-in person's own first name
-// (their Gmail's first part if Google gives none), so they read as someone they might add. The group's is fixed.
+// The name a person goes by in the shared edition: their Google first name (the first part of their Gmail if Google
+// gives none). Nobody types it for them.
+export function googleFirstName(user) {
+  const first = String(user?.displayName || '').trim().split(/\s+/)[0] || String(user?.email || 'Me').split(/[@._+]/)[0];
+  return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+// What someone who has not signed in yet shows as: the first part of their email. It is replaced by their Google first
+// name when they sign in (claimOwnName in lib/firebase.js).
+export function provisionalName(email) {
+  return String(email || '').trim().toLowerCase().split('@')[0];
+}
+
+// The example in the shared edition's empty email box, made from the signed-in person's own first name so it reads as
+// someone they might add. The group's is fixed.
 export const EXAMPLE_GROUP = 'e.g. Goa';
 
-export function exampleEntry(user) {
-  const first =
-    String(user?.displayName || '').trim().split(/\s+/)[0] || String(user?.email || '').split(/[@._+]/)[0];
-  const handle = first.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!handle) return { name: 'e.g. Bunty', email: 'e.g. bunty@gmail.com' };
-  const name = first.charAt(0).toUpperCase() + first.slice(1);
-  return { name: `e.g. ${name}'s Friend`, email: `e.g. ${handle}.pal@gmail.com` };
+export function exampleEmail(user) {
+  const handle = googleFirstName(user).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return handle && handle !== 'me' ? `e.g. ${handle}.pal@gmail.com` : 'e.g. bunty@gmail.com';
+}
+
+// The changes that rename a person on one entry, or null if the entry does not name them. Entries save names.
+export function personRenameUpdates(entry, oldName, newName) {
+  const updates = {};
+  if (entry.payer === oldName) updates.payer = newName;
+  if (entry.owedBy === oldName) updates.owedBy = newName;
+  if (Array.isArray(entry.splitAmong) && entry.splitAmong.includes(oldName)) {
+    updates.splitAmong = entry.splitAmong.map((m) => (m === oldName ? newName : m));
+  }
+  if (entry.splitShares && Object.prototype.hasOwnProperty.call(entry.splitShares, oldName)) {
+    const { [oldName]: value, ...rest } = entry.splitShares;
+    updates.splitShares = { ...rest, [newName]: value };
+  }
+  return Object.keys(updates).length ? updates : null;
 }
 
 // --- Shared edition: the admin screen ----------------------------------------------------------
@@ -607,23 +633,24 @@ export function listPeople(groups, membersByGroup = {}) {
     .sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email));
 }
 
-// One line on how an entry counts, for a list that is only read.
-export function describeEntrySplit(entry) {
-  if (entry.splitType === 'settlement') return `${entry.payer} paid ${entry.owedBy}`;
-  if (entry.splitType === 'owed') return `Paid by ${entry.payer} · ${entry.owedBy} owes it`;
-  if (!entry.split) return `Paid by ${entry.payer} · personal`;
+// One line on how an entry counts, for a list that is only read. `label` turns a person's key into the name to show.
+export function describeEntrySplit(entry, label = (key) => key) {
+  const payer = label(entry.payer);
+  if (entry.splitType === 'settlement') return `${payer} paid ${label(entry.owedBy)}`;
+  if (entry.splitType === 'owed') return `Paid by ${payer} · ${label(entry.owedBy)} owes it`;
+  if (!entry.split) return `Paid by ${payer} · personal`;
   const shares = Object.keys(entry.splitShares || {});
-  if (shares.length) return `Paid by ${entry.payer} · custom split between ${shares.join(', ')}`;
-  if (!entry.splitAll && entry.splitAmong?.length) return `Paid by ${entry.payer} · split between ${entry.splitAmong.join(', ')}`;
-  return `Paid by ${entry.payer} · split equally`;
+  if (shares.length) return `Paid by ${payer} · custom split between ${shares.map(label).join(', ')}`;
+  if (!entry.splitAll && entry.splitAmong?.length) return `Paid by ${payer} · split between ${entry.splitAmong.map(label).join(', ')}`;
+  return `Paid by ${payer} · split equally`;
 }
 
 // --- Shared edition: joining, leaving and being removed ----------------------------------------
 // A person record stays after someone goes, so past expenses still add up. Only people whose email is
-// still on the group can be picked for something new.
-export function activeMemberNames(memberDocs, memberEmails) {
+// still on the group can be picked for something new. People are identified by their lowercase Gmail (see PeopleContext).
+export function activeMemberKeys(memberDocs, memberEmails) {
   const emails = new Set((memberEmails || []).map((e) => String(e).toLowerCase()));
-  return (memberDocs || []).filter((m) => m.name && emails.has(String(m.email || '').toLowerCase())).map((m) => m.name);
+  return (memberDocs || []).filter((m) => m.name && emails.has(String(m.email || '').toLowerCase())).map((m) => String(m.email).toLowerCase());
 }
 
 // Everyone an entry counts: who paid, who owes, and who it is split between (everyone, if it names nobody).
@@ -641,14 +668,18 @@ export function membersForEntry(entry, members, activeNames) {
 
 // Can this person be removed, or leave? openLines: the group's "who owes whom" lines that name them (empty means
 // settled). onEntries: whether any expense counts them - if none does, their record can go too.
+// The lines come back with names for people, ready to show.
 export function checkMemberRemoval(entries, memberDocs, email) {
-  const docs = (memberDocs || []).filter((m) => m.name);
+  const docs = (memberDocs || []).filter((m) => m.name && m.email);
   const lower = String(email || '').toLowerCase();
   const name = memberNameForEmail(docs, lower);
   if (!name) return { name: null, openLines: [], onEntries: false };
-  const names = docs.map((m) => m.name);
-  const openLines = computeSettlements(entries || [], 'household', names, 'amount', { keepOrder: true }).filter((l) => l.debtor === name || l.creditor === name);
-  return { name, openLines, onEntries: (entries || []).some((e) => namesOnEntry(e, names).has(name)) };
+  const keys = docs.map((m) => String(m.email).toLowerCase());
+  const nameOf = (key) => memberNameForEmail(docs, key) || key;
+  const openLines = computeSettlements(entries || [], 'household', keys, 'amount', { keepOrder: true })
+    .filter((l) => l.debtor === lower || l.creditor === lower)
+    .map((l) => ({ ...l, debtor: nameOf(l.debtor), creditor: nameOf(l.creditor) }));
+  return { name, openLines, onEntries: (entries || []).some((e) => namesOnEntry(e, keys).has(lower)) };
 }
 
 // "Bob owes Alice ₹250.00", one per line.
@@ -667,7 +698,7 @@ export function splitFieldsToSave(splitType, splitAmong, members, { pinNames = f
   return { splitAmong: splitAmong.length ? splitAmong : members, splitAll: untouched ? Boolean(previous.splitAll) : !narrowed };
 }
 
-// Even splits that name nobody, with the names to write on them before someone new joins.
+// Even splits that name nobody, with the people (their keys) to write on them before someone new joins.
 export function evenSplitsToPin(entries, names) {
   if (!names.length) return [];
   return (entries || [])
@@ -1387,15 +1418,13 @@ export function formatMonthLabel(monthKey) {
   return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
 }
 
-// The months the passbook can show: this month first, then earlier months newest first, then upcoming months (instalments
-// and bills dated ahead) nearest first - so one far-off instalment never pushes today out of sight.
+// The months the passbook can show, newest first, with this month always among them. The picker opens scrolled to the
+// selected month (see PickerField), so later months (instalments, bills dated ahead) wait above it.
 export function getAvailableMonths(entries = [], today = new Date()) {
   const current = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   const months = new Set(entries.map((e) => getMonthKey(e.date)).filter(Boolean));
   months.add(current);
-  const past = [...months].filter((m) => m < current).sort().reverse();
-  const upcoming = [...months].filter((m) => m > current).sort();
-  return [current, ...past, ...upcoming];
+  return [...months].sort().reverse();
 }
 
 // The passbook's order: pinned entries first, then newest date first, and within a date the one created last first.

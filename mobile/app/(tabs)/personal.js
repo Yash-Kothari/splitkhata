@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useGroup } from '../../lib/GroupContext';
 import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { createGroup, addExpensesToGroups } from '../../lib/firebase';
-import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave, exampleEntry } from '../../lib/utils';
+import { directGroupId, memberNameForEmail, planPersonalSettlement, uniqueMemberName, formatCurrency, parseAmountInput, todayISO, isValidISODate, waitForSave, googleFirstName, provisionalName, exampleEmail } from '../../lib/utils';
 import { notify } from '../../lib/dialogs';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -15,11 +15,6 @@ import DateField from '../../components/DateField';
 
 const label = 'font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1';
 const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper h-11';
-
-function firstName(user) {
-  const first = String(user?.displayName || user?.email || 'Me').trim().split(/[\s@]+/)[0];
-  return first.charAt(0).toUpperCase() + first.slice(1);
-}
 
 function Summary({ owedToMe, iOwe, net }) {
   return (
@@ -168,12 +163,10 @@ function PersonRow({ person, directId, onSettle, onAddExpense, directReady }) {
 
 function PersonalScreen() {
   const { user } = useAuth();
-  const example = exampleEntry(user);
   const { groups, selectGroup } = useGroup();
   const router = useRouter();
   const me = String(user?.email || '').toLowerCase();
   const { loading, people, owedToMe, iOwe, net, groupData } = usePersonalBalances(groups, me);
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [adding, setAdding] = useState(false);
 
@@ -183,23 +176,15 @@ function PersonalScreen() {
       const found = memberNameForEmail(groupData[g.id]?.memberDocs, me);
       if (found) return found;
     }
-    return firstName(user);
+    return googleFirstName(user);
   }
 
-  // The hidden two-person ledger with this person, created on first use. Returns { id, myName, theirName, saved };
-  // `saved` is set only while the server does not have the ledger yet.
+  // The hidden two-person ledger with this person, created on first use. Returns { id, saved }; `saved` is set only
+  // while the server does not have the ledger yet. Entries in it name the two people by their Gmail.
   function ensureDirect(otherEmail, otherName) {
     const id = directGroupId(me, otherEmail);
     const existing = (groups || []).find((g) => g.id === id);
-    if (existing) {
-      const docs = groupData[id]?.memberDocs || [];
-      return {
-        id,
-        myName: memberNameForEmail(docs, me) || myNameAnywhere(),
-        theirName: memberNameForEmail(docs, otherEmail) || otherName,
-        saved: existing.unsaved ? new Promise(() => {}) : null,
-      };
-    }
+    if (existing) return { id, saved: existing.unsaved ? new Promise(() => {}) : null };
     const mine = myNameAnywhere();
     const theirs = uniqueMemberName(otherName, [mine]);
     const { saved } = createGroup({
@@ -207,9 +192,9 @@ function PersonalScreen() {
       kind: 'direct',
       name: `${mine} & ${theirs}`,
       owner: { uid: user.uid, email: me, name: mine },
-      others: [{ name: theirs, email: otherEmail }],
+      others: [{ email: otherEmail }],
     });
-    return { id, myName: mine, theirName: theirs, saved };
+    return { id, saved };
   }
 
   // Opens the ledger with someone, in the Groups tab. A new one is waited for only so long.
@@ -229,8 +214,7 @@ function PersonalScreen() {
     try {
       const otherEmail = email.trim().toLowerCase();
       if (otherEmail === me) throw new Error("That's your own email.");
-      await openDirect(otherEmail, name.trim() || otherEmail.split('@')[0]);
-      setName('');
+      await openDirect(otherEmail, provisionalName(otherEmail));
       setEmail('');
     } catch (err) {
       notify('Could Not Add', err?.message || 'Something went wrong.');
@@ -252,18 +236,15 @@ function PersonalScreen() {
   async function handleSettle(person, amount, date, note) {
     const directId = directGroupId(me, person.email);
     const plan = planPersonalSettlement(person, amount, directId);
-    const direct = plan.some((line) => line.groupId === directId) ? ensureDirect(person.email, person.name) : null;
+    if (plan.some((line) => line.groupId === directId)) ensureDirect(person.email, person.name);
     const partOf = plan.length > 1 && amount > 0 ? `Part of a ${formatCurrency(amount)} payment` : '';
     const lines = plan.map((line) => {
-      const docs = groupData[line.groupId]?.memberDocs;
-      const myName = line.groupId === directId ? direct.myName : memberNameForEmail(docs, me);
-      const theirName = line.groupId === directId ? direct.theirName : memberNameForEmail(docs, person.email);
       return {
         groupId: line.groupId,
         entry: {
           amount: line.amount,
-          payer: line.theyPaid ? theirName : myName,
-          owedBy: line.theyPaid ? myName : theirName,
+          payer: line.theyPaid ? person.email : me,
+          owedBy: line.theyPaid ? me : person.email,
           splitType: 'settlement',
           split: true,
           category: 'Settlement',
@@ -310,16 +291,14 @@ function PersonalScreen() {
             <Card className="px-4 py-4">
               <Text className="font-display text-lg text-ink mb-1">Split with Someone</Text>
               <Text className="font-body text-xs text-muted-text mb-3">
-                Add a person by Gmail to keep a one-to-one tab with them, outside any group. They need to sign in with that Google account to see it.
+                Add a person by Gmail to keep a one-to-one tab with them, outside any group. They need to sign in with that Google account to see it, and their name appears once they do.
               </Text>
-              <Text className={label}>Name</Text>
-              <TextInput value={name} onChangeText={setName} placeholder={example.name} className={`${input} mb-2`} />
               <Text className={label}>Gmail</Text>
               <View className="flex-row gap-2">
                 <TextInput
                   value={email}
                   onChangeText={setEmail}
-                  placeholder={example.email}
+                  placeholder={exampleEmail(user)}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   className={`${input} flex-1`}

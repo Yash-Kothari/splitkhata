@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { notify } from '../lib/dialogs';
 import PickerField from './PickerField';
+import { usePeople, personOptions } from '../lib/PeopleContext';
 import { cardShadow } from './Card';
 import { updateInstallmentGroup } from '../lib/firebase';
 import { splitFieldsToSave } from '../lib/utils';
@@ -37,6 +38,7 @@ function Chip({ label, selected, onPress }) {
 // different split type here; to change the actual share amounts, edit that
 // one installment row individually instead - P1-14.
 export default function EditInstallmentGroupRow({ groupId, sampleEntry, categories, members, count, onCancel, onSaved, onSaveError }) {
+  const { label } = usePeople();
   const [payer, setPayer] = useState(sampleEntry.payer);
   const [category, setCategory] = useState(sampleEntry.category);
   const initialSplitType = sampleEntry.splitType === 'custom' ? 'custom' : sampleEntry.splitType || (sampleEntry.split ? 'shared' : 'personal');
@@ -105,7 +107,7 @@ export default function EditInstallmentGroupRow({ groupId, sampleEntry, categori
         </View>
 
         <View className="w-[calc(50%-6px)] sm:w-[calc(33.333%-8px)]">
-          <PickerField label="Who Paid" value={payer} options={members} onChange={setPayer} />
+          <PickerField label="Who Paid" value={payer} options={personOptions(members, label)} onChange={setPayer} />
         </View>
 
         {splitType === 'owed' && (
@@ -113,7 +115,7 @@ export default function EditInstallmentGroupRow({ groupId, sampleEntry, categori
             <PickerField
               label="Who Owes the Full Amount"
               value={owedBy}
-              options={members.filter((m) => m !== payer)}
+              options={personOptions(members.filter((m) => m !== payer), label)}
               onChange={setOwedBy}
             />
           </View>
@@ -124,7 +126,7 @@ export default function EditInstallmentGroupRow({ groupId, sampleEntry, categori
             <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1">Split Among</Text>
             <View className="flex-row flex-wrap">
               {members.map((m) => (
-                <Chip key={m} label={m} selected={splitAmong.includes(m)} onPress={() => toggleSplitAmong(m)} />
+                <Chip key={m} label={label(m)} selected={splitAmong.includes(m)} onPress={() => toggleSplitAmong(m)} />
               ))}
             </View>
           </View>

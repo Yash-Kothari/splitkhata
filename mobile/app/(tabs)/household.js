@@ -20,7 +20,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useJump } from '../../lib/JumpContext';
 import { useUndoDelete } from '../../lib/useUndoDelete';
 import { usePaymentInstruments } from '../../lib/usePaymentInstruments';
-import { DEFAULT_PERSONS, DEFAULT_CATEGORIES, todayISO, getMonthKey, getAvailableMonths, formatCurrency, memberForUser, memberNameForEmail, activeMemberNames } from '../../lib/utils';
+import { DEFAULT_PERSONS, DEFAULT_CATEGORIES, todayISO, getMonthKey, getAvailableMonths, formatCurrency, memberForUser, activeMemberKeys } from '../../lib/utils';
 import { reportError } from '../../lib/errorReporting';
 import AddEntryForm from '../../components/AddEntryForm';
 import EntryList from '../../components/EntryList';
@@ -33,6 +33,7 @@ import MonthChart from '../../components/MonthChart';
 import CategoryChart from '../../components/CategoryChart';
 import PersonSpendCard from '../../components/PersonSpendCard';
 import { useGroup } from '../../lib/GroupContext';
+import { PeopleProvider } from '../../lib/PeopleContext';
 import UndoToast from '../../components/UndoToast';
 
 // `topSlot` (shared edition) is the group header shown above the balance - see groups.js.
@@ -104,12 +105,12 @@ export function HouseholdScreen({ topSlot = null }) {
   // Shared edition: people who left or were removed still count in past balances, but can't be picked for new entries.
   const { activeGroup } = useGroup();
   const activeMembers = useMemo(() => {
-    const names = activeGroup ? activeMemberNames(memberDocs, activeGroup.memberEmails) : [];
-    return names.length ? names : null;
+    const keys = activeGroup ? activeMemberKeys(memberDocs, activeGroup.memberEmails) : [];
+    return keys.length ? keys : null;
   }, [activeGroup, memberDocs]);
 
-  // Shared edition: you are the member whose email is yours (names can repeat across groups); admin: matched by first name.
-  const myName = FEATURES.groups ? memberNameForEmail(memberDocs, user?.email) : memberForUser(user, members);
+  // Shared edition: you are your Gmail (people are Gmails everywhere in a group); admin: matched by first name.
+  const myName = FEATURES.groups ? String(user?.email || '').toLowerCase() : memberForUser(user, members);
 
   const availableMonths = useMemo(() => getAvailableMonths(entries || []), [entries]);
 
@@ -150,6 +151,7 @@ export function HouseholdScreen({ topSlot = null }) {
   );
 
   return (
+    <PeopleProvider memberDocs={memberDocs}>
     <View className="flex-1 bg-paper">
       <AppHeader badge={FEATURES.groups ? '👥 Groups' : '🏠 Household Ledger'} />
       <KeyboardAvoidingView style={{ flex: 1 }}>
@@ -215,7 +217,7 @@ export function HouseholdScreen({ topSlot = null }) {
               highlightId={highlightEntryId}
               pendingDeletes={pendingDeletes}
               onDelete={handleDelete}
-              excludePaymentEntries
+              excludePaymentEntries={!FEATURES.groups}
             />
           </View>
 
@@ -238,6 +240,7 @@ export function HouseholdScreen({ topSlot = null }) {
         onUndo={handleUndo}
       />
     </View>
+    </PeopleProvider>
   );
 }
 

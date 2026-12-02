@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
-import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
-import { describeSettlements, exampleEntry } from '../lib/utils';
+import { subscribeToMembers, addGroupMember, leaveGroup, renameGroup, renameOwnName, checkGroupMemberRemoval, removeGroupMember } from '../lib/firebase';
+import { describeSettlements, exampleEmail } from '../lib/utils';
 import { useAuth } from '../lib/AuthContext';
 import { useGroup } from '../lib/GroupContext';
 import { notify, confirmAsync } from '../lib/dialogs';
@@ -17,15 +17,15 @@ const input = 'font-body text-sm text-ink border border-ink/15 rounded-xl px-3 p
 // onClosed: the group is no longer open (left or deleted).
 export default function GroupPeople({ onClosed = null }) {
   const { user } = useAuth();
-  const example = exampleEntry(user);
   const { activeGroup, selectGroup, removeGroup } = useGroup();
   const [memberDocs, setMemberDocs] = useState([]);
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState('');
   const [removing, setRemoving] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [renaming, setRenaming] = useState(null); // { name } while you are changing your own name
+  const [savingName, setSavingName] = useState(false);
 
   useEffect(
     () => (activeGroup ? subscribeToMembers((data) => setMemberDocs(data.rawDocs || []), (err) => reportError(err, 'Could not load people')) : undefined),
@@ -37,12 +37,13 @@ export default function GroupPeople({ onClosed = null }) {
   const isOwner = activeGroup.ownerUid === user?.uid;
   const isDirect = activeGroup.kind === 'direct';
   const nameByEmail = Object.fromEntries(memberDocs.map((m) => [String(m.email || '').toLowerCase(), m.name]));
+  // Added by someone else and not signed in yet: listed by their email until they do.
+  const invited = new Set(memberDocs.filter((m) => m.provisional).map((m) => String(m.email || '').toLowerCase()));
 
   async function handleAdd() {
     setSaving(true);
     try {
-      await addGroupMember({ name, email });
-      setName('');
+      await addGroupMember({ email });
       setEmail('');
     } catch (err) {
       notify('Could Not Add', err?.message || 'Something went wrong.');
@@ -114,6 +115,18 @@ export default function GroupPeople({ onClosed = null }) {
     }
   }
 
+  async function handleRenamePerson() {
+    setSavingName(true);
+    try {
+      await renameOwnName(me, renaming.name);
+      setRenaming(null);
+    } catch (err) {
+      notify('Could Not Rename', err?.message || 'Something went wrong.');
+    } finally {
+      setSavingName(false);
+    }
+  }
+
   async function handleRename() {
     try {
       await renameGroup(newName);
@@ -126,19 +139,40 @@ export default function GroupPeople({ onClosed = null }) {
   return (
     <View>
       {activeGroup.memberEmails.map((e) => (
-        <View key={e} className="flex-row items-center rounded-xl border border-ink/10 bg-paper px-3 py-2 mb-1.5">
+        <View key={e} className="rounded-xl border border-ink/10 bg-paper px-3 py-2 mb-1.5">
+        <View className="flex-row items-center">
           <View className="flex-1 min-w-0">
             <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>
               {nameByEmail[e] || e.split('@')[0]}
               {e === me ? ' (you)' : ''}
+              {invited.has(e) ? <Text className="font-body text-xs text-muted-text"> · invited</Text> : null}
             </Text>
             <Text className="font-body text-2xs text-muted-text" numberOfLines={1}>{e}</Text>
           </View>
+          {e === me ? (
+            <Pressable onPress={() => setRenaming(renaming ? null : { name: nameByEmail[e] || '' })} hitSlop={6} className="ml-3 px-2 py-2">
+              <Text className="font-body-semibold text-xs text-ledger-green">Change Name</Text>
+            </Pressable>
+          ) : null}
           {!isDirect && isOwner && e !== me ? (
             <Pressable onPress={() => handleRemove(e)} disabled={Boolean(removing)} className="ml-3 px-3 py-2 rounded-lg border border-stamp-red/40 disabled:opacity-50">
               <Text className="font-body-semibold text-xs text-stamp-red">{removing === e ? 'Removing...' : 'Remove'}</Text>
             </Pressable>
           ) : null}
+        </View>
+        {e === me && renaming ? (
+          <View className="mt-2 pt-2 border-t border-ink/10">
+            <View className="flex-row gap-2">
+              <TextInput value={renaming.name} onChangeText={(v) => setRenaming({ name: v })} placeholder="Your name" className={`${input} flex-1`} />
+              <Pressable onPress={handleRenamePerson} disabled={savingName || !renaming.name.trim()} className="h-11 px-4 rounded-xl bg-ledger-green items-center justify-center disabled:opacity-50">
+                <Text className="font-body-semibold text-white text-sm">{savingName ? 'Saving...' : 'Save'}</Text>
+              </Pressable>
+            </View>
+            <Text className="font-body text-2xs text-muted-text mt-1.5">
+              Changes your name on every entry in this group. Your name in other groups stays as it is.
+            </Text>
+          </View>
+        ) : null}
         </View>
       ))}
 
@@ -146,15 +180,12 @@ export default function GroupPeople({ onClosed = null }) {
         <Text className="font-body text-2xs text-muted-text mt-1">A one-to-one ledger always has exactly these two people.</Text>
       ) : (
         <View className="mt-2">
-          <Text className={label}>Add a Person</Text>
-          <View className="flex-row gap-2 mb-1">
-            <TextInput value={name} onChangeText={setName} placeholder={example.name} className={`${input} flex-1`} />
-          </View>
+          <Text className={label}>Add a Person by Gmail</Text>
           <View className="flex-row gap-2">
             <TextInput
               value={email}
               onChangeText={setEmail}
-              placeholder={example.email}
+              placeholder={exampleEmail(user)}
               autoCapitalize="none"
               keyboardType="email-address"
               className={`${input} flex-1`}
@@ -164,7 +195,7 @@ export default function GroupPeople({ onClosed = null }) {
             </Pressable>
           </View>
           <Text className="font-body text-2xs text-muted-text mt-1.5">
-            They need to sign in to Splitkhata with that Google account to see this group.
+            They need to sign in to Splitkhata with that Google account to see this group. Until they do they show as "invited"; their name appears once they sign in.
           </Text>
         </View>
       )}

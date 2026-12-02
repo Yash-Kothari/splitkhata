@@ -1,5 +1,6 @@
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { checkCustomSharesTotal, customShareAmounts, reduceSharesToRatio, formatCurrency } from '../lib/utils';
+import { usePeople } from '../lib/PeopleContext';
 
 // Per-person shares for a custom split. Two ways to enter them:
 //  - Amounts: "out of 15: Yash 5, Priya 10" - must add up to the total.
@@ -10,6 +11,7 @@ import { checkCustomSharesTotal, customShareAmounts, reduceSharesToRatio, format
 // amounts become parts as they are, and parts become the amounts they come to.
 export default function CustomSplitEditor({ members, total, shares, onChange, mode = 'amount', onModeChange }) {
   const isRatio = mode === 'ratio';
+  const { label } = usePeople();
   const { sum, diff, ok } = checkCustomSharesTotal(shares, total, mode);
   const hasTotal = Number(total) > 0;
   const preview = isRatio && hasTotal && ok ? customShareAmounts(total, shares, members) : null;
@@ -62,7 +64,7 @@ export default function CustomSplitEditor({ members, total, shares, onChange, mo
       <View className="flex-row flex-wrap" style={{ gap: 8 }}>
         {members.map((m) => (
           <View key={m} className="w-full flex-row items-center" style={{ gap: 8 }}>
-            <Text className={`font-body-medium text-sm text-ink ${isRatio ? 'flex-1' : 'w-24'}`} numberOfLines={1}>{m}</Text>
+            <Text className={`font-body-medium text-sm text-ink ${isRatio ? 'flex-1' : 'w-24'}`} numberOfLines={1}>{label(m)}</Text>
             <TextInput
               value={shares[m] ?? ''}
               onChangeText={(v) => onChange({ ...shares, [m]: v })}

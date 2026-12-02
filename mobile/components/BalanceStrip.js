@@ -24,6 +24,7 @@ import {
   buildPaymentInstruments,
 } from '../lib/utils';
 import { FEATURES, IS_SHARED_EDITION, LEDGER_NAME } from '../lib/edition';
+import { usePeople, personOptions } from '../lib/PeopleContext';
 
 // How a ledger with three or more people is matched up (see computeSettlements).
 const BALANCE_ORDER = { keepOrder: IS_SHARED_EDITION };
@@ -45,6 +46,7 @@ export default function BalanceStrip({
   instruments: instrumentsProp,
 }) {
   const isTravel = ledger === 'travel';
+  const { label } = usePeople();
   const balanceEntries = useMemo(() => (isTravel ? excludeCashSpend(entries) : entries), [entries, isTravel]);
   const balance = useMemo(
     () => computeBalance(balanceEntries, ledger, dbMembers, 'amount', BALANCE_ORDER),
@@ -95,12 +97,12 @@ export default function BalanceStrip({
   const digestPrompt = useMemo(() => {
     if (!isTravel) return null;
     const settlementLines = hasMultipleMembers
-      ? (settlements || []).map((s) => `${s.debtor} owes ${s.creditor} ${formatCurrency(s.amount, displayCurrency)}`)
+      ? (settlements || []).map((s) => `${label(s.debtor)} owes ${label(s.creditor)} ${formatCurrency(s.amount, displayCurrency)}`)
       : balance.status !== 'settled'
-        ? [`${balance.debtor} owes ${balance.creditor} ${formatCurrency(balance.amount, displayCurrency)}`]
+        ? [`${label(balance.debtor)} owes ${label(balance.creditor)} ${formatCurrency(balance.amount, displayCurrency)}`]
         : [];
     return buildTripDigestPrompt({ tripName, currency: displayCurrency, totalSpend, memberTotals, categoryBreakdown, settlementLines });
-  }, [isTravel, hasMultipleMembers, settlements, balance, tripName, displayCurrency, totalSpend, memberTotals, categoryBreakdown]);
+  }, [isTravel, hasMultipleMembers, settlements, balance, tripName, displayCurrency, totalSpend, memberTotals, categoryBreakdown, label]);
   const [digest, setDigest] = useState({ status: 'idle', text: '', error: '' });
 
   async function handleGenerateDigest() {
@@ -290,10 +292,10 @@ export default function BalanceStrip({
         ) : (
           <View className="gap-1">
             {settlements.map((s) => (
-              <Text key={`${s.debtor}-${s.creditor}`} className="font-body text-base text-ink">
-                <Text className="font-body-semibold text-stamp-red">{s.debtor}</Text>
+              <Text key={`${label(s.debtor)}-${label(s.creditor)}`} className="font-body text-base text-ink">
+                <Text className="font-body-semibold text-stamp-red">{label(s.debtor)}</Text>
                 <Text> owes </Text>
-                <Text className="font-body-semibold text-ledger-green">{s.creditor}</Text>
+                <Text className="font-body-semibold text-ledger-green">{label(s.creditor)}</Text>
                 <Text> </Text>
                 <Text className="font-mono text-lg text-ink">{formatCurrency(s.amount, displayCurrency)}</Text>
               </Text>
@@ -304,9 +306,9 @@ export default function BalanceStrip({
         <Text className="font-body-semibold text-base text-ledger-green">All settled up - no one owes anyone</Text>
       ) : (
         <Text className="font-body text-base text-ink">
-          <Text className="font-body-semibold text-stamp-red">{balance.debtor}</Text>
+          <Text className="font-body-semibold text-stamp-red">{label(balance.debtor)}</Text>
           <Text> owes </Text>
-          <Text className="font-body-semibold text-ledger-green">{balance.creditor}</Text>
+          <Text className="font-body-semibold text-ledger-green">{label(balance.creditor)}</Text>
           <Text> </Text>
           <Text className="font-mono text-lg text-ink">{formatCurrency(balance.amount, displayCurrency)}</Text>
         </Text>
@@ -330,10 +332,10 @@ export default function BalanceStrip({
           <Text className="font-body-medium text-sm text-ledger-green mt-1">💳 All settled up in points</Text>
         ) : (
           pointsSettlements.map((s) => (
-            <Text key={`pts-${s.debtor}-${s.creditor}`} className="font-body text-sm text-muted-text mt-1">
-              💳 <Text className="font-body-semibold text-stamp-red">{s.debtor}</Text>
+            <Text key={`pts-${label(s.debtor)}-${label(s.creditor)}`} className="font-body text-sm text-muted-text mt-1">
+              💳 <Text className="font-body-semibold text-stamp-red">{label(s.debtor)}</Text>
               <Text> owes </Text>
-              <Text className="font-body-semibold text-ledger-green">{s.creditor}</Text>
+              <Text className="font-body-semibold text-ledger-green">{label(s.creditor)}</Text>
               <Text> </Text>
               <Text className="font-mono text-ink">{Math.round(s.amount).toLocaleString('en-IN')} pts</Text>
             </Text>
@@ -344,9 +346,9 @@ export default function BalanceStrip({
           <Text className="font-body-medium text-sm text-ledger-green mt-1">💳 All settled up in points</Text>
         ) : (
           <Text className="font-body text-sm text-muted-text mt-1">
-            💳 <Text className="font-body-semibold text-stamp-red">{pointsBalance.debtor}</Text>
+            💳 <Text className="font-body-semibold text-stamp-red">{label(pointsBalance.debtor)}</Text>
             <Text> owes </Text>
-            <Text className="font-body-semibold text-ledger-green">{pointsBalance.creditor}</Text>
+            <Text className="font-body-semibold text-ledger-green">{label(pointsBalance.creditor)}</Text>
             <Text> </Text>
             <Text className="font-mono text-ink">{Math.round(pointsBalance.amount).toLocaleString('en-IN')} pts</Text>
           </Text>
@@ -498,7 +500,7 @@ export default function BalanceStrip({
               <>
                 {tripName} is back to settled, but the main Payments ledger still has an old line for it:{' '}
                 <Text className="font-body-semibold">
-                  {tripRollup.debtor} owed {tripRollup.creditor} {formatCurrency(tripRollup.amount, displayCurrency)}
+                  {label(tripRollup.debtor)} owed {label(tripRollup.creditor)} {formatCurrency(tripRollup.amount, displayCurrency)}
                 </Text>
                 . This removes that line - nothing about {tripName}'s own entries changes.
               </>
@@ -506,21 +508,21 @@ export default function BalanceStrip({
               <>
                 {tripName} changed since it was last added - the main Payments ledger still has{' '}
                 <Text className="font-body-semibold">
-                  {tripRollup.debtor} owed {tripRollup.creditor} {formatCurrency(tripRollup.amount, displayCurrency)}
+                  {label(tripRollup.debtor)} owed {label(tripRollup.creditor)} {formatCurrency(tripRollup.amount, displayCurrency)}
                 </Text>
                 . This updates that same line to{' '}
-                <Text className="font-body-semibold text-stamp-red">{balance.debtor}</Text>
+                <Text className="font-body-semibold text-stamp-red">{label(balance.debtor)}</Text>
                 {' owes '}
-                <Text className="font-body-semibold text-ledger-green">{balance.creditor}</Text>{' '}
+                <Text className="font-body-semibold text-ledger-green">{label(balance.creditor)}</Text>{' '}
                 <Text className="font-mono-bold text-ink">{formatCurrency(balance.amount, displayCurrency)}</Text> instead of
                 adding a second one.
               </>
             ) : (
               <>
                 This adds one line to the main Payments ledger:{' '}
-                <Text className="font-body-semibold text-stamp-red">{balance.debtor}</Text>
+                <Text className="font-body-semibold text-stamp-red">{label(balance.debtor)}</Text>
                 {' owes '}
-                <Text className="font-body-semibold text-ledger-green">{balance.creditor}</Text>{' '}
+                <Text className="font-body-semibold text-ledger-green">{label(balance.creditor)}</Text>{' '}
                 <Text className="font-mono-bold text-ink">{formatCurrency(balance.amount, displayCurrency)}</Text>, noted as
                 coming from {tripName}. {tripName}'s own entries and balance here stay exactly as they are.
               </>
@@ -560,10 +562,10 @@ export default function BalanceStrip({
 
           <View className="flex-row flex-wrap mb-3" style={{ gap: 12 }}>
             <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Paid By" value={settlePayer} options={payable} onChange={setSettlePayer} />
+              <PickerField label="Paid By" value={settlePayer} options={personOptions(payable, label)} onChange={setSettlePayer} />
             </View>
             <View className="w-full sm:w-[calc(33.333%-8px)]">
-              <PickerField label="Paid To" value={settleOwedBy} options={payable} onChange={setSettleOwedBy} />
+              <PickerField label="Paid To" value={settleOwedBy} options={personOptions(payable, label)} onChange={setSettleOwedBy} />
             </View>
             {FEATURES.cards ? (
               <View className="w-full sm:w-[calc(33.333%-8px)]">
@@ -612,8 +614,8 @@ export default function BalanceStrip({
                 <Text className="font-body-semibold text-ledger-green">This fully settles the balance.</Text>
               ) : (
                 <>
-                  After this, <Text className="font-body-semibold text-ink">{previewBalance.debtor}</Text> will owe{' '}
-                  <Text className="font-body-semibold text-ink">{previewBalance.creditor}</Text>{' '}
+                  After this, <Text className="font-body-semibold text-ink">{label(previewBalance.debtor)}</Text> will owe{' '}
+                  <Text className="font-body-semibold text-ink">{label(previewBalance.creditor)}</Text>{' '}
                   <Text className="font-mono-bold text-ink">{formatCurrency(previewBalance.amount, displayCurrency)}</Text>.
                 </>
               )}

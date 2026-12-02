@@ -6,6 +6,7 @@ import Card from './Card';
 import EntryFormFields from './EntryFormFields';
 import { useEntryForm } from '../lib/useEntryForm';
 import { FEATURES, IS_SHARED_EDITION } from '../lib/edition';
+import { usePeople } from '../lib/PeopleContext';
 import { addExpenseWithCard, addExpensesBatch, generateStructured, extractReceiptFromImage } from '../lib/firebase';
 import { settleOrHandOff } from '../lib/saveHandoff';
 import { reportError } from '../lib/errorReporting';
@@ -65,6 +66,7 @@ export default function AddEntryForm({
   const categories =
     dbCategories && dbCategories.length > 0 ? dbCategories : isTravel ? DEFAULT_TRAVEL_CATEGORIES : DEFAULT_CATEGORIES;
   const membersList = dbMembers && dbMembers.length > 0 ? dbMembers : PERSONS;
+  const { label } = usePeople();
 
   const [splitAcrossMonths, setSplitAcrossMonths] = useState(false);
   const [monthsCount, setMonthsCount] = useState('6');
@@ -250,7 +252,7 @@ export default function AddEntryForm({
     if (duplicate) {
       const proceed = await confirmAsync({
         title: 'Possible duplicate',
-        message: `${formatCurrency(parsed)} for ${category} paid by ${payer} is already logged on ${date}${duplicate.note ? ` ("${duplicate.note}")` : ''}. Add this one too?`,
+        message: `${formatCurrency(parsed)} for ${category} paid by ${label(payer)} is already logged on ${date}${duplicate.note ? ` ("${duplicate.note}")` : ''}. Add this one too?`,
         confirmLabel: 'Add anyway',
         destructive: false,
       });
@@ -532,7 +534,7 @@ export default function AddEntryForm({
                     className="min-h-9 px-3 rounded-full border border-ink/15 bg-paper items-center justify-center flex-row"
                   >
                     <Text className="font-body-medium text-xs text-ink">
-                      {c.category} · {c.payer}
+                      {c.category} · {label(c.payer)}
                       {c.paymentMethod ? ` · ${c.paymentMethod}` : ''}
                     </Text>
                   </Pressable>

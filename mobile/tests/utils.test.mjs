@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  activeMemberNames,
+  activeMemberKeys,
   membersForEntry,
   checkMemberRemoval,
   describeSettlements,
@@ -74,7 +74,10 @@ import {
   waitForSave,
   listPeople,
   describeEntrySplit,
-  exampleEntry,
+  googleFirstName,
+  provisionalName,
+  exampleEmail,
+  personRenameUpdates,
   getAvailableMonths,
   comparePassbookEntries,
   setStoredColorScheme,
@@ -4324,17 +4327,23 @@ import {
   directGroupId as directIdFor,
 } from '../lib/utils.js';
 
+const ASHA = 'asha@x.com';
+const BO = 'bo@x.com';
+const CY = 'cy@x.com';
+const ZED = 'z@x.com';
+const WHY = 'y@x.com';
+
 test('personal balances add a person up across every group and direct ledger', () => {
   const me = 'asha@x.com';
   const g1 = {
     id: 'flat', name: 'Flat', kind: 'group',
     memberDocs: [{ name: 'Asha', email: me }, { name: 'Bo', email: 'bo@x.com' }, { name: 'Cy', email: 'cy@x.com' }],
-    entries: [{ amount: 300, payer: 'Asha', split: true, splitType: 'shared' }],
+    entries: [{ amount: 300, payer: ASHA, split: true, splitType: 'shared' }],
   };
   const direct = {
     id: directIdFor(me, 'bo@x.com'), name: 'Asha & Bo', kind: 'direct',
     memberDocs: [{ name: 'Ash', email: me }, { name: 'Bobby', email: 'bo@x.com' }],
-    entries: [{ amount: 40, payer: 'Bobby', owedBy: 'Ash', split: true, splitType: 'owed' }],
+    entries: [{ amount: 40, payer: BO, owedBy: ASHA, split: true, splitType: 'owed' }],
   };
   const result = personalBalances([g1, direct], me);
   const bo = result.people.find((p) => p.email === 'bo@x.com');
@@ -4347,21 +4356,20 @@ test('personal balances add a person up across every group and direct ledger', (
   assert.equal(result.net, 160);
 });
 
-test('personal balances: you owe, rounding, strangers and groups you are not in', () => {
+test('personal balances: you owe, rounding, and groups you are not in', () => {
   const me = 'Asha@X.com'; // case does not matter
   const g = {
     id: 'g', kind: 'group',
-    memberDocs: [{ name: 'Asha', email: 'asha@x.com' }, { name: 'Bo', email: 'bo@x.com' }, { name: 'Cy', email: 'cy@x.com' }, { name: 'NoEmail' }],
+    memberDocs: [{ name: 'Asha', email: 'asha@x.com' }, { name: 'Bo', email: 'bo@x.com' }, { name: 'Cy', email: 'cy@x.com' }],
     entries: [
-      { amount: 100, payer: 'Bo', split: true, splitType: 'shared', splitAmong: ['Asha', 'Bo', 'Cy'] }, // 33.33 each: Asha and Cy owe Bo
-      { amount: 10, payer: 'Asha', split: true, splitType: 'owed', owedBy: 'NoEmail' },
+      { amount: 100, payer: BO, split: true, splitType: 'shared', splitAmong: [ASHA, BO, CY] }, // 33.33 each: Asha and Cy owe Bo
     ],
   };
-  const elsewhere = { id: 'other', kind: 'group', memberDocs: [{ name: 'Z', email: 'z@x.com' }, { name: 'Y', email: 'y@x.com' }], entries: [{ amount: 50, payer: 'Z', split: true, splitType: 'shared' }] };
+  const elsewhere = { id: 'other', kind: 'group', memberDocs: [{ name: 'Z', email: 'z@x.com' }, { name: 'Y', email: 'y@x.com' }], entries: [{ amount: 50, payer: ZED, split: true, splitType: 'shared' }] };
   const result = personalBalances([g, elsewhere], me);
-  assert.equal(result.people.length, 2, 'only people with an email, and only groups you are in');
-  assert.equal(result.people.find((p) => p.email === 'bo@x.com').net, -23.33, "the group lists Asha paying Bo 23.33: the 10 NoEmail owes Asha is passed on to Bo");
-  assert.equal(result.iOwe, 23.33);
+  assert.equal(result.people.length, 2, 'only the groups you are in');
+  assert.equal(result.people.find((p) => p.email === 'bo@x.com').net, -33.33, 'Asha owes Bo her third');
+  assert.equal(result.iOwe, 33.33);
   assert.equal(result.people.find((p) => p.email === 'cy@x.com').net, 0);
 });
 
@@ -4371,8 +4379,8 @@ test('personal balances: settling up zeroes the balance', () => {
     id: 'g', kind: 'group',
     memberDocs: [{ name: 'Asha', email: me }, { name: 'Bo', email: 'bo@x.com' }],
     entries: [
-      { amount: 200, payer: 'Asha', split: true, splitType: 'shared' }, // Bo owes 100
-      { amount: 100, payer: 'Bo', owedBy: 'Asha', split: true, splitType: 'settlement' }, // Bo pays it back
+      { amount: 200, payer: ASHA, split: true, splitType: 'shared' }, // Bo owes 100
+      { amount: 100, payer: BO, owedBy: ASHA, split: true, splitType: 'settlement' }, // Bo pays it back
     ],
   };
   const result = personalBalances([g], me);
@@ -4402,30 +4410,28 @@ function payFromPersonal(groups, me, email, amount) {
       group = { id: directId, kind: 'direct', entries: [], memberDocs: [me, email].map((e) => ({ name: next[0].memberDocs.find((m) => m.email === e).name, email: e })) };
       next.push(group);
     }
-    const mine = group.memberDocs.find((m) => m.email === me).name;
-    const theirs = group.memberDocs.find((m) => m.email === email).name;
-    group.entries.push({ amount: line.amount, payer: line.theyPaid ? theirs : mine, owedBy: line.theyPaid ? mine : theirs, split: true, splitType: 'settlement', ledger: 'household' });
+    group.entries.push({ amount: line.amount, payer: line.theyPaid ? email : me, owedBy: line.theyPaid ? me : email, split: true, splitType: 'settlement', ledger: 'household' });
   }
   return { groups: next, plan };
 }
-const groupScreen = (g) => computeSettlements(g.entries, 'household', g.memberDocs.map((m) => m.name), 'amount', { keepOrder: true });
+const groupScreen = (g) => computeSettlements(g.entries, 'household', g.memberDocs.map((m) => m.email), 'amount', { keepOrder: true });
 const sharedMe = 'asha@x.com';
 const twoPeople = [{ name: 'Asha', email: sharedMe }, { name: 'Bo', email: 'bo@x.com' }];
 const even = (amount, payer) => ({ amount, payer, split: true, splitType: 'shared', ledger: 'household' });
 
 test('settle up from Personal clears the group itself, so the same debt cannot be paid again there', () => {
-  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(1000, 'Asha')] };
+  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(1000, ASHA)] };
   const { groups, plan } = payFromPersonal([flat], 'bo@x.com', sharedMe, 500);
   assert.deepEqual(plan, [{ groupId: 'flat', amount: 500, theyPaid: false }]);
   assert.deepEqual(groupScreen(groups[0]), []);
-  assert.equal(computeBalance(groups[0].entries, 'household', ['Asha', 'Bo'], 'amount', { keepOrder: true }).status, 'settled');
+  assert.equal(computeBalance(groups[0].entries, 'household', ['asha@x.com', 'bo@x.com'], 'amount', { keepOrder: true }).status, 'settled');
   assert.equal(personalBalances(groups, 'bo@x.com').net, 0);
   assert.equal(groups.length, 1, 'no one-to-one ledger is needed');
 });
 
 test('paying the whole balance clears every group, including one where the debt runs the other way', () => {
-  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(1000, 'Asha')] }; // Bo owes 500
-  const trip = { id: 'trip', kind: 'group', memberDocs: twoPeople, entries: [even(400, 'Bo')] }; // Asha owes 200
+  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(1000, ASHA)] }; // Bo owes 500
+  const trip = { id: 'trip', kind: 'group', memberDocs: twoPeople, entries: [even(400, BO)] }; // Asha owes 200
   const { groups, plan } = payFromPersonal([flat, trip], sharedMe, 'bo@x.com', 300);
   assert.deepEqual(plan, [{ groupId: 'flat', amount: 500, theyPaid: true }, { groupId: 'trip', amount: 200, theyPaid: false }]);
   assert.deepEqual(groups.map(groupScreen), [[], []]);
@@ -4433,24 +4439,24 @@ test('paying the whole balance clears every group, including one where the debt 
 });
 
 test('a part payment goes to the largest debt in that direction first, and the total moves by exactly that much', () => {
-  const small = { id: 'a', kind: 'group', memberDocs: twoPeople, entries: [even(200, 'Asha')] }; // 100
-  const big = { id: 'b', kind: 'group', memberDocs: twoPeople, entries: [even(600, 'Asha')] }; // 300
-  const other = { id: 'c', kind: 'group', memberDocs: twoPeople, entries: [even(100, 'Bo')] }; // -50
+  const small = { id: 'a', kind: 'group', memberDocs: twoPeople, entries: [even(200, ASHA)] }; // 100
+  const big = { id: 'b', kind: 'group', memberDocs: twoPeople, entries: [even(600, ASHA)] }; // 300
+  const other = { id: 'c', kind: 'group', memberDocs: twoPeople, entries: [even(100, BO)] }; // -50
   const { groups, plan } = payFromPersonal([small, big, other], sharedMe, 'bo@x.com', 320);
   assert.deepEqual(plan, [{ groupId: 'b', amount: 300, theyPaid: true }, { groupId: 'a', amount: 20, theyPaid: true }]);
   assert.equal(personalBalances(groups, sharedMe).people[0].net, 30, '350 less 320');
 });
 
 test('paying more than is owed puts the extra in the one-to-one ledger', () => {
-  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(100, 'Asha')] }; // Bo owes 50
+  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(100, ASHA)] }; // Bo owes 50
   const { groups, plan } = payFromPersonal([flat], sharedMe, 'bo@x.com', 80);
   assert.deepEqual(plan, [{ groupId: 'flat', amount: 50, theyPaid: true }, { groupId: directIdFor(sharedMe, 'bo@x.com'), amount: 30, theyPaid: true }]);
   assert.equal(personalBalances(groups, sharedMe).people[0].net, -30);
 });
 
 test('debts that cancel across groups can be marked settled with no money', () => {
-  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(100, 'Asha')] };
-  const trip = { id: 'trip', kind: 'group', memberDocs: twoPeople, entries: [even(100, 'Bo')] };
+  const flat = { id: 'flat', kind: 'group', memberDocs: twoPeople, entries: [even(100, ASHA)] };
+  const trip = { id: 'trip', kind: 'group', memberDocs: twoPeople, entries: [even(100, BO)] };
   assert.equal(personalBalances([flat, trip], sharedMe).people[0].net, 0);
   const { groups, plan } = payFromPersonal([flat, trip], sharedMe, 'bo@x.com', 0);
   assert.equal(plan.length, 2);
@@ -4463,11 +4469,11 @@ test('in a larger group every listed line can be paid from either side and none 
   const random = (n) => ((seed = (seed * 48271) % 2147483647) % n);
   for (let round = 0; round < 300; round += 1) {
     const people = memberDocs.slice(0, 3 + random(3));
-    const entries = Array.from({ length: 1 + random(6) }, () => even(1 + random(100000) / 100, people[random(people.length)].name));
+    const entries = Array.from({ length: 1 + random(6) }, () => even(1 + random(100000) / 100, people[random(people.length)].email));
     let groups = [{ id: 'g', kind: 'group', memberDocs: people, entries }];
     for (let lines = groupScreen(groups[0]); lines.length; lines = groupScreen(groups[0])) {
       const line = lines[random(lines.length)];
-      const email = (name) => people.find((p) => p.name === name).email;
+      const email = (key) => key; // the group's lines name people by their Gmail
       const owed = personalBalances(groups, email(line.debtor)).people.find((p) => p.email === email(line.creditor)).net;
       assert.ok(Math.abs(owed + line.amount) < 0.0051, 'Personal shows the line the group lists, to the paisa');
       groups = payFromPersonal(groups, email(line.debtor), email(line.creditor), -owed).groups;
@@ -4478,11 +4484,11 @@ test('in a larger group every listed line can be paid from either side and none 
 });
 
 test('the admin ledgers keep matching by amount and their exact zero', () => {
-  const entries = [even(90, 'Cy'), even(300, 'Bo')];
-  assert.equal(computeSettlements(entries, 'household', ['Asha', 'Bo', 'Cy'])[0].creditor, 'Bo');
-  const halfPaisa = [even(100.01, 'Asha'), { amount: 50, payer: 'Bo', owedBy: 'Asha', split: true, splitType: 'settlement', ledger: 'household' }];
-  assert.equal(computeBalance(halfPaisa, 'household', ['Asha', 'Bo']).status, 'owes');
-  assert.equal(computeBalance(halfPaisa, 'household', ['Asha', 'Bo'], 'amount', { keepOrder: true }).status, 'settled');
+  const entries = [even(90, CY), even(300, BO)];
+  assert.equal(computeSettlements(entries, 'household', [ASHA, BO, CY])[0].creditor, BO);
+  const halfPaisa = [even(100.01, ASHA), { amount: 50, payer: BO, owedBy: ASHA, split: true, splitType: 'settlement', ledger: 'household' }];
+  assert.equal(computeBalance(halfPaisa, 'household', [ASHA, BO]).status, 'owes');
+  assert.equal(computeBalance(halfPaisa, 'household', [ASHA, BO], 'amount', { keepOrder: true }).status, 'settled');
 });
 
 test('two people in a group never share a name', () => {
@@ -4681,80 +4687,84 @@ const people = [
   { name: 'Bob', email: 'bob@example.com' },
   { name: 'Carol', email: 'carol@example.com' },
 ];
+// People are their Gmails in entries and splits.
+const AL = 'alice@example.com';
+const BOB = 'bob@example.com';
+const CA = 'carol@example.com';
 const evenSplit = (id, amount, payer, extra = {}) => ({ id, amount, payer, split: true, splitType: 'shared', ledger: 'household', ...extra });
 
-test('activeMemberNames: only people whose email is still on the group can be picked', () => {
-  assert.deepEqual(activeMemberNames(people, ['ALICE@example.com', 'carol@example.com']), ['Alice', 'Carol']);
-  assert.deepEqual(activeMemberNames(people, undefined), []);
+test('activeMemberKeys: only people whose email is still on the group can be picked, as their Gmails', () => {
+  assert.deepEqual(activeMemberKeys(people, ['ALICE@example.com', 'carol@example.com']), [AL, CA]);
+  assert.deepEqual(activeMemberKeys(people, undefined), []);
 });
 
 test('membersForEntry: editing offers the people in the group plus anyone the entry already counts', () => {
-  const names = ['Alice', 'Bob', 'Carol'];
-  const active = ['Alice', 'Carol'];
-  assert.deepEqual(membersForEntry(evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Carol'] }), names, active), active);
-  assert.deepEqual(membersForEntry(evenSplit('2', 90, 'Alice', { splitAmong: names }), names, active), names);
-  assert.deepEqual(membersForEntry(evenSplit('3', 90, 'Bob', { splitAmong: ['Alice'] }), names, active), names);
-  assert.deepEqual(membersForEntry(evenSplit('4', 90, 'Alice'), names, active), names, 'an entry naming nobody counts everyone');
-  assert.deepEqual(membersForEntry({ amount: 5, payer: 'Alice', splitType: 'owed', split: true, owedBy: 'Bob' }, names, active), names);
-  assert.deepEqual(membersForEntry({ amount: 5, payer: 'Alice', splitType: 'custom', split: true, splitShares: { Carol: 5 } }, names, active), active);
+  const names = [AL, BOB, CA];
+  const active = [AL, CA];
+  assert.deepEqual(membersForEntry(evenSplit('1', 90, AL, { splitAmong: [AL, CA] }), names, active), active);
+  assert.deepEqual(membersForEntry(evenSplit('2', 90, AL, { splitAmong: names }), names, active), names);
+  assert.deepEqual(membersForEntry(evenSplit('3', 90, BOB, { splitAmong: [AL] }), names, active), names);
+  assert.deepEqual(membersForEntry(evenSplit('4', 90, AL), names, active), names, 'an entry naming nobody counts everyone');
+  assert.deepEqual(membersForEntry({ amount: 5, payer: AL, splitType: 'owed', split: true, owedBy: BOB }, names, active), names);
+  assert.deepEqual(membersForEntry({ amount: 5, payer: AL, splitType: 'custom', split: true, splitShares: { [CA]: 5 } }, names, active), active);
 });
 
 test('checkMemberRemoval: someone who owes or is owed cannot be removed until it is settled', () => {
-  const entries = [evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob', 'Carol'] })];
+  const entries = [evenSplit('1', 90, AL, { splitAmong: [AL, BOB, CA] })];
   const owing = checkMemberRemoval(entries, people, 'BOB@example.com');
   assert.equal(owing.name, 'Bob');
-  assert.deepEqual(owing.openLines, [{ debtor: 'Bob', creditor: 'Alice', amount: 30 }]);
+  assert.deepEqual(owing.openLines, [{ debtor: 'Bob', creditor: 'Alice', amount: 30 }], 'the lines name people, ready to show');
   assert.equal(owing.onEntries, true);
   assert.equal(checkMemberRemoval(entries, people, 'alice@example.com').openLines.length, 2);
   assert.match(describeSettlements(owing.openLines), /^Bob owes Alice .*30/);
 
-  const paid = [...entries, { id: '2', amount: 30, payer: 'Bob', owedBy: 'Alice', split: true, splitType: 'settlement', ledger: 'household' }];
+  const paid = [...entries, { id: '2', amount: 30, payer: BOB, owedBy: AL, split: true, splitType: 'settlement', ledger: 'household' }];
   const settled = checkMemberRemoval(paid, people, 'bob@example.com');
   assert.deepEqual(settled.openLines, []);
   assert.equal(settled.onEntries, true, 'their record stays, so the old split still adds up');
 });
 
 test('checkMemberRemoval: someone no expense counts leaves no trace', () => {
-  const entries = [evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob'], splitAll: true })];
+  const entries = [evenSplit('1', 90, AL, { splitAmong: [AL, BOB], splitAll: true })];
   assert.deepEqual(checkMemberRemoval(entries, people, 'carol@example.com'), { name: 'Carol', openLines: [], onEntries: false });
   assert.deepEqual(checkMemberRemoval([], people, 'nobody@example.com'), { name: null, openLines: [], onEntries: false });
-  assert.equal(checkMemberRemoval([evenSplit('2', 90, 'Alice')], people, 'carol@example.com').onEntries, true, 'an entry naming nobody counts everyone');
+  assert.equal(checkMemberRemoval([evenSplit('2', 90, AL)], people, 'carol@example.com').onEntries, true, 'an entry naming nobody counts everyone');
 });
 
 test('splitFieldsToSave: the admin app leaves "everyone" blank, the shared edition names who was in it', () => {
-  const members = ['Alice', 'Bob', 'Carol'];
+  const members = [AL, BOB, CA];
   assert.deepEqual(splitFieldsToSave('shared', members, members), { splitAmong: null });
-  assert.deepEqual(splitFieldsToSave('shared', ['Alice'], members), { splitAmong: ['Alice'] });
+  assert.deepEqual(splitFieldsToSave('shared', [AL], members), { splitAmong: [AL] });
   assert.deepEqual(splitFieldsToSave('custom', members, members), { splitAmong: null });
   const pinned = { pinNames: true };
   assert.deepEqual(splitFieldsToSave('shared', members, members, pinned), { splitAmong: members, splitAll: true });
-  assert.deepEqual(splitFieldsToSave('shared', ['Alice', 'Bob'], members, pinned), { splitAmong: ['Alice', 'Bob'], splitAll: false });
+  assert.deepEqual(splitFieldsToSave('shared', [AL, BOB], members, pinned), { splitAmong: [AL, BOB], splitAll: false });
   assert.deepEqual(splitFieldsToSave('personal', members, members, pinned), { splitAmong: null, splitAll: null });
 });
 
 test('splitFieldsToSave: editing an old expense without touching its split keeps who it was between', () => {
-  const previous = { splitAmong: ['Alice', 'Bob'], splitAll: true };
-  const members = ['Alice', 'Bob', 'Carol']; // Carol joined later
-  assert.deepEqual(splitFieldsToSave('shared', ['Alice', 'Bob'], members, { pinNames: true, previous }), { splitAmong: ['Alice', 'Bob'], splitAll: true });
+  const previous = { splitAmong: [AL, BOB], splitAll: true };
+  const members = [AL, BOB, CA]; // Carol joined later
+  assert.deepEqual(splitFieldsToSave('shared', [AL, BOB], members, { pinNames: true, previous }), { splitAmong: [AL, BOB], splitAll: true });
   assert.deepEqual(splitFieldsToSave('shared', members, members, { pinNames: true, previous }), { splitAmong: members, splitAll: true });
-  assert.deepEqual(splitFieldsToSave('shared', ['Alice', 'Carol'], members, { pinNames: true, previous }), { splitAmong: ['Alice', 'Carol'], splitAll: false });
+  assert.deepEqual(splitFieldsToSave('shared', [AL, CA], members, { pinNames: true, previous }), { splitAmong: [AL, CA], splitAll: false });
 });
 
 test('evenSplitsToPin: adding a person leaves past balances exactly as they were', () => {
-  const before = ['Alice', 'Bob'];
+  const before = [AL, BOB];
   const entries = [
-    evenSplit('old', 100, 'Alice'),
-    evenSplit('legacy', 50, 'Bob', { splitType: undefined }),
-    evenSplit('named', 40, 'Alice', { splitAmong: ['Alice'] }),
-    { id: 'owed', amount: 10, payer: 'Alice', owedBy: 'Bob', split: true, splitType: 'owed', ledger: 'household' },
+    evenSplit('old', 100, AL),
+    evenSplit('legacy', 50, BOB, { splitType: undefined }),
+    evenSplit('named', 40, AL, { splitAmong: [AL] }),
+    { id: 'owed', amount: 10, payer: AL, owedBy: BOB, split: true, splitType: 'owed', ledger: 'household' },
   ];
   const pins = evenSplitsToPin(entries, before);
   assert.deepEqual(pins.map((p) => p.id), ['old', 'legacy']);
   const after = entries.map((e) => ({ ...e, ...pins.find((p) => p.id === e.id)?.updates }));
   const lines = (list, members) => computeSettlements(list, 'household', members, 'amount', { keepOrder: true });
-  assert.deepEqual(lines(after, [...before, 'Carol']), lines(entries, before));
-  assert.notDeepEqual(lines(entries, [...before, 'Carol']), lines(entries, before), 'without pinning, the newcomer was counted into old expenses');
-  assert.deepEqual(evenSplitsToPin(after, [...before, 'Carol']), []);
+  assert.deepEqual(lines(after, [...before, CA]), lines(entries, before));
+  assert.notDeepEqual(lines(entries, [...before, CA]), lines(entries, before), 'without pinning, the newcomer was counted into old expenses');
+  assert.deepEqual(evenSplitsToPin(after, [...before, CA]), []);
   assert.deepEqual(evenSplitsToPin(entries, []), []);
 });
 
@@ -4765,7 +4775,7 @@ test('getLastEntryDefaults: a pinned "everyone" still means everyone for the nex
 });
 
 test('computePersonalBalances: someone no longer in a group counts there only while something is owed', () => {
-  const entries = [evenSplit('1', 90, 'Alice', { splitAmong: ['Alice', 'Bob', 'Carol'] }), { id: '2', amount: 30, payer: 'Bob', owedBy: 'Alice', split: true, splitType: 'settlement', ledger: 'household' }];
+  const entries = [evenSplit('1', 90, AL, { splitAmong: [AL, BOB, CA] }), { id: '2', amount: 30, payer: BOB, owedBy: AL, split: true, splitType: 'settlement', ledger: 'household' }];
   const group = { id: 'g', name: 'Flat', kind: 'group', memberEmails: ['alice@example.com'], entries, memberDocs: people };
   const { people: list } = computePersonalBalances([group], 'alice@example.com');
   assert.deepEqual(list.map((p) => [p.name, p.net]), [['Carol', 30]]);
@@ -4799,21 +4809,29 @@ test('describeEntrySplit says how an entry counts', () => {
   assert.equal(describeEntrySplit({ ...base, split: true, splitShares: { Amy: 1, Bo: 3 } }), 'Paid by Amy · custom split between Amy, Bo');
 });
 
-test('exampleEntry is made from the signed-in name, then the Gmail, with a plain fallback', () => {
-  assert.deepEqual(exampleEntry({ displayName: 'Amy Rao', email: 'a.rao@gmail.com' }), {
-    name: "e.g. Amy's Friend", email: 'e.g. amy.pal@gmail.com',
-  });
-  assert.equal(exampleEntry({ email: 'sam.k@gmail.com' }).name, "e.g. Sam's Friend");
-  for (const user of [null, {}, { displayName: 'अमित' }]) {
-    assert.deepEqual(exampleEntry(user), { name: 'e.g. Bunty', email: 'e.g. bunty@gmail.com' });
-  }
+test('googleFirstName, provisionalName and exampleEmail come from the account and the email', () => {
+  assert.equal(googleFirstName({ displayName: 'amy rao', email: 'a.rao@gmail.com' }), 'Amy');
+  assert.equal(googleFirstName({ email: 'sam.k@gmail.com' }), 'Sam');
+  assert.equal(googleFirstName(null), 'Me');
+  assert.equal(provisionalName(' Raj.K@Gmail.com '), 'raj.k');
+  assert.equal(exampleEmail({ displayName: 'Amy Rao' }), 'e.g. amy.pal@gmail.com');
+  for (const user of [null, {}, { displayName: 'अमित' }]) assert.equal(exampleEmail(user), 'e.g. bunty@gmail.com');
 });
 
-test('getAvailableMonths puts this month first, then earlier months, then upcoming ones nearest first', () => {
+test('personRenameUpdates renames a person on every place an entry names them, and is null otherwise', () => {
+  assert.equal(personRenameUpdates({ payer: 'Amy', split: true }, 'Raj', 'Rajesh'), null);
+  assert.deepEqual(personRenameUpdates({ payer: 'Raj', owedBy: 'Amy', splitType: 'owed' }, 'Raj', 'Rajesh'), { payer: 'Rajesh' });
+  assert.deepEqual(
+    personRenameUpdates({ payer: 'Amy', splitAmong: ['Amy', 'Raj'], splitShares: { Raj: 2, Amy: 1 } }, 'Raj', 'Rajesh'),
+    { splitAmong: ['Amy', 'Rajesh'], splitShares: { Amy: 1, Rajesh: 2 } },
+  );
+});
+
+test('getAvailableMonths lists months newest first and always includes this month', () => {
   const entries = [
     { date: '2027-10-05' }, { date: '2026-09-01' }, { date: '2026-11-30' }, { date: '2027-01-15' }, { date: '2026-11-02' }, { date: '' },
   ];
-  assert.deepEqual(getAvailableMonths(entries, new Date(2026, 11, 2)), ['2026-12', '2026-11', '2026-09', '2027-01', '2027-10']);
+  assert.deepEqual(getAvailableMonths(entries, new Date(2026, 11, 2)), ['2027-10', '2027-01', '2026-12', '2026-11', '2026-09']);
   assert.deepEqual(getAvailableMonths([{ date: '2026-12-10' }], new Date(2026, 11, 2)), ['2026-12']);
   assert.deepEqual(getAvailableMonths([], new Date(2026, 0, 31)), ['2026-01']);
 });

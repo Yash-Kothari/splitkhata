@@ -8,6 +8,7 @@ import { usePersonalBalances } from '../../lib/usePersonalBalances';
 import { subscribeToAllGroups, subscribeToGroupExpenses, subscribeToGroupMembers } from '../../lib/firebase';
 import { listPeople, describeEntrySplit, groupDisplayName, computeSettlements, formatCurrency, formatDayMonth } from '../../lib/utils';
 import { reportError } from '../../lib/errorReporting';
+import { PeopleProvider, usePeople } from '../../lib/PeopleContext';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
 
@@ -138,15 +139,25 @@ function PersonView({ person, groups, onBack, onOpenGroup }) {
   );
 }
 
+// Entries name people by their Gmail; PeopleProvider turns that into the name to show.
 function GroupView({ group, memberDocs, backLabel, onBack }) {
+  return (
+    <PeopleProvider memberDocs={memberDocs}>
+      <GroupBody group={group} memberDocs={memberDocs} backLabel={backLabel} onBack={onBack} />
+    </PeopleProvider>
+  );
+}
+
+function GroupBody({ group, memberDocs, backLabel, onBack }) {
+  const { label } = usePeople();
   const [entries, setEntries] = useState(null);
   useEffect(
     () => subscribeToGroupExpenses(group.id, setEntries, (err) => reportError(err, 'Could not load this group\'s expenses')),
     [group.id],
   );
-  const names = (memberDocs || []).map((m) => m.name).filter(Boolean);
+  const keys = (memberDocs || []).filter((m) => m.name && m.email).map((m) => String(m.email).toLowerCase());
   // The same lines the group's own screen lists.
-  const lines = entries && names.length ? computeSettlements(entries, 'household', names, 'amount', { keepOrder: true }) : [];
+  const lines = entries && keys.length ? computeSettlements(entries, 'household', keys, 'amount', { keepOrder: true }) : [];
 
   return (
     <>
@@ -166,7 +177,7 @@ function GroupView({ group, memberDocs, backLabel, onBack }) {
         {entries === null ? <Text className={empty}>Loading...</Text> : lines.length === 0 ? <Text className={empty}>All settled up.</Text> : null}
         {lines.map((l) => (
           <Text key={`${l.debtor}|${l.creditor}`} className="font-body text-sm text-ink mb-1">
-            {l.debtor} owes {l.creditor} <Text className="font-mono-bold">{formatCurrency(l.amount)}</Text>
+            {label(l.debtor)} owes {label(l.creditor)} <Text className="font-mono-bold">{formatCurrency(l.amount)}</Text>
           </Text>
         ))}
       </Card>
@@ -178,7 +189,7 @@ function GroupView({ group, memberDocs, backLabel, onBack }) {
           <Row
             key={e.id}
             title={e.note ? `${e.category} · ${e.note}` : e.category}
-            detail={`${formatDayMonth(e.date)} · ${describeEntrySplit(e)}`}
+            detail={`${formatDayMonth(e.date)} · ${describeEntrySplit(e, label)}`}
           >
             <Text className="font-mono-bold text-sm text-ink">{formatCurrency(e.amount)}</Text>
           </Row>

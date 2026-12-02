@@ -34,9 +34,10 @@ fails if that changes.
 - `groups/{id}` = `{ ownerUid, memberEmails: [lowercase emails], name, kind: 'group' | 'direct', createdAt }`.
   A `direct` group is the hidden two-person ledger behind "you and Raj"; its id is `direct~<emailA>~<emailB>`
   (emails sorted), which the rules enforce so nobody can squat on or duplicate someone else's.
-- `groups/{id}/members/{email}` = `{ name, email }` - the person records. Entries store a member's **name**
-  (so the whole balance engine is shared with the admin app); the **email** is what identifies one person
-  across groups for the Personal tab.
+- `groups/{id}/members/{email}` = `{ name, email, provisional? }` - the person records, keyed by lowercase email.
+  **Entries, splits and balances identify a person by that Gmail** (`payer`, `owedBy`, `splitAmong`, `splitShares`
+  all hold Gmails), and the balance engine, which works on any label, is shared with the admin app. A name is only
+  looked up to be shown (`PeopleContext`: `label(key)`, `personOptions`), so changing one never touches an entry.
 - `groups/{id}/expenses`, `categories`, `settings`, ... - the same collections the admin app uses, under the group.
 - A new group or one-to-one tab gets its own copy of the shared edition's `DEFAULT_CATEGORIES` (`lib/utils.js`) when
   first opened; members then change it in Settings. Editing the defaults never changes a group that already has them.
@@ -61,13 +62,13 @@ paid twice:
 - anything extra goes in the one-to-one ledger;
 - if the groups cancel each other out, **Mark Settled** clears them with no money changing hands.
 
-Because people are recorded on entries by **name**, a group never holds two of the same name: the second "Raj"
-is saved as "Raj 2", and adding someone again never renames them.
+Because people are recorded on entries by **Gmail**, two people may share a name without any confusion in the data;
+the app still numbers the second "Raj" ("Raj 2") when a name is set automatically, so lists stay readable.
 
 ## Joining, leaving, removing and deleting
 
-- **Past expenses never change when people do.** An even split saves the names it is between (`splitAmong`, with
-  `splitAll` when that was everyone). Before someone new is added, older splits that name nobody are given the names
+- **Past expenses never change when people do.** An even split saves the people it is between (`splitAmong`, with
+  `splitAll` when that was everyone). Before someone new is added, older splits that name nobody are given the people
   they had.
 - **A person record outlives membership**, so old balances still add up. Only people whose email is on the group can
   be picked for a new expense; editing an old one also offers whoever it already counts. A payment can still be
@@ -78,6 +79,22 @@ is saved as "Raj 2", and adding someone again never renames them.
 - **Delete Group** (owner, never a one-to-one ledger) warns that it is permanent and affects everyone. It removes
   everyone else's access, clears every collection under the group (`GROUP_COLLECTIONS`, guarded by a test), then
   deletes the people and the group together. It needs a connection; if interrupted, deleting again finishes it.
+
+## Who people are
+
+Nobody types a name for someone else. Adding a person (to a group, or by "Split with someone") takes their Gmail only:
+
+- Until they sign in, their person record carries `provisional: true` and the first part of their email as its name,
+  shown as "invited".
+- The first time they open the app (`claimOwnName`, run from `GroupContext`), their Google first name replaces it in every
+  group they were added to. Only their person record changes: entries name them by Gmail, so none is touched. A name
+  another person in the group already has gets a number ("Raj 2"). A record that is not provisional is never touched, so
+  a name someone chose stays. It does not run while the owner is viewing as someone else.
+- Everyone can change **their own** name in a group (`renameOwnName`, "Change Name" on their row); their name in other
+  groups is separate. Nobody can rename someone else.
+- Entries made before this (which saved names) are not understood: the shared database was emptied before it went live.
+- A payment (Settle Up) is an entry like any other and shows in the group's passbook, so it can be edited or deleted
+  there. The shared edition has no Payments tab.
 
 ## The admin screen (the app's owner)
 

@@ -4,6 +4,7 @@ import DateField from './DateField';
 import CustomSplitEditor from './CustomSplitEditor';
 import { formatCurrency } from '../lib/utils';
 import { FEATURES } from '../lib/edition';
+import { usePeople, personOptions } from '../lib/PeopleContext';
 
 // The fields of Add Entry and Edit Entry, in one place: change the layout or
 // add a field here and both forms get it. `f` is the object from useEntryForm.
@@ -67,6 +68,7 @@ export default function EntryFormFields({
   moreExtra = null,
 }) {
   const { isTravel, exchange } = f;
+  const { label } = usePeople();
   const moreParts = ['tags', f.hasPoints && !f.pointsFields ? 'reward points' : null, moreExtra ? 'split across months' : null].filter(Boolean);
 
   return (
@@ -78,7 +80,7 @@ export default function EntryFormFields({
               {formatCurrency(exchange.exchangedFrom.amount, exchange.exchangedFrom.currency)} → {formatCurrency(exchange.localAmount, exchange.localCurrency)}
             </Text>
             <Text className="font-body text-2xs text-muted-text mt-0.5">
-              {f.amountValue ? `Adds ${formatCurrency(f.amountValue)} to the trip, paid by ${f.payer}.` : 'Adds nothing: this cash was already counted.'} To change the amounts, delete this and record it again.
+              {f.amountValue ? `Adds ${formatCurrency(f.amountValue)} to the trip, paid by ${label(f.payer)}.` : 'Adds nothing: this cash was already counted.'} To change the amounts, delete this and record it again.
             </Text>
           </View>
         ) : (
@@ -158,7 +160,7 @@ export default function EntryFormFields({
         </View>
 
         <View className={FIELD_HALF}>
-          <PickerField label="Who Paid" value={f.payer} options={members} onChange={f.setPayer} />
+          <PickerField label="Who Paid" value={f.payer} options={personOptions(members, label)} onChange={f.setPayer} />
         </View>
         </>
         )}
@@ -172,7 +174,7 @@ export default function EntryFormFields({
             <PickerField
               label="Who Owes the Full Amount"
               value={f.owedBy}
-              options={members.filter((p) => p !== f.payer)}
+              options={personOptions(members.filter((p) => p !== f.payer), label)}
               onChange={f.setOwedBy}
             />
           </View>
@@ -290,11 +292,11 @@ export default function EntryFormFields({
           <Text className={labelClass}>Split Among</Text>
           <View className="flex-row flex-wrap">
             {members.map((m) => (
-              <Chip key={m} label={m} selected={f.splitAmong.includes(m)} onPress={() => f.toggleSplitAmong(m)} />
+              <Chip key={m} label={label(m)} selected={f.splitAmong.includes(m)} onPress={() => f.toggleSplitAmong(m)} />
             ))}
           </View>
           {f.splitAmong.length < members.length && (
-            <Text className="font-body text-2xs text-muted-text mt-1">Only split between {f.splitAmong.join(' and ')} - not everyone.</Text>
+            <Text className="font-body text-2xs text-muted-text mt-1">Only split between {f.splitAmong.map(label).join(' and ')} - not everyone.</Text>
           )}
         </View>
       )}
