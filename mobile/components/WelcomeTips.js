@@ -65,7 +65,15 @@ export default function WelcomeTips() {
           </View>
           <Text style={{ fontSize: 34 }}>{current.emoji}</Text>
           <Text className="font-display text-xl text-ink mt-2">{current.title}</Text>
-          <Text className="font-body text-sm text-muted-text mt-2" style={{ minHeight: 84 }}>{current.text}</Text>
+          {/* A set minimum height so Next and Back stay put from one step to the next. */}
+          <View className="mt-2" style={{ gap: 6, minHeight: 170 }}>
+            {current.points.map((point) => (
+              <View key={point} className="flex-row" style={{ gap: 8 }}>
+                <Text className="font-body text-sm text-ledger-green">•</Text>
+                <Text className="font-body text-sm text-muted-text flex-1">{point}</Text>
+              </View>
+            ))}
+          </View>
 
           <View className="flex-row justify-center mt-3" style={{ gap: 6 }}>
             {steps.map((s, i) => (

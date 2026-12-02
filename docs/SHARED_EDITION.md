@@ -102,7 +102,7 @@ A name belongs to the **account**, not to a group:
 ## The "How it works" tour
 
 A short card (`components/WelcomeTips.js`, steps in `lib/tips.js`) opens when a signed-in person opens the shared app: Home Screen
-(phones and tablets in a browser tab only), Personal, Groups, one-to-one tabs, settling up. It shows on every open until the
+(phones and tablets in a browser tab only), Personal, Groups, adding expenses and split types, categories, budgets, charts / search / pin / export, one-to-one tabs, settling up. Every point must be something the shared app really does. It shows on every open until the
 person ticks "Don't show this again"; closing it without ticking hides it for that visit only. The choice lives in that browser's
 storage, one key per account (`splitkhata_tips_hidden_<gmail>`), so it comes back on a new phone or after site data is cleared.
 Settings > Account > Show the tour opens it again. Nothing is saved on the server. Not in your own app.

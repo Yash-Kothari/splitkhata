@@ -9,7 +9,8 @@ test('the tour has the Home Screen step first only where it applies', () => {
   assert.match(phone[0].title, /Home Screen/);
   assert.ok(!plain.some((s) => /Home Screen/.test(s.title)));
   for (const s of phone) {
-    assert.ok(s.emoji && s.title && s.text, 'every step has an emoji, a title and text');
+    assert.ok(s.emoji && s.title && s.points.length, 'every step has an emoji, a title and points');
+    assert.equal(new Set(s.points).size, s.points.length, 'points are unique (they are list keys)');
   }
   assert.equal(new Set(phone.map((s) => s.title)).size, phone.length, 'step titles are unique (they are list keys)');
 });
