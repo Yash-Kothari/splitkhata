@@ -1,6 +1,6 @@
 // Asset mix against targets, fund fees, how far each fund is below its peak, what changed in a month, and whether the SIPs
 // went through. Pure; tested in tests/portfolioLedger.test.mjs.
-import { daysBetween, isIsoDate, isStock, ownerOf, projectRows, sipAmountFn, latestPositions } from './portfolio.js';
+import { daysBetween, isIsoDate, isStock, ownerOf, projectRows, sipAmountFn, sipBoughtOn, latestPositions, SIP_DAYS_A_YEAR } from './portfolio.js';
 
 // ---------- facts about a fund ----------
 
@@ -45,7 +45,6 @@ export function taxClassOf(fund, info) {
 
 // ---------- asset mix ----------
 
-const TRADING_DAYS = 250;
 
 // Value and share of each asset class, against the targets you set, today and after a year of the current SIPs at today's
 // prices. For a class below target, `perDay` is the extra a day, into that class alone for a year, that would reach it.
@@ -56,7 +55,7 @@ export function computeAssetMix({ rows, funds, info, targets = null, plan = {} }
     return out;
   };
   const now = sum(rows);
-  const later = sum(projectRows({ rows, funds, plan, days: TRADING_DAYS }));
+  const later = sum(projectRows({ rows, funds, plan, days: SIP_DAYS_A_YEAR }));
   const total = Object.values(now).reduce((a, v) => a + v, 0);
   const laterTotal = Object.values(later).reduce((a, v) => a + v, 0);
   const classes = ASSETS.map(([key, label]) => {
@@ -67,7 +66,7 @@ export function computeAssetMix({ rows, funds, info, targets = null, plan = {} }
     if (target != null && target < 100 && laterPct < target - 0.5) {
       // (later + extra) / (laterTotal + extra) = target
       const t = target / 100;
-      perDay = (t * laterTotal - later[key]) / (1 - t) / TRADING_DAYS;
+      perDay = (t * laterTotal - later[key]) / (1 - t) / SIP_DAYS_A_YEAR;
     }
     return { key, label, value: now[key], pct, target, gap: target == null ? null : (target / 100) * total - now[key], laterPct, perDay };
   }).filter((c) => c.value > 0 || c.laterPct > 0 || c.target > 0);
@@ -86,7 +85,7 @@ export function aimSips({ rows, funds, info, targets, plan = {} }) {
   const now = Object.fromEntries(ASSETS.map(([k]) => [k, 0]));
   for (const r of rows || []) if (r.value > 0) now[assetOf(r, info)] = (now[assetOf(r, info)] || 0) + r.value;
   const total = Object.values(now).reduce((a, v) => a + v, 0);
-  const fresh = perDay * TRADING_DAYS;
+  const fresh = perDay * SIP_DAYS_A_YEAR;
   const share = (k) => (Number(targets[k]) || 0) / weight;
   const short = Object.fromEntries(ASSETS.map(([k]) => [k, Math.max(0, share(k) * (total + fresh) - now[k])]));
   const wanted = Object.values(short).reduce((a, v) => a + v, 0);
@@ -99,7 +98,7 @@ export function aimSips({ rows, funds, info, targets, plan = {} }) {
     for (const x of [...out].sort((a, b) => b[2] - a[2])) if (spare-- > 0) x[1] += 1;
     return Object.fromEntries(out.map(([k, v]) => [k, v]));
   };
-  const daily = whole(ASSETS.map(([k]) => [k, money(k) / TRADING_DAYS]), perDay);
+  const daily = whole(ASSETS.map(([k]) => [k, money(k) / SIP_DAYS_A_YEAR]), perDay);
 
   const aimed = {};
   const classes = ASSETS.map(([key, label]) => {
@@ -112,7 +111,7 @@ export function aimSips({ rows, funds, info, targets, plan = {} }) {
       current,
       aimed: daily[key],
       target: share(key) * 100,
-      laterPct: ((now[key] + daily[key] * TRADING_DAYS) / (total + fresh)) * 100,
+      laterPct: ((now[key] + daily[key] * SIP_DAYS_A_YEAR) / (total + fresh)) * 100,
       unplaced: daily[key] > 0 && !inClass.length,
     };
   }).filter((c) => c.current > 0 || c.aimed > 0);
@@ -206,10 +205,12 @@ export function checkSips({ funds, snapshots, navByCode, sipPlan = {}, sipSchedu
     const amountOn = sipAmountFn(sipPlan, sipSchedule, f.key);
     let expected = 0;
     let days = 0;
-    for (const [d, nav] of series) {
-      if (d > a.date && d <= b.date && amountOn(d) > 0) {
-        expected += amountOn(d) / nav;
-        days += 1;
+    for (let i = 0; i < series.length; i += 1) {
+      const [d, nav] = series[i];
+      if (d > a.date && d <= b.date) {
+        const bought = sipBoughtOn(series, i, amountOn);
+        expected += bought.amount / nav;
+        days += bought.days;
       }
     }
     if (days < 3) continue;

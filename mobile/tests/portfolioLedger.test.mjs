@@ -156,7 +156,7 @@ test('computeAssetMix: gap to target and the daily amount that would close it', 
   const d = mix.classes.find((c) => c.key === 'debt');
   near(d.pct, 10);
   near(d.gap, 400);
-  near(d.perDay, (0.5 * 1000 - 100) / 0.5 / 250);
+  near(d.perDay, (0.5 * 1000 - 100) / 0.5 / 365);
   assert.equal(mix.classes.find((c) => c.key === 'equity').perDay, null);
 });
 

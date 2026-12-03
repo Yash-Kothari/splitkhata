@@ -1,7 +1,7 @@
 // Transaction history: purchase lots, the annual return (XIRR), and capital-gains arithmetic. Pure; tested in
 // tests/portfolioLedger.test.mjs. A history comes from a detailed CAS (see docs/PORTFOLIO.md) and covers a fund from its
 // first purchase; what happened after the statement is filled in from later snapshots, the SIP plan and recorded trades.
-import { addDaysISO, daysBetween, isIsoDate, isStock, ownerOf, navOnOrBefore, sipAmountFn, snapshotId, lastSyncKey, DEFAULT_OWNER } from './portfolio.js';
+import { addDaysISO, daysBetween, isIsoDate, isStock, ownerOf, navOnOrBefore, sipAmountFn, sipBoughtOn, snapshotId, lastSyncKey, DEFAULT_OWNER } from './portfolio.js';
 
 const EPS = 0.0005;
 const round3 = (n) => Math.round(n * 1000) / 1000;
@@ -63,8 +63,9 @@ export function fundLedger({ fund, history, snapshots = [], trades = [], series 
   const unitsNow = () => events.reduce((a, e) => a + e.units, 0);
   const addSince = (/** @type {string} */ to) => {
     const added = [];
-    for (const [d, nav] of series) {
-      const a = d > from && d <= to ? amountOn(d) : 0;
+    for (let i = 0; i < series.length; i += 1) {
+      const [d, nav] = series[i];
+      const a = d > from && d <= to ? sipBoughtOn(series, i, amountOn).amount : 0;
       if (a > 0) added.push({ date: d, units: a / nav, amount: a, estimated: true, kind: 'sip' });
     }
     for (const t of mine) {

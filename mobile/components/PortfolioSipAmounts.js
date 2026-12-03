@@ -2,7 +2,7 @@ import { View, Text, TextInput, Pressable } from 'react-native';
 import PickerField from './PickerField';
 import { parseAmountInput } from '../lib/utils';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
-import { DEFAULT_OWNER, ownerOf, ownersOf, isStock } from '../lib/portfolio';
+import { DEFAULT_OWNER, ownerOf, ownersOf, isStock, SIP_DAYS_A_MONTH, SIP_DAYS_A_YEAR } from '../lib/portfolio';
 
 const input = 'font-mono text-base text-ink border border-ink/15 rounded-xl px-3 py-2 bg-paper';
 
@@ -81,7 +81,7 @@ export default function PortfolioSipAmounts({ funds: allFunds, draft, onChange }
         </View>
       ) : null}
       <Text className="font-body text-xs text-muted-text">
-        {money(perDay)} a day, about {money((perDay * 250) / 12)} a month and {money(perDay * 250)} a year (250 trading days).
+        {money(perDay)} a day, about {money(perDay * SIP_DAYS_A_MONTH)} a month and {money(perDay * SIP_DAYS_A_YEAR)} a year, weekends included.
       </Text>
     </View>
   );

@@ -54,7 +54,7 @@ export default function PortfolioAssetMix({ mix, aim = null, collapsible = false
       <Pressable onPress={onEdit} className="self-start min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center">
         <Text className="font-body-semibold text-xs text-ink">{mix.hasTargets ? 'Change Targets' : 'Set Targets'}</Text>
       </Pressable>
-      <Note>The year-ahead figure adds 250 days of your SIP plan at today&apos;s prices. It is arithmetic, not a forecast.</Note>
+      <Note>The year-ahead figure adds 365 days of your SIP plan at today&apos;s prices. It is arithmetic, not a forecast.</Note>
     </FoldCard>
   );
 }

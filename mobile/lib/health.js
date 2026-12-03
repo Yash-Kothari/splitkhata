@@ -1,7 +1,7 @@
 // Financial health: what is earned, spent, owed, covered and due, worked out from what the app already holds plus the
 // monthly pay and a few assumptions typed in Settings. Arithmetic on those figures, not a forecast or a recommendation.
 // Pure; tested in tests/health.test.mjs.
-import { addDaysISO, daysBetween, isStock, ownerOf } from './portfolio.js';
+import { addDaysISO, daysBetween, isStock, ownerOf, SIP_DAYS_A_MONTH } from './portfolio.js';
 import { assetOf, lockInMonthsOf } from './portfolioInsights.js';
 import { itemValue } from './netWorth.js';
 import { duesUntil } from './insurance.js';
@@ -197,9 +197,9 @@ export function independence({ assets, loans = [], yearlySpend, monthlyAdd = 0, 
   return { target, now, pct: Math.max(0, Math.min(100, (now / target) * 100)), months: reached ? months : null };
 }
 
-// What goes in each month by itself: the daily SIPs (about 21 days) and the monthly amounts of EPF, NPS and the like.
+// What goes in each month by itself: the daily SIPs (every day) and the monthly amounts of EPF, NPS and the like.
 export function monthlyAdditions({ sipPerDay = 0, items = [], owner = null }) {
-  const sips = sipPerDay * 21;
+  const sips = sipPerDay * SIP_DAYS_A_MONTH;
   const balances = sum(items.filter((i) => i.kind !== 'loan' && mineOf(owner)(i)), (i) => i.monthly);
   return { sips, balances, total: sips + balances };
 }
@@ -247,12 +247,7 @@ export function nextDays({ policies = [], loans = [], bills = [], sipPerDay = 0,
   }
   for (const l of loans) if (l.monthly > 0) out.push({ id: `l_${l.id}`, kind: 'Loan Instalment', name: l.name, date: null, amount: l.monthly });
   for (const b of bills) if (b.dueDate <= end && b.amount > 0) out.push({ id: `c_${b.id}`, kind: daysBetween(today, b.dueDate) < 0 ? 'Card Bill, Overdue' : 'Card Bill', name: b.name, date: b.dueDate, amount: b.amount });
-  let sipDays = 0;
-  for (let i = 1; i <= days; i += 1) {
-    const weekday = new Date(`${addDaysISO(today, i)}T00:00:00Z`).getUTCDay();
-    if (weekday !== 0 && weekday !== 6) sipDays += 1;
-  }
-  if (sipPerDay > 0) out.push({ id: 'sips', kind: 'SIPs', name: `${sipDays} weekdays of SIPs`, date: null, amount: sipPerDay * sipDays });
+  if (sipPerDay > 0) out.push({ id: 'sips', kind: 'SIPs', name: `${days} days of SIPs`, date: null, amount: sipPerDay * days });
   out.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const savings = items.filter((i) => i.kind === 'savings' && mineOf(owner)(i));
   const bank = savings.length ? sum(savings, (i) => itemValue(i, {}, today).value) : null;

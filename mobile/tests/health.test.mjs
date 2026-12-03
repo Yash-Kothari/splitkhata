@@ -80,7 +80,7 @@ test('independence: already there, getting there, and never', () => {
   const owing = independence({ ...base, assets: 1000, monthlyAdd: 10, loans: [{ owed: 500, ratePct: 8, emi: 5 }] });
   assert.ok(owing.months > some.months);
   assert.equal(independence({ ...base, assets: 1, yearlySpend: 0 }), null);
-  near(monthlyAdditions({ sipPerDay: 100, items: [{ kind: 'epf', monthly: 500 }, { kind: 'loan', monthly: 900 }] }).total, 2600, 0.01);
+  near(monthlyAdditions({ sipPerDay: 100, items: [{ kind: 'epf', monthly: 500 }, { kind: 'loan', monthly: 900 }] }).total, (100 * 365) / 12 + 500, 0.01);
 });
 
 test('coverCheck compares life cover with loans and years of spending', () => {
@@ -91,7 +91,7 @@ test('coverCheck compares life cover with loans and years of spending', () => {
   assert.equal(c.hasHealth, false);
 });
 
-test('nextDays lists premiums, instalments, bills and weekday SIPs against the bank balance', () => {
+test('nextDays lists premiums, instalments, bills and every day’s SIPs against the bank balance', () => {
   const n = nextDays({
     policies: [{ id: 'a', name: 'Life', owner: 'Yash', premium: 100, frequency: 'quarterly', due: '2026-12-30' }, { id: 'b', name: 'Later', owner: 'Yash', premium: 5, frequency: 'yearly', due: '2027-03-01' }],
     loans: [{ id: 'l', name: 'Home', monthly: 50 }],
@@ -101,7 +101,7 @@ test('nextDays lists premiums, instalments, bills and weekday SIPs against the b
     today,
   });
   assert.deepEqual(n.items.map((i) => i.kind), ['Card Bill, Overdue', 'Premium', 'Loan Instalment', 'SIPs']);
-  near(n.total, 100 + 50 + 20 + 22, 0.01);
+  near(n.total, 100 + 50 + 20 + 30, 0.01);
   near(n.left, 500 - n.total, 0.01);
   assert.equal(nextDays({ today }).bank, null);
 });

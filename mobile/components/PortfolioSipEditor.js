@@ -47,7 +47,7 @@ export default function PortfolioSipEditor({ funds, schedule, variant = 'setting
     <PortfolioShell
       variant={variant}
       title="SIP Plan"
-      subtitle="Rupees bought per trading day in each fund. A change applies from the date below; earlier days keep the old plan."
+      subtitle="Rupees put into each fund every day, weekends included (they buy at the next market day’s price). A change applies from the date below; earlier days keep the old plan."
     >
       <PortfolioSipAmounts funds={funds} draft={draft} onChange={setDraft} />
 

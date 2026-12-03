@@ -7,9 +7,9 @@ import { simulateSip } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 
 const HORIZONS = [
-  { key: '3m', label: '3 Months', days: 63 },
-  { key: '1y', label: '1 Year', days: 250 },
-  { key: '3y', label: '3 Years', days: 750 },
+  { key: '3m', label: '3 Months', days: 91 },
+  { key: '1y', label: '1 Year', days: 365 },
+  { key: '3y', label: '3 Years', days: 1095 },
 ];
 
 const pct = (v) => (v == null ? '-' : `${v.toFixed(1)}%`);
@@ -137,7 +137,7 @@ export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics
           ) : null}
 
           <Text className="font-body text-2xs text-muted-text">
-            Your holdings today plus {days} trading days of each plan at today's prices, using the same top holdings as Overlap, so the shares are a floor.
+            Your holdings today plus {days} days of each plan at today's prices, using the same top holdings as Overlap, so the shares are a floor.
             This plan is only tried here; to change the real one, use Settings.
           </Text>
         </View>

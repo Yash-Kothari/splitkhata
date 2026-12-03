@@ -109,7 +109,7 @@ export function SavingsRate({ savings, income, sips, settings, onEdit, collapsib
           <Caption>
             {signed(savings.averageKept)} kept a month on {money(income.total)}, over the last {Math.min(3, savings.rows.length)} full months
           </Caption>
-          {sips > 0 ? <Line label="Current SIPs" sub={sips <= savings.averageKept ? 'Part of what is kept' : 'More than what is kept'} value={money(sips)} /> : null}
+          {sips > 0 ? <Line label="Current SIPs" sub={sips <= savings.averageKept ? 'Part of what is kept' : 'More than what is kept'} value={`${money(sips)} a month`} /> : null}
           {sips > savings.averageKept ? <Note tone="text-mustard">The SIPs come to more than this shows as kept. Check the pay entered, or whether spending is counted twice.</Note> : null}
           <Heading>By Month</Heading>
           {savings.rows.slice(0, 6).map((r) => (

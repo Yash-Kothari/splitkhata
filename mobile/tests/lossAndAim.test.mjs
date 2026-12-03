@@ -34,8 +34,8 @@ const sum = (o) => Object.values(o).reduce((a, v) => a + v, 0);
 test('SIP money goes to the class short of its target, keeping the daily total', () => {
   const aim = aimSips({ rows, funds, targets: { equity: 50, debt: 50 }, plan: { eq: 300, eq2: 100, db: 100 } });
   assert.equal(aim.perDay, 500);
-  // A year adds 125,000 to 100,000: debt is 102,500 short of half and equity 22,500, so they share the SIP 410 to 90.
-  assert.deepEqual(aim.plan, { eq: 68, eq2: 22, db: 410 });
+  // A year adds 182,500 to 100,000: debt is 131,250 short of half and equity 51,250, so they share the SIP 360 to 140.
+  assert.deepEqual(aim.plan, { eq: 105, eq2: 35, db: 360 });
   assert.equal(sum(aim.plan), 500);
 });
 

@@ -13,7 +13,7 @@ Folio numbers and PAN are never stored; only fund id, units and average cost.
 | Document | Holds |
 |---|---|
 | `catalog` | `{ funds: [{ key, isin, schemeCode, name, short, amc, group: 'zerodha'\|'other', category, holdingsKey, owner?, kind?, symbol?, stockId?, sector? }], benchmark: { schemeCode, name } }`. `owner` is a household member's name (absent = Yash); `kind: 'stock'` marks a share held directly (see Stocks) |
-| `sip` | `{ schedule: [{ from, plan: { [fundKey]: rupees bought per trading day } }], plan }`, the plan over time (`plan` is the latest). A setup import with a plain `sipPlan` writes `{ plan }`, read as one entry that always applied |
+| `sip` | `{ schedule: [{ from, plan: { [fundKey]: rupees put in every day, weekends included } }], plan }`, the plan over time (`plan` is the latest). A setup import with a plain `sipPlan` writes `{ plan }`, read as one entry that always applied |
 | `txn_<fundKey>` | `{ fundKey, asOf, items: [{ d: 'YYYY-MM-DD', u: units (+ bought, - sold), a: rupees }] }`, a fund's full history from a detailed CAS |
 | `fundinfo` | `{ funds: { [holdingsKey]: { ter, exitLoad: [{ days, pct }], freePct?, lockInMonths?, taxClass?, asset?, asOf } } }` |
 | `targets` | `{ mix: { equity, international, debt, gold } \| null, slabPct }`, set in Settings |
@@ -80,7 +80,8 @@ Mutual funds behave exactly as before; a stock differs in these ways:
    It skips schemes that are already at the previous weekday's NAV and re-checks at most every 2 hours; a failed
    run is retried on the next open. **Check NAVs** (on the Sync status card, and in Settings) forces it.
 2. **Units, by snapshot.** Units and average cost come from an imported snapshot. Between snapshots they are
-   **estimated** from the daily SIP plan (`estimateHolding`): each NAV day after the snapshot adds
+   **estimated** from the daily SIP plan (`estimateHolding`). A SIP runs every day, weekends and holidays included, and that money buys at the
+   next NAV (`sipBoughtOn`), so a Monday takes three days' money. Each NAV day after the snapshot adds
    `SIP amount / NAV` units and the SIP amount to cost. Rows with such units show a "units est." chip. The next
    snapshot reconciles it, and the import preview shows the drift per fund.
 3. **The sync status card** shows the last Kite sync, the last CAS import and the newest NAV date, each with a
@@ -305,7 +306,7 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Loan Prepayment** (`lib/loan.js`): monthly interest on the balance. A loan entry in Net Worth may carry `emi` and
   `interest`; with both, its balance comes down by the principal part each month and `monthly` is dropped.
 - **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. "Current SIPs" is the daily
-  plan times 21.
+  plan times 365/12.
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
   after which it costs nothing. Policy numbers are not stored. Cover **Paid by Employer** (`employer` on the policy) has
   only an amount: it counts as cover, with no premium, due date or reminder.
@@ -330,10 +331,10 @@ not advice. With one investor the section has its own **person | person | Both**
   figures are saved when the section is viewed with complete prices.
 - **Savings Rate:** pay less spending and loan instalments over the last 3 full months, using today's pay for each.
 - **Financial Independence:** months until assets less loans reach the multiple of a year's spending; assets grow at the
-  return, the target and monthly additions (SIPs x 21, EPF/NPS and other monthly amounts) rise with inflation.
+  return, the target and monthly additions (SIPs x 365/12, EPF/NPS and other monthly amounts) rise with inflation.
 - **Cover Check:** loans plus N years of spending against `term` and `life` policies; health policies listed apart.
 - **Everything You Own:** by asset (NPS split by scheme letter E/C/G; a fund with no letter but "Equity" in its name counts as equity) and by how soon it can be used.
-- **Next 30 Days:** premiums, loan instalments, billed unpaid card bills and weekday SIPs against the savings entered.
+- **Next 30 Days:** premiums, loan instalments, billed unpaid card bills and SIPs against the savings entered.
 - **Prepay or Invest:** a lump sum either prepays the loan (freed instalments invested) or is invested, compared on the
   original end date after tax on gains, with the return at which they match.
 

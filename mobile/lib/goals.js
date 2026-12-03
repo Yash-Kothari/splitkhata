@@ -1,9 +1,9 @@
 // Goals: will an amount be there by a date, given what is set aside, what is added each month and an assumed return. An
 // illustration of arithmetic, not a forecast. Pure; tested in tests/goals.test.mjs.
-import { isIsoDate } from './portfolio.js';
+import { isIsoDate, SIP_DAYS_A_MONTH } from './portfolio.js';
 
-// SIP days in a month, for turning the daily plan into a monthly figure.
-export const TRADING_DAYS = 21;
+// For turning the daily SIP plan into a monthly figure.
+export { SIP_DAYS_A_MONTH };
 
 export const monthsUntil = (today, date) => {
   const [y1, m1] = today.split('-').map(Number);

@@ -12,7 +12,7 @@
 //   fund      { key, isin, schemeCode, name, short, amc, group: 'zerodha' | 'other', category, holdingsKey? }
 //   snapshot  { date: 'YYYY-MM-DD', source, positions: { [fundKey]: { units, avgCost } } }
 //   series    [[ 'YYYY-MM-DD', nav ], ...] ascending by date; navByCode is { [schemeCode]: series }
-//   sipPlan   { [fundKey]: rupees bought per trading day }
+//   sipPlan   { [fundKey]: rupees put in every day, weekends and holidays too }
 
 // ---------- dates ----------
 
@@ -341,12 +341,35 @@ export function latestPositions(snapshots) {
   return out;
 }
 
+// A daily SIP runs every day of the week. Money put in on a weekend or holiday buys at the next NAV, so one NAV date takes
+// every day's money since the one before it (Saturday, Sunday and Monday all buy at Monday's).
+export const SIP_DAYS_A_YEAR = 365;
+export const SIP_DAYS_A_MONTH = SIP_DAYS_A_YEAR / 12;
+// A longer gap than this means prices are missing, not that the market was shut.
+const LONGEST_CLOSURE = 7;
+
+export function sipBoughtOn(series, i, amountOn) {
+  const date = series[i][0];
+  const floor = addDaysISO(date, -LONGEST_CLOSURE);
+  const before = i > 0 && series[i - 1][0] > floor ? series[i - 1][0] : addDaysISO(date, -1);
+  let amount = 0;
+  let days = 0;
+  for (let day = addDaysISO(before, 1); day <= date; day = addDaysISO(day, 1)) {
+    const a = amountOn(day);
+    if (a > 0) {
+      amount += a;
+      days += 1;
+    }
+  }
+  return { amount, days };
+}
+
 // Cumulative rupees-per-NAV for a SIP, so units bought between two dates are a subtraction.
 function cumulativeSipUnits(series, amountOn) {
   const cum = new Array(series.length);
   let run = 0;
   for (let i = 0; i < series.length; i += 1) {
-    run += amountOn(series[i][0]) / series[i][1];
+    run += sipBoughtOn(series, i, amountOn).amount / series[i][1];
     cum[i] = run;
   }
   return cum;
@@ -366,10 +389,11 @@ export function estimateHolding(position, series, sipAmount, asOf, trades = []) 
   // `sipAmount` is rupees a day, or a function of the date when the SIP changed over time (see sipAmountFn).
   const amountOn = typeof sipAmount === 'function' ? sipAmount : () => Number(sipAmount) || 0;
   if (series?.length) {
-    for (const [d, nav] of series) {
+    for (let i = 0; i < series.length; i += 1) {
+      const [d, nav] = series[i];
       if (d > position.date && d <= asOf) {
-        const a = amountOn(d);
-        if (a > 0) events.push({ d, order: 1, sip: a / nav, amount: a });
+        const { amount, days } = sipBoughtOn(series, i, amountOn);
+        if (amount > 0) events.push({ d, order: 1, sip: amount / nav, amount, days });
       }
     }
   }
@@ -390,7 +414,7 @@ export function estimateHolding(position, series, sipAmount, asOf, trades = []) 
     } else {
       units += e.sip;
       cost += e.amount;
-      sipDays += 1;
+      sipDays += e.days;
     }
   }
   return {
@@ -1212,7 +1236,7 @@ export function limitNudges(evaluated) {
 
 // ---------- SIP what-if ----------
 
-// The portfolio after `days` more trading days of SIPs at `plan` rupees a day, with prices unchanged (a way to see
+// The portfolio after `days` more days of SIPs at `plan` rupees a day, with prices unchanged (a way to see
 // where the money would sit, not a forecast). A fund held in no row yet (a new SIP) is added from the catalog.
 export function projectRows({ rows, funds, plan, days }) {
   const have = new Set((rows || []).map((r) => r.key));

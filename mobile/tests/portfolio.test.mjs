@@ -19,6 +19,7 @@ import {
   newNavPointsByYear,
   latestPositions,
   estimateHolding,
+  sipBoughtOn,
   computePortfolio,
   computeHistory,
   parseImport,
@@ -1376,4 +1377,16 @@ test('portfolioForBackup keeps everything but fund prices, with plain dates', ()
   const out = portfolioForBackup({ catalog: { funds: [] }, snap_a: { createdAt: stamp, list: [stamp] }, nav_100_2026: { series: {} }, nav_STK_X_2026: { series: {} } });
   assert.deepEqual(Object.keys(out), ['catalog', 'nav_STK_X_2026', 'snap_a']);
   assert.deepEqual(out.snap_a, { createdAt: '2026-01-02T03:04:05.000Z', list: ['2026-01-02T03:04:05.000Z'] });
+});
+
+test('a daily SIP runs every day: weekend and holiday money all buys at the next NAV', () => {
+  // Fri 20 Nov, then Mon 23, Tue 24, and Thu 26 after a holiday on the 25th.
+  const series = [['2026-11-20', 10], ['2026-11-23', 10], ['2026-11-24', 10], ['2026-11-26', 10]];
+  const day = () => 1500;
+  assert.deepEqual([1, 2, 3].map((i) => sipBoughtOn(series, i, day)), [{ amount: 4500, days: 3 }, { amount: 1500, days: 1 }, { amount: 3000, days: 2 }]);
+  // A snapshot taken on the Saturday does not hold that day's money yet; Monday still buys all three days.
+  const h = estimateHolding({ units: 0, avgCost: 0, date: '2026-11-21' }, series, 1500, '2026-11-23');
+  assert.deepEqual([h.units, h.cost, h.sipDays], [450, 4500, 3]);
+  // A hole in the stored prices is not a closure: only that day's money is counted.
+  assert.equal(sipBoughtOn([['2026-10-01', 10], ['2026-11-23', 10]], 1, day).amount, 1500);
 });

@@ -5,7 +5,7 @@ import Card from './Card';
 import FoldHeader from './FoldHeader';
 import PortfolioPills from './PortfolioPills';
 import LineChart, { useChartColors } from './PortfolioLineChart';
-import { projectCorpus, summariseProjection, inTodaysMoney } from '../lib/portfolio';
+import { projectCorpus, summariseProjection, inTodaysMoney, SIP_DAYS_A_MONTH } from '../lib/portfolio';
 import { parseAmountInput } from '../lib/utils';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 
@@ -33,7 +33,7 @@ export default function PortfolioProjection({ portfolio, sipPlan, collapsible = 
   const [openState, setOpenState] = useState(false);
   const isOpen = !collapsible || openState;
   const perDay = Object.values(sipPlan || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-  const [monthly, setMonthly] = useState(String(Math.round((perDay * 250) / 12)));
+  const [monthly, setMonthly] = useState(String(Math.round(perDay * SIP_DAYS_A_MONTH)));
   const [years, setYears] = useState('20');
   const [stepUp, setStepUp] = useState('0');
   const [low, setLow] = useState('8');

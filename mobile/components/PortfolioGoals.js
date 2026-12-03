@@ -2,14 +2,14 @@ import { View, Text, Pressable } from 'react-native';
 import { FoldCard, Line, Note } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
-import { goalProgress, TRADING_DAYS } from '../lib/goals';
+import { goalProgress, SIP_DAYS_A_MONTH } from '../lib/goals';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
 export default function PortfolioGoals({ doc, investments, sipPerDay, view, today, onEdit, collapsible = false }) {
   const { money } = usePortfolioPrivacy();
   const goals = [...(doc?.items || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const sipMonthly = sipPerDay * TRADING_DAYS;
+  const sipMonthly = sipPerDay * SIP_DAYS_A_MONTH;
   const results = goals.map((g) => ({ ...g, ...goalProgress(g, { investments, sipMonthly, today }) }));
   const behind = results.filter((g) => !g.onTrack).length;
   const sharing = results.filter((g) => g.useInvestments || g.useSips).length;
