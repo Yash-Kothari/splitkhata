@@ -237,9 +237,9 @@ export default function TabsLayout() {
             },
             // An explicit lineHeight: the label box was exactly fontSize tall with
             // hidden overflow on web, chopping the descenders (the "y" in Payments).
-            tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11, lineHeight: 15 },
-            // Six tabs on a phone (Payments to Shared) leave about 66pt each; the default 5pt side padding cut "Household".
-            tabBarItemStyle: { paddingHorizontal: 0 },
+            // Six tabs on a 375pt phone are 62pt each, and the tab's own 5pt side padding left the label 52pt - "Household"
+            // needs 57. That padding is inside the library (tabBarItemStyle does not reach it), so the label spreads into it.
+            tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11, lineHeight: 15, alignSelf: 'stretch', marginHorizontal: -4, maxWidth: '120%' },
           }}
         >
           <Tabs.Screen

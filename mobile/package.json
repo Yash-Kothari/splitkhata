@@ -2,7 +2,7 @@
   "name": "splitkhata-mobile",
   "description": "Splitkhata web app",
   "private": true,
-  "version": "3.56.2",
+  "version": "3.56.3",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
