@@ -48,7 +48,7 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
   useEffect(() => {
     let live = true;
     getJSON(CHOICE_KEY, DEFAULT_OWNER).then((stored) => live && setChoice(stored));
-    // The same months and instalment choice as the Emergency Cover card, so the two always agree.
+    // The same months and installment choice as the Emergency Cover card, so the two always agree.
     getJSON('portfolio_emergency', null).then((stored) => live && setEmergencyChoice({ count: 3, withEmi: true, ...(stored || {}) }));
     return () => {
       live = false;

@@ -18,7 +18,7 @@ export const DEFAULTS = {
   // Years of spending that life cover is compared with, on top of the loans.
   coverYears: 10,
   taxPct: 12.5,
-  // Whether loan instalments are added to spending (false when they are already recorded as expenses).
+  // Whether loan installments are added to spending (false when they are already recorded as expenses).
   addEmi: true,
   includeTrips: true,
 };
@@ -100,7 +100,7 @@ export function incomeOf(doc, people) {
   return { total: sum(people, (p) => doc?.income?.[p]), missing, complete: people.length > 0 && !missing.length };
 }
 
-// Each month's pay less spending and loan instalments, using today's pay and instalments for every month.
+// Each month's pay less spending and loan installments, using today's pay and installments for every month.
 export function savingsRate({ months = [], income, emi = 0, addEmi = true }) {
   if (!income?.complete) return { rows: [], average: null, averageKept: null };
   const loan = addEmi ? emi : 0;
@@ -173,7 +173,7 @@ export function wholeMix({ rows = [], crypto = [], items = [], info = {}, prices
 // ---------- 2. financial independence ----------
 
 // Months until what is owned, less what is still owed, reaches `multiple` years of spending. Assets grow at the assumed
-// return; the target and the monthly additions rise with inflation; loans shrink by their instalments.
+// return; the target and the monthly additions rise with inflation; loans shrink by their installments.
 export function independence({ assets, loans = [], yearlySpend, monthlyAdd = 0, multiple, returnPct, inflationPct, maxMonths = 720 }) {
   const target = yearlySpend * multiple;
   const owedNow = sum(loans, (l) => l.owed);
@@ -245,7 +245,7 @@ export function nextDays({ policies = [], loans = [], bills = [], sipPerDay = 0,
       out.push({ id: `p_${p.id}_${due}`, kind: due < today ? 'Premium, Overdue' : 'Premium', name: p.name, date: due, amount: Number(p.premium) || 0 });
     }
   }
-  for (const l of loans) if (l.monthly > 0) out.push({ id: `l_${l.id}`, kind: 'Loan Instalment', name: l.name, date: null, amount: l.monthly });
+  for (const l of loans) if (l.monthly > 0) out.push({ id: `l_${l.id}`, kind: 'Loan Installment', name: l.name, date: null, amount: l.monthly });
   for (const b of bills) if (b.dueDate <= end && b.amount > 0) out.push({ id: `c_${b.id}`, kind: daysBetween(today, b.dueDate) < 0 ? 'Card Bill, Overdue' : 'Card Bill', name: b.name, date: b.dueDate, amount: b.amount });
   if (sipPerDay > 0) out.push({ id: 'sips', kind: 'SIPs', name: `${days} days of SIPs`, date: null, amount: sipPerDay * days });
   out.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -258,7 +258,7 @@ export function nextDays({ policies = [], loans = [], bills = [], sipPerDay = 0,
 // ---------- 6. prepay or invest ----------
 
 // One lump sum, two ways, compared on the day the loan would end if nothing were prepaid. Prepaying: the loan ends sooner
-// and the freed instalments are invested. Investing: the loan runs as it is and the lump sum grows. Tax is taken on the
+// and the freed installments are invested. Investing: the loan runs as it is and the lump sum grows. Tax is taken on the
 // investment gains only; any home loan tax benefit and prepayment charge are left out.
 export function prepayOrInvest({ balance, ratePct, emi, lump, returnPct, taxPct = 0 }) {
   const base = amortise({ balance, ratePct, emi });
@@ -313,7 +313,7 @@ export function scorecard({ rate, emergencyMonths, emi, income, owed, assets, co
   return [
     row('savingsRate', 'Savings Rate', rate, '%', `${MARKS.savingsRate}% or more`, rate >= MARKS.savingsRate, 'Add monthly pay'),
     row('emergencyMonths', 'Emergency Cover', emergencyMonths, 'months', `${MARKS.emergencyMonths} months or more`, emergencyMonths >= MARKS.emergencyMonths, 'Needs spending history'),
-    row('emiToIncome', 'Instalments to Pay', emiShare, '%', `${MARKS.emiToIncome}% or less`, emiShare <= MARKS.emiToIncome, 'Add monthly pay'),
+    row('emiToIncome', 'Installments to Pay', emiShare, '%', `${MARKS.emiToIncome}% or less`, emiShare <= MARKS.emiToIncome, 'Add monthly pay'),
     row('debtToAssets', 'Debt to Assets', debt, '%', `${MARKS.debtToAssets}% or less`, debt <= MARKS.debtToAssets, 'Nothing owned yet'),
     row('lifeCover', 'Life Cover to Need', cover?.pct ?? null, '%', `${MARKS.lifeCover}% or more`, (cover?.pct ?? 0) >= MARKS.lifeCover, 'Needs spending history'),
     { key: 'healthCover', label: 'Health Cover', value: cover?.health || null, unit: 'rupees', mark: 'A policy recorded', ok: Boolean(cover?.hasHealth), missing: cover?.hasHealth ? null : 'None recorded' },

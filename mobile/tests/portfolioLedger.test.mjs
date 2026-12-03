@@ -254,7 +254,7 @@ test('monthlyFlows: SIP, other purchases and withdrawals are counted apart', () 
   assert.equal(r.knownFrom, '2026-11-01');
 });
 
-test('parseTransactions keeps which purchases were SIP instalments', () => {
+test('parseTransactions keeps which purchases were SIP installments', () => {
   const r = parseTransactions({ source: 'transactions', asOf: '2026-11-19', transactions: [{ key: 'A', date: '2025-01-01', units: 1, amount: 10, type: 'sip' }] }, { funds: [A], today: '2026-11-20' });
   assert.equal(r.histories[0].items[0].s, 1);
 });

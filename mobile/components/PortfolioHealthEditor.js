@@ -65,7 +65,7 @@ export default function PortfolioHealthEditor({ doc }) {
       {members.map((m) => (
         <Field key={m} title={`${m}'s Monthly Take-Home Pay (₹)`} value={draft.income[m] || ''} onChange={(v) => set({ income: { ...draft.income, [m]: v } })} placeholder="After tax and EPF" />
       ))}
-      <Text className={labelClass}>Loan Instalments</Text>
+      <Text className={labelClass}>Loan Installments</Text>
       <PortfolioPills options={[[true, 'Add Them'], [false, 'Already in Spend']]} value={draft.addEmi} onChange={(addEmi) => set({ addEmi })} />
       <Text className={labelClass}>Trip Spending</Text>
       <PortfolioPills options={[[true, 'Count It'], [false, 'Leave It Out']]} value={draft.includeTrips} onChange={(includeTrips) => set({ includeTrips })} />

@@ -123,7 +123,7 @@ export function SavingsRate({ savings, income, sips, settings, onEdit, collapsib
             />
           ))}
           <Note>
-            Today&apos;s pay and instalments are used for every month. Spending is what is recorded in Household{settings.includeTrips ? ' and Travel' : ''}, so anything not entered counts as saved. {settings.addEmi ? 'Loan instalments are added on top.' : 'Loan instalments are taken to be in spending already.'}
+            Today&apos;s pay and installments are used for every month. Spending is what is recorded in Household{settings.includeTrips ? ' and Travel' : ''}, so anything not entered counts as saved. {settings.addEmi ? 'Loan installments are added on top.' : 'Loan installments are taken to be in spending already.'}
           </Note>
         </View>
       ) : null}
@@ -154,7 +154,7 @@ export function Independence({ fi, additions, yearlySpend, monthsUsed, settings,
           <Line label="Time to Get There" value={when || 'Not within 60 years'} strong />
           {monthsUsed < 12 ? <Note tone="text-mustard">Less than a year of spending is recorded, so yearly costs may be missing.</Note> : null}
           <Note>
-            Target: {settings.multiple} times a year&apos;s spending, loan instalments aside. Assumes {settings.returnPct}% a year on everything owned, {settings.inflationPct}% inflation, and monthly additions that rise with it. An illustration, not a forecast.
+            Target: {settings.multiple} times a year&apos;s spending, loan installments aside. Assumes {settings.returnPct}% a year on everything owned, {settings.inflationPct}% inflation, and monthly additions that rise with it. An illustration, not a forecast.
           </Note>
         </View>
       )}
@@ -275,7 +275,7 @@ export function PrepayOrInvest({ loans, settings, collapsible }) {
       collapsible={collapsible}
     >
       {!loan ? (
-        <Note>Add your loan with its instalment and interest rate in Net Worth.</Note>
+        <Note>Add your loan with its installment and interest rate in Net Worth.</Note>
       ) : (
         <View className="gap-2.5">
           {usable.length > 1 ? <PickerField label="Loan" value={loan.id} options={usable.map((l) => ({ value: l.id, label: l.name }))} onChange={setId} /> : null}
@@ -287,7 +287,7 @@ export function PrepayOrInvest({ loans, settings, collapsible }) {
               <Heading>Prepay the Loan</Heading>
               <Line label="Interest Saved" value={money(r.interestSaved)} />
               <Line label="Finishes Sooner By" value={span(r.monthsSaved)} />
-              <Line label={`Worth After ${span(r.months)}`} sub="Freed instalments, invested" value={money(r.prepay.wealth)} />
+              <Line label={`Worth After ${span(r.months)}`} sub="Freed installments, invested" value={money(r.prepay.wealth)} />
               <Heading>Invest It Instead</Heading>
               <Line label={`Worth After ${span(r.months)}`} sub="The amount, invested" value={money(r.invest.wealth)} />
               <Heading>Comparison</Heading>

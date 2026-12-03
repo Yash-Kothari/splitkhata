@@ -1,6 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { FoldCard } from './PortfolioRows';
-import { formatShortDate, previousWeekday, nudgeTarget, DEFAULT_OWNER } from '../lib/portfolio';
+import { formatShortDate, previousWeekday, nudgeTarget, DEFAULT_OWNER, otherFundsLabel } from '../lib/portfolio';
 import { todayISO } from '../lib/utils';
 
 // How old the data behind the numbers is, in the three places it comes from, and any reminder that something is due.
@@ -115,7 +115,7 @@ export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasS
           </Tile>
         ) : null}
         {sync.casUsed !== false ? (
-          <Tile label="Other Funds (CAS)" value={sync.casDate ? formatShortDate(sync.casDate) : 'Never'}>
+          <Tile label={`${otherFundsLabel(sync.casByOwner.map((o) => o.owner))} (CAS)`} value={sync.casDate ? formatShortDate(sync.casDate) : 'Never'}>
             {syncChip(sync.cas)}
             <ByOwner list={sync.casByOwner} />
           </Tile>

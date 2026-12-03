@@ -4049,7 +4049,7 @@ test('hexToRgba - builds the rgba() string used for the web box-shadow', () => {
   assert.equal(hexToRgba('#fff', 1), 'rgba(255,255,255,1)');
 });
 
-test('getDefaultYear opens on this year even when later years have entries (instalments dated into next year)', () => {
+test('getDefaultYear opens on this year even when later years have entries (installments dated into next year)', () => {
   const entries = [{ date: '2026-10-01' }, { date: '2027-01-15' }, { date: '2025-03-02' }];
   const years = getAvailableYears(entries);
   assert.equal(years[0] > '2026', true, 'the list itself is still newest-first');

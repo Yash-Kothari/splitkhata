@@ -1,6 +1,6 @@
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Card from './Card';
-import { formatShortDate } from '../lib/portfolio';
+import { formatShortDate, otherFundsLabel } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import useIndexSeries from '../lib/useIndexSeries';
 import { compareWithIndex } from '../lib/indexCompare';
@@ -150,7 +150,7 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
           : [
               // Money held for different lengths of time cannot be compared by total return, so these show the yearly one.
               ['Zerodha', byGroup.zerodha, returns?.byGroup?.zerodha],
-              ['Other Funds', byGroup.other, returns?.byGroup?.other],
+              [otherFundsLabel(portfolio.rows.filter((r) => r.group === 'other').map((r) => r.owner)), byGroup.other, returns?.byGroup?.other],
             ]
         )
           .filter(([, g]) => g.count > 0)
@@ -165,17 +165,13 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
               )}
             </View>
           ))}
+        {/* Crypto is shown on its own and left out of the total above; Net Worth is where everything is added together. */}
         {crypto?.value >= 1 ? (
           <View className="border-t border-ink/10 mt-1.5 pt-1.5">
             <View className="flex-row items-center justify-between gap-3 py-1">
               <Text className="font-body text-sm text-ink flex-1">Crypto</Text>
               <Text className="font-mono text-sm text-ink">{money(crypto.value)}</Text>
               <Text className={`font-mono text-xs w-16 text-right ${gainClass(cryptoPct || 0)}`}>{cryptoPct == null ? '-' : signedPct(cryptoPct)}</Text>
-            </View>
-            <View className="flex-row items-center justify-between gap-3 py-1">
-              <Text className="font-body-semibold text-sm text-ink flex-1">With Crypto</Text>
-              <Text className="font-mono-bold text-sm text-ink">{money(total.value + crypto.value)}</Text>
-              <View className="w-16" />
             </View>
           </View>
         ) : null}

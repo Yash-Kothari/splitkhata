@@ -37,7 +37,7 @@ test('spendByMonth takes full months only, by share, and adds trips shared with 
   near(spendByMonth({ household, travel, trips, members, today, includeTrips: false })[0].total, 1300);
 });
 
-test('the savings rate needs everyone’s pay and takes off instalments unless they are in spending', () => {
+test('the savings rate needs everyone’s pay and takes off installments unless they are in spending', () => {
   const doc = { income: { Yash: 100000 } };
   assert.equal(incomeOf(doc, members).complete, false);
   assert.deepEqual(incomeOf(doc, members).missing, ['Kruti']);
@@ -91,7 +91,7 @@ test('coverCheck compares life cover with loans and years of spending', () => {
   assert.equal(c.hasHealth, false);
 });
 
-test('nextDays lists premiums, instalments, bills and every day’s SIPs against the bank balance', () => {
+test('nextDays lists premiums, installments, bills and every day’s SIPs against the bank balance', () => {
   const n = nextDays({
     policies: [{ id: 'a', name: 'Life', owner: 'Yash', premium: 100, frequency: 'quarterly', due: '2026-12-30' }, { id: 'b', name: 'Later', owner: 'Yash', premium: 5, frequency: 'yearly', due: '2027-03-01' }],
     loans: [{ id: 'l', name: 'Home', monthly: 50 }],
@@ -100,7 +100,7 @@ test('nextDays lists premiums, instalments, bills and every day’s SIPs against
     items: [{ kind: 'savings', amount: 500, asOf: today }],
     today,
   });
-  assert.deepEqual(n.items.map((i) => i.kind), ['Card Bill, Overdue', 'Premium', 'Loan Instalment', 'SIPs']);
+  assert.deepEqual(n.items.map((i) => i.kind), ['Card Bill, Overdue', 'Premium', 'Loan Installment', 'SIPs']);
   near(n.total, 100 + 50 + 20 + 30, 0.01);
   near(n.left, 500 - n.total, 0.01);
   assert.equal(nextDays({ today }).bank, null);

@@ -184,7 +184,7 @@ export default function PortfolioNetWorthEditor({ doc, rows, crypto = [], people
               )}
               {draft.kind === 'loan' ? (
                 <>
-                  <Field title="Monthly Instalment (EMI) (₹, Optional)" value={draft.emi} onChange={(emi) => set({ emi })} placeholder="The whole amount paid each month" />
+                  <Field title="Monthly Installment (EMI) (₹, Optional)" value={draft.emi} onChange={(emi) => set({ emi })} placeholder="The whole amount paid each month" />
                   <Field title="Interest Rate (% a Year, Optional)" value={draft.interest} onChange={(interest) => set({ interest })} placeholder="7.9" />
                   <Text className="font-body text-2xs text-muted-text">With both, the balance comes down by itself and the Loan Planner can work.</Text>
                 </>

@@ -93,7 +93,7 @@ export default function PortfolioMoneyFlow({ spend, income, flows, emi, addEmi, 
               <Line label={monthName(line[sel].month)} value={`${Math.round(line[sel].rate)}% kept`} />
             </View>
           ) : null}
-          <Note>Today&apos;s pay and instalment are used for every month. Invested is mutual fund buying less redemptions; EPF is not in it, as pay is take-home.</Note>
+          <Note>Today&apos;s pay and installment are used for every month. Invested is mutual fund buying less redemptions; EPF is not in it, as pay is take-home.</Note>
         </View>
       ) : null}
     </FoldCard>

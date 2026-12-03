@@ -43,7 +43,7 @@ export function computeEmergencyCover({ rows = [], items = [], entries = [], mem
   const spend = months.length ? months.reduce((a, m) => a + m.amount, 0) / months.length : 0;
   const emi = items
     .filter((i) => mine(i) && i.kind === 'loan' && itemValue(i, {}, today).value < 0)
-    // The whole instalment leaves the bank; the principal alone is used only where the instalment was not entered.
+    // The whole installment leaves the bank; the principal alone is used only where the installment was not entered.
     .reduce((a, i) => a + (Number(i.emi) || Number(i.monthly) || 0), 0);
   const monthly = spend + (withEmi ? emi : 0);
   // Looking at everyone, a person whose spending counts but who has no ready money recorded makes the cover read low.

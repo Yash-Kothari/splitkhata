@@ -1042,7 +1042,7 @@ export function getAvailableYears(entries = []) {
 }
 
 // Which year a "yearly" view opens on: this year, not the newest year that has
-// an entry (a recurring bill's later instalments are dated into next year, which
+// an entry (a recurring bill's later installments are dated into next year, which
 // made 2027 the default). Falls back to the newest listed year if today's year
 // somehow isn't in the list.
 export function getDefaultYear(availableYears, today = todayISO()) {
@@ -1567,7 +1567,7 @@ export function formatMonthLabel(monthKey) {
 }
 
 // The months the passbook can show, newest first, with this month always among them. The picker opens scrolled to the
-// selected month (see PickerField), so later months (instalments, bills dated ahead) wait above it.
+// selected month (see PickerField), so later months (installments, bills dated ahead) wait above it.
 export function getAvailableMonths(entries = [], today = new Date()) {
   const current = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   const months = new Set(entries.map((e) => getMonthKey(e.date)).filter(Boolean));

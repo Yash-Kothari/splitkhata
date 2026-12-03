@@ -1,4 +1,4 @@
-// Every dated money matter in the next few months in one list: premiums, card bills, instalments, maturities, tax dates
+// Every dated money matter in the next few months in one list: premiums, card bills, installments, maturities, tax dates
 // and the dates units change. Pure; tested in tests/overview.test.mjs.
 import { addDaysISO, daysBetween, isIsoDate, ownerOf } from './portfolio.js';
 import { duesUntil } from './insurance.js';
@@ -24,7 +24,7 @@ export function moneyCalendar({ policies = [], bills = [], items = [], goals = [
   }
   for (const g of goals) if (g.date >= today) add(g.date, 'Goal Date', g.name, Number(g.target) || null, `goal|${g.id}`);
   const advance = nextAdvanceDate(today);
-  if (advance) add(advance, 'Tax', 'Advance tax instalment');
+  if (advance) add(advance, 'Tax', 'Advance tax installment');
   add(financialYear(today).end, 'Tax', 'Financial year ends: last day to book gains or losses');
   // Daily SIPs change units in many funds at once, so each kind of change is one line a month, not one a fund; it would
   // otherwise bury the premiums and tax dates.

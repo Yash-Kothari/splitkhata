@@ -87,6 +87,14 @@ const localISO = (d) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padS
 export const DEFAULT_OWNER = 'Yash';
 export const ownerOf = (item) => item?.owner || DEFAULT_OWNER;
 
+// What "funds held outside Zerodha" is called on screen. One person's are all in one place, named here; for anyone else, or
+// when more than one person's are shown together, it stays "Other Funds".
+const OTHER_PLACE_NAMES = { [DEFAULT_OWNER]: 'Paytm Money' };
+export function otherFundsLabel(owners) {
+  const who = [...new Set(owners)];
+  return (who.length === 1 && OTHER_PLACE_NAMES[who[0]]) || 'Other Funds';
+}
+
 // Two lines with one name in a list: say whose the second person's is, or that it is the one held outside Zerodha.
 export function nameTwins(items) {
   const owners = new Map();

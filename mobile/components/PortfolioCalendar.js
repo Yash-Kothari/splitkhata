@@ -46,7 +46,7 @@ export default function PortfolioCalendar({ p, today, taxClassFor, detailsFor, l
       ))}
       {emis.length || sipPerDay > 0 ? <Heading>Every Month</Heading> : null}
       {emis.map((l) => (
-        <Line key={l.id} label={l.name} sub="Loan instalment" value={money(l.monthly)} />
+        <Line key={l.id} label={l.name} sub="Loan installment" value={money(l.monthly)} />
       ))}
       {sipPerDay > 0 ? <Line label="SIPs" sub="Every day" value={`${money(sipPerDay)} a day`} /> : null}
       <Note>Unit changes are grouped by month; Upcoming Dates lists them fund by fund. Add a maturity date to a deposit or PPF in Net Worth to see it here. Card bills are those billed and not marked paid.</Note>

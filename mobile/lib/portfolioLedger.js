@@ -55,7 +55,7 @@ export function replayLots(events) {
 // at that day's NAV. Those entries are marked `estimated`.
 export function fundLedger({ fund, history, snapshots = [], trades = [], series = [], amountOn = (/** @type {string} */ _date) => 0, today }) {
   if (!history?.items?.length) return null;
-  // `kind` says what the money was: a SIP instalment, another purchase or a sale (see monthlyFlows).
+  // `kind` says what the money was: a SIP installment, another purchase or a sale (see monthlyFlows).
   const kindOf = (units, sip) => (units < 0 ? 'sell' : sip ? 'sip' : 'buy');
   const events = history.items.map((t) => ({ date: t.d, units: Number(t.u), amount: Math.abs(Number(t.a) || 0), kind: kindOf(Number(t.u), t.s) }));
   let from = history.asOf;
@@ -93,7 +93,7 @@ export function fundLedger({ fund, history, snapshots = [], trades = [], series 
     if (Math.abs(diff) > 0.001) {
       const nav = navOnOrBefore(series, s.date)?.[1] ?? series[0]?.[1] ?? 0;
       const amount = Math.abs(diff) * nav;
-      // An extra of about a day's SIP is an instalment that arrived a day early or late, not a separate purchase.
+      // An extra of about a day's SIP is an installment that arrived a day early or late, not a separate purchase.
       const daily = amountOn(s.date);
       events.push({ date: s.date, units: diff, amount, estimated: true, kind: kindOf(diff, daily > 0 && amount <= daily * 1.5) });
     }
@@ -593,7 +593,7 @@ export function lossPlan({ rows, funds, ledgers, taxClassOf, detailsOf, lockInOf
 // ---------- importing a history ----------
 
 // A transaction file: { source: 'transactions', asOf, owner?, transactions: [{ key | isin, date, units, amount, type }] },
-// the full history of every fund it names. `type: 'sell'` (or negative units) is units leaving; `type: 'sip'` is a SIP instalment. A fund whose history sells
+// the full history of every fund it names. `type: 'sell'` (or negative units) is units leaving; `type: 'sip'` is a SIP installment. A fund whose history sells
 // more than it bought is refused: the statement does not start from the beginning.
 export function parseTransactions(json, { funds, owner = null, people = null, today }) {
   const asOf = json?.asOf;

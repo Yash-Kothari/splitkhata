@@ -94,10 +94,10 @@ export function yearInReview({ funds, ledgers, taxClassOf, owners, flows = {}, s
 
 // Advance tax is due only when a year's tax left after TDS reaches this.
 export const ADVANCE_TAX_MIN = 10000;
-const INSTALMENTS = ['06-15', '09-15', '12-15', '03-15'];
+const INSTALLMENTS = ['06-15', '09-15', '12-15', '03-15'];
 
-// The next instalment date in the financial year `today` falls in, or null after the last one.
+// The next installment date in the financial year `today` falls in, or null after the last one.
 export function nextAdvanceDate(today) {
   const year = Number(financialYear(today).start.slice(0, 4));
-  return INSTALMENTS.map((d) => `${d.startsWith('03') ? year + 1 : year}-${d}`).find((d) => d >= today) || null;
+  return INSTALLMENTS.map((d) => `${d.startsWith('03') ? year + 1 : year}-${d}`).find((d) => d >= today) || null;
 }

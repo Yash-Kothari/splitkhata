@@ -1,5 +1,5 @@
-// Where each month's pay went: spending, loan instalments, money invested, and what stayed. Pure; tested in
-// tests/overview.test.mjs. Today's pay and instalment are used for every month, as in the savings rate.
+// Where each month's pay went: spending, loan installments, money invested, and what stayed. Pure; tested in
+// tests/overview.test.mjs. Today's pay and installment are used for every month, as in the savings rate.
 import { financialYear } from './portfolioLedger.js';
 
 // `spend` is spendByMonth's list, `flows` monthlyFlows' byMonth. Newest month first.

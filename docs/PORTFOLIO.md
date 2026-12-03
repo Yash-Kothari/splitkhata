@@ -124,17 +124,17 @@ like the rest of the app (a reminder or button on the tab opens the right Settin
 
 ## The wider picture
 
-- **Money Flow** (Health): pay, spending, instalment, fund buying less redemptions and what is left, per month for this or
+- **Money Flow** (Health): pay, spending, installment, fund buying less redemptions and what is left, per month for this or
   last financial year, with a 12-month savings-rate line (`lib/moneyFlow.js`). Today's pay is used for every month.
 - **Year in Review** (Insights) and the **capital gains CSV**, one line per purchase lot (`lib/gainsReport.js`). Capital
   Gains, Annual figures and Money Flow can show this or last financial year.
-- **Advance tax:** from ₹10,000 of estimated tax on gains booked, Needs Attention names the next instalment date.
+- **Advance tax:** from ₹10,000 of estimated tax on gains booked, Needs Attention names the next installment date.
 - **Fair comparisons** (`lib/fairBenchmark.js`): Indian equity funds are set against Nifty Smallcap 250, Midcap 150,
   Nifty 500, Pharma or the portfolio's benchmark. Their NAVs are fetched and stored like a fund's.
 - **Risk** (`lib/risk.js`): worst fall, worst month and yearly swing over the last year, from daily gains so money in or
   out does not count. The worst fall also shows in the headline.
 - **Money Calendar** (Plan, `lib/moneyCalendar.js`): 90 days of premiums, card bills, maturities (optional on FD and PPF
-  entries), goal and tax dates and unit changes (one line per kind per month), then instalments and SIPs.
+  entries), goal and tax dates and unit changes (one line per kind per month), then installments and SIPs.
 - **Tab count:** the Portfolio tab shows how many insurance premiums are overdue or due within 5 days and not marked
   paid (`PremiumsDueBadge`). It shares `components/DueBadge.js`, `lib/dueCounts.js` and the notice period
   (`lib/dueNotice.js`) with the Cards tab's count.
@@ -272,8 +272,8 @@ Loan repayments from Net Worth can be added, for when they are not recorded as e
 
 Coins held on an exchange (Binance) are kept apart from the funds and stocks (`lib/crypto.js`, tested in
 `tests/crypto.test.mjs`), so they never enter the mutual-fund P&L, XIRR, tax, overlap, limits or SIP figures. They are
-counted in **Net Worth** (its own Crypto part) and shown as a **Crypto** card on Overview, with a Crypto line and a
-With Crypto total under the summary. The headline Current Value, Total P&L and Day Change stay funds and stocks only.
+counted in **Net Worth** (its own Crypto part) and shown as a **Crypto** card on Overview, with a Crypto line under the
+summary (no combined total there: Net Worth is where everything is added together). The headline Current Value, Total P&L and Day Change stay funds and stocks only.
 
 - **Document `crypto`:** `{ people: { [owner]: { asOf, usdtInr, items: [{ asset, qty, priceUsdt, wallets, invested? }] } } }`.
 - **Prices change only on import.** Each import carries every coin's price in USDT; the rupee value of one USDT is in the
@@ -326,16 +326,16 @@ not advice. With one investor the section has its own **person | person | Both**
   assumptions are set in **Settings -> Portfolio -> Financial Health** (defaults: 25 times, 10%, 6%, 10 years, 12.5%).
 - **Spending:** full months only, from Household (a person's share) and, unless switched off, trips (shared with each
   trip's guests, cash counted once as on the Travel tab).
-- **Health Scorecard:** savings rate (20%+), emergency cover (6 months+, same choice as the Overview card), instalments to
+- **Health Scorecard:** savings rate (20%+), emergency cover (6 months+, same choice as the Overview card), installments to
   pay (40% or less), debt to assets (50% or less), life cover to need (100%+), a health policy recorded. This month's
   figures are saved when the section is viewed with complete prices.
-- **Savings Rate:** pay less spending and loan instalments over the last 3 full months, using today's pay for each.
+- **Savings Rate:** pay less spending and loan installments over the last 3 full months, using today's pay for each.
 - **Financial Independence:** months until assets less loans reach the multiple of a year's spending; assets grow at the
   return, the target and monthly additions (SIPs x 365/12, EPF/NPS and other monthly amounts) rise with inflation.
 - **Cover Check:** loans plus N years of spending against `term` and `life` policies; health policies listed apart.
 - **Everything You Own:** by asset (NPS split by scheme letter E/C/G; a fund with no letter but "Equity" in its name counts as equity) and by how soon it can be used.
-- **Next 30 Days:** premiums, loan instalments, billed unpaid card bills and SIPs against the savings entered.
-- **Prepay or Invest:** a lump sum either prepays the loan (freed instalments invested) or is invested, compared on the
+- **Next 30 Days:** premiums, loan installments, billed unpaid card bills and SIPs against the savings entered.
+- **Prepay or Invest:** a lump sum either prepays the loan (freed installments invested) or is invested, compared on the
   original end date after tax on gains, with the return at which they match.
 
 ## Backup
@@ -382,7 +382,7 @@ Both are pasted into the same Update Holdings box and told apart by `source`.
 - **History:** request a **Detailed** CAS (camsonline.com -> "CAS - CAMS+KFintech", or MFCentral) from a date before your
   first investment, with zero-balance folios, and give Claude the PDF. Units held in demat (Zerodha Coin) may be missing
   from it: add Console -> Reports -> Tradebook -> Mutual funds as CSV. It writes `portfolio-private/txn-YYYY-MM-DD.json`:
-  `{ source: 'transactions', asOf, owner?, transactions: [{ key | isin, group?, date, type: 'sip'|'buy'|'sell', units, amount }] }` (`sip` marks a SIP instalment).
+  `{ source: 'transactions', asOf, owner?, transactions: [{ key | isin, group?, date, type: 'sip'|'buy'|'sell', units, amount }] }` (`sip` marks a SIP installment).
   Switches are a sale of one fund and a purchase of the other; reinvested dividends and bonus units are purchases. Each fund's
   rows must start at its first purchase. No folio numbers or PAN. Import replaces those funds' history and saves their closing
   units as a snapshot.

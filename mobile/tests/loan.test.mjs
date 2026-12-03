@@ -5,7 +5,7 @@ import { itemValue, checkItem } from '../lib/netWorth.js';
 
 const near = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
 
-test('an instalment worked out for a term clears the loan in that term', () => {
+test('an installment worked out for a term clears the loan in that term', () => {
   const emi = emiFor({ balance: 1000000, ratePct: 9, months: 120 });
   near(emi, 12667.58, 0.01);
   const run = amortise({ balance: 1000000, ratePct: 9, emi });
@@ -14,7 +14,7 @@ test('an instalment worked out for a term clears the loan in that term', () => {
   assert.equal(amortise({ balance: 1000000, ratePct: 12, emi: 10000 }), null, 'interest alone');
 });
 
-test('paying extra finishes sooner, or lowers the instalment', () => {
+test('paying extra finishes sooner, or lowers the installment', () => {
   const plan = prepaymentPlan({ balance: 1000000, ratePct: 9, emi: 12667.58, lumpSum: 100000 });
   assert.ok(plan.sooner.monthsSaved > 15 && plan.sooner.saved > 100000);
   assert.ok(plan.lower.emi < 12667.58 && plan.lower.saved > 0 && plan.lower.saved < plan.sooner.saved);
@@ -25,7 +25,7 @@ test('paying extra finishes sooner, or lowers the instalment', () => {
   assert.equal(monthAfter('2026-11-29', 3), '2027-02');
 });
 
-test('a loan with a rate and instalment repays the principal part each month', () => {
+test('a loan with a rate and installment repays the principal part each month', () => {
   const item = { kind: 'loan', amount: 100000, emi: 10000, interest: 12, monthly: 1, asOf: '2026-09-01' };
   // 1000 interest in the first month, then 910
   assert.equal(itemValue(item, {}, '2026-11-01').value, -(100000 - 9000 - 9090));

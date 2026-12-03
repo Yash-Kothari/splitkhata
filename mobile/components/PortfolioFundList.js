@@ -3,7 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import PortfolioPills from './PortfolioPills';
 import { getJSON, setJSON } from '../lib/deviceStore';
-import { formatShortDate, ownersOf, isStock } from '../lib/portfolio';
+import { formatShortDate, ownersOf, isStock, otherFundsLabel } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { indexFor } from '../lib/fairBenchmark';
 import { arrowOf, gainClass, signedPct } from './PortfolioSummary';
@@ -196,7 +196,7 @@ export default function PortfolioFundList({ portfolio, view = null, returns = []
       {people.flatMap((who) =>
         [
           ['zerodha', false, 'Zerodha'],
-          ['other', false, 'Other Funds'],
+          ['other', false, otherFundsLabel([who])],
           ['zerodha', true, 'Stocks · Zerodha'],
           ['other', true, 'Stocks · Other'],
         ].map(([group, stocks, label]) => {

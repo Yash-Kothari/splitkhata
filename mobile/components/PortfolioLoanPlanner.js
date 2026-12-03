@@ -41,7 +41,7 @@ function Planner({ loan, today }) {
       {hidden ? <Note>Amounts are hidden. Show them to change the figures.</Note> : (
         <>
           <Field title="Amount Still Owed (₹)" value={balance} onChange={setBalance} />
-          <Field title="Monthly Instalment (EMI) (₹)" value={emi} onChange={setEmi} placeholder="The whole amount paid each month" />
+          <Field title="Monthly Installment (EMI) (₹)" value={emi} onChange={setEmi} placeholder="The whole amount paid each month" />
         </>
       )}
       <Field title="Interest Rate (% a Year)" value={rate} onChange={setRate} placeholder="7.9" />
@@ -51,8 +51,8 @@ function Planner({ loan, today }) {
           <Field title="Pay Extra Each Month (₹)" value={extra} onChange={setExtra} placeholder="0" />
         </>
       ) : null}
-      {!ready ? <Note>Enter the instalment and interest rate to see how long the loan has left. Saving them in Net Worth fills them in here.</Note> : null}
-      {ready && !plan ? <Note tone="text-stamp-red">This instalment does not cover the interest, so the loan would not end.</Note> : null}
+      {!ready ? <Note>Enter the installment and interest rate to see how long the loan has left. Saving them in Net Worth fills them in here.</Note> : null}
+      {ready && !plan ? <Note tone="text-stamp-red">This installment does not cover the interest, so the loan would not end.</Note> : null}
       {plan ? (
         <View>
           <Heading>As It Is</Heading>
@@ -60,15 +60,15 @@ function Planner({ loan, today }) {
           <Line label="Interest Still to Pay" value={money(plan.now.interest)} />
           {paying ? (
             <>
-              <Heading>Same Instalment, Finish Sooner</Heading>
+              <Heading>Same Installment, Finish Sooner</Heading>
               <Line label="Paid Off" sub={`${span(plan.sooner.monthsSaved)} sooner`} value={monthName(monthAfter(today, plan.sooner.months))} />
               <Line label="Interest Saved" value={money(plan.sooner.saved)} tone="text-ledger-green" />
             </>
           ) : null}
           {plan.lower ? (
             <>
-              <Heading>Same End Date, Smaller Instalment</Heading>
-              <Line label="New Instalment" sub={`From the one-time payment alone`} value={money(plan.lower.emi)} />
+              <Heading>Same End Date, Smaller Installment</Heading>
+              <Line label="New Installment" sub={`From the one-time payment alone`} value={money(plan.lower.emi)} />
               <Line label="Interest Saved" value={money(plan.lower.saved)} tone="text-ledger-green" />
             </>
           ) : null}
@@ -84,7 +84,7 @@ export default function PortfolioLoanPlanner({ doc, view, today, onEdit, collaps
   const [id, setId] = useState(null);
   const loan = loans.find((l) => l.id === id) || loans[0] || null;
   const asIs = loan?.interest && loan?.emi ? prepaymentPlan({ balance: -itemValue(loan, {}, today).value, ratePct: Number(loan.interest), emi: Number(loan.emi), lumpSum: 0, extraMonthly: 0 }) : null;
-  const summary = !loan ? 'No loan added' : asIs ? `Paid off ${monthName(monthAfter(today, asIs.now.months))}` : 'Add the rate and instalment';
+  const summary = !loan ? 'No loan added' : asIs ? `Paid off ${monthName(monthAfter(today, asIs.now.months))}` : 'Add the rate and installment';
   return (
     <FoldCard title="Loan Prepayment" subtitle="What paying extra saves" summary={summary} collapsible={collapsible}>
       {!loan ? (
