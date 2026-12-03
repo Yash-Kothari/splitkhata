@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator } from 'react-native';
+import { useColorScheme } from 'nativewind';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { themeColor } from '../lib/theme';
+import { shadowStyle } from '../lib/shadow';
 import NetInfo from '@react-native-community/netinfo';
 import { subscribeToReportedErrors, clearReportedError } from '../lib/errorReporting';
 import { subscribeToPendingWrites } from '../lib/firebase';
@@ -9,6 +13,9 @@ import { subscribeToPendingWrites } from '../lib/firebase';
 // "Failed to load resource" errors - and nothing reads the probe's result
 // (the banner uses isConnected alone, see below). Switched off here.
 NetInfo.configure({ reachabilityShouldRun: () => false });
+
+// A save that finishes sooner than this is never mentioned: most do, and a notice that flashes by says nothing.
+const SLOW_SAVE_MS = 1500;
 
 // RN port of web's ConnectionState (src/components/ConnectionState.jsx).
 // Originally scoped to just the "offline" case - Firestore's
@@ -48,6 +55,18 @@ export default function ConnectionBanner() {
   }, []);
 
   useEffect(() => subscribeToPendingWrites(setPendingWrites), []);
+  const saving = pendingWrites > 0;
+  const [slowSave, setSlowSave] = useState(false);
+  useEffect(() => {
+    if (!saving) return undefined;
+    const timer = setTimeout(() => setSlowSave(true), SLOW_SAVE_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlowSave(false);
+    };
+  }, [saving]);
+  const { colorScheme } = useColorScheme();
+  const { bottom: safeBottom } = useSafeAreaInsets();
 
   useEffect(
     () =>
@@ -101,12 +120,18 @@ export default function ConnectionBanner() {
     );
   }
 
-  if (pendingWrites > 0) {
+  // A small pill floating above the bottom bar, on the left (the Ask button has the right): it takes no room, so the page
+  // never jumps down and back as saves come and go.
+  if (saving && slowSave) {
     return (
-      <View className="px-4 py-2 bg-mustard/10 border-b border-mustard/30">
-        <Text className="font-body-medium text-xs text-ink/70 text-center">
-          Syncing {pendingWrites} change{pendingWrites === 1 ? '' : 's'}...
-        </Text>
+      <View pointerEvents="none" accessibilityRole="alert" style={{ position: 'absolute', left: 16, bottom: safeBottom + 76, zIndex: 50 }}>
+        <View
+          className="flex-row items-center rounded-full border border-ink/10 bg-paper-card px-3.5 py-2"
+          style={{ gap: 8, ...shadowStyle({ color: '#000000', x: 0, y: 4, blur: 14, opacity: 0.18 }) }}
+        >
+          <ActivityIndicator size="small" color={themeColor('ledgerGreen', colorScheme === 'dark')} />
+          <Text className="font-body-medium text-xs text-ink">Saving…</Text>
+        </View>
       </View>
     );
   }

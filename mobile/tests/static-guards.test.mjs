@@ -225,3 +225,11 @@ test('the page shell picks the same theme as the app for every choice', async ()
     }
   }
 });
+
+test('recording this device never shows as a pending change: it happens by itself on every open', () => {
+  const src = readFileSync(join(root, 'lib', 'firebase.js'), 'utf8');
+  const start = src.indexOf('export async function recordDevice(');
+  const body = src.slice(start, src.indexOf('\n}\n', start));
+  assert.ok(start > 0 && body.includes('updateDoc('), 'recordDevice should still write the record');
+  assert.ok(!body.includes('track(updateDoc') && !body.includes('track(setDoc'), 'recordDevice must not count towards the Syncing banner');
+});

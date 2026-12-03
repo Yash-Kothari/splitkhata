@@ -798,13 +798,15 @@ export async function recordDevice(user, info) {
   const email = cleanEmail(user.email);
   const ref = deviceRef(email, info.deviceId);
   const fields = { browser: info.browser, browserVersion: info.browserVersion, os: info.os, kind: info.kind, standalone: info.standalone, appVersion: info.appVersion, origin: info.origin };
+  // Not counted as a pending change (no track()): this happens by itself on every open, so the "Syncing 1 change..."
+  // banner would show each time for something the person did not do.
   const snap = await getDocFromServer(ref);
   if (snap.exists()) {
     // Everything but the first-seen time and the name you gave it.
-    await track(updateDoc(ref, { ...fields, lastSeen: serverTimestamp() }), 'Could not record this device');
+    await updateDoc(ref, { ...fields, lastSeen: serverTimestamp() });
     return;
   }
-  await track(setDoc(ref, { email, deviceId: info.deviceId, ...fields, firstSeen: serverTimestamp(), lastSeen: serverTimestamp() }), 'Could not record this device');
+  await setDoc(ref, { email, deviceId: info.deviceId, ...fields, firstSeen: serverTimestamp(), lastSeen: serverTimestamp() });
 }
 
 function toDevice(d) {
