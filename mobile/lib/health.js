@@ -115,6 +115,8 @@ export function savingsRate({ months = [], income, emi = 0, addEmi = true }) {
 // ---------- what is owned ----------
 
 const NPS_SCHEME = /scheme\s+([ecga])\b/i;
+// E, C, G or A. The newer funds have no scheme letter, only a name such as "Kuber Equity Fund".
+const npsLetter = (name = '') => (NPS_SCHEME.exec(name)?.[1] || (/\bequity\b/i.test(name) ? 'e' : '')).toLowerCase();
 
 // Everything owned, by what the money is in and by how soon it can be used. Loans are not part of either.
 /** @param {{ rows?: any[], crypto?: any[], items?: any[], info?: any, prices?: import('./netWorth.js').Prices, owner?: string | null, today: string }} input */
@@ -140,7 +142,7 @@ export function wholeMix({ rows = [], crypto = [], items = [], info = {}, prices
       const worth = item.holdings.map((h) => ({ h, v: Number(h.units) * (Number(prices.nps?.[h.scheme]) || Number(h.nav) || 0) }));
       const all = sum(worth, (w) => w.v);
       for (const { h, v } of worth) {
-        const letter = (NPS_SCHEME.exec(h.name || '')?.[1] || '').toLowerCase();
+        const letter = npsLetter(h.name);
         put(letter === 'e' ? 'equity' : letter === 'c' || letter === 'g' ? 'debt' : 'other', 'locked', all > 0 ? (value * v) / all : 0);
       }
     } else if (item.kind === 'nps') put('other', 'locked', value);

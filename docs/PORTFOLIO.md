@@ -332,7 +332,7 @@ not advice. With one investor the section has its own **person | person | Both**
 - **Financial Independence:** months until assets less loans reach the multiple of a year's spending; assets grow at the
   return, the target and monthly additions (SIPs x 21, EPF/NPS and other monthly amounts) rise with inflation.
 - **Cover Check:** loans plus N years of spending against `term` and `life` policies; health policies listed apart.
-- **Everything You Own:** by asset (NPS split by scheme letter E/C/G) and by how soon it can be used.
+- **Everything You Own:** by asset (NPS split by scheme letter E/C/G; a fund with no letter but "Equity" in its name counts as equity) and by how soon it can be used.
 - **Next 30 Days:** premiums, loan instalments, billed unpaid card bills and weekday SIPs against the savings entered.
 - **Prepay or Invest:** a lump sum either prepays the loan (freed instalments invested) or is invested, compared on the
   original end date after tax on gains, with the return at which they match.

@@ -5,7 +5,7 @@ import { riskOf } from '../lib/risk.js';
 import { gainLines, gainsCsv, periodReturn, yearInReview, nextAdvanceDate } from '../lib/gainsReport.js';
 import { indexFor, indexesNeeded, INDEXES } from '../lib/fairBenchmark.js';
 import { moneyCalendar } from '../lib/moneyCalendar.js';
-import { healthOwner } from '../lib/health.js';
+import { healthOwner, wholeMix } from '../lib/health.js';
 import { attentionItems } from '../lib/attention.js';
 import { partsByOwner, monthRecord, worthByType, checkItem } from '../lib/netWorth.js';
 import { addDaysISO, computeBenchmarkTable } from '../lib/portfolio.js';
@@ -127,4 +127,11 @@ test('Needs Attention takes the same person as Health, and names them', () => {
   assert.equal(healthOwner('Gone', ['Yash', 'Kruti']), 'Yash');
   const [line] = attentionItems({ today, money: (n) => `₹${n}`, cover: { gap: 5, pct: 43, hasHealth: true, owner: 'Yash' } });
   assert.equal(line.text, 'Yash’s life cover recorded is 43% of the need, ₹5 short.');
+});
+
+test('an NPS equity fund with no scheme letter counts as equity', () => {
+  const holding = (name) => ({ scheme: name, name, units: 1, nav: 100 });
+  const items = [{ id: 'n', kind: 'nps', owner: 'Yash', asOf: today, holdings: [holding('KOTAK PF NPS KUBER EQUITY FUND - TIER I'), holding('KOTAK · Scheme G - Tier I POP'), holding('SOME NEW FUND - TIER I')] }];
+  const by = Object.fromEntries(wholeMix({ items, today }).classes.map((c) => [c.key, c.value]));
+  assert.deepEqual(by, { equity: 100, debt: 100, other: 100 });
 });
