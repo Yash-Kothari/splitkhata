@@ -61,3 +61,14 @@ test('the tab counts premiums due within five days, like card bills, until marke
   assert.equal(premiumsDueNow({ items, today: '2027-01-10' }).length, 1);
   assert.equal(premiumsDueNow({ items: markPaid(items, 'a', '2026-12-30'), today: '2026-12-25' }).length, 0);
 });
+
+test('employer cover needs only an amount, counts as cover and is never due', () => {
+  const draft = { id: 'e', type: 'health', owner: 'Yash', employer: true, cover: '5,00,000', premium: '', due: '2026-12-05', paid: '2026-12-05' };
+  const { ok, item } = checkPolicy(draft);
+  assert.equal(ok, true);
+  assert.deepEqual(item, { id: 'e', type: 'health', name: 'Health', owner: 'Yash', employer: true, cover: 500000 });
+  assert.equal(checkPolicy({ ...draft, cover: '' }).ok, false);
+  const s = summariseInsurance({ items: [item], today: '2026-12-03' });
+  assert.deepEqual([s.cover.health, s.yearly, s.policies[0].next], [500000, 0, null]);
+  assert.deepEqual(duesUntil(item, '2026-12-03', '2027-12-31'), []);
+});

@@ -11,8 +11,10 @@ export default function PortfolioInsurance({ doc, view, today, onEdit, collapsib
   const { money } = usePortfolioPrivacy();
   const s = summariseInsurance({ items: doc?.items || [], owner: view, today });
   const next = s.policies[0];
+  const paidFor = s.policies.filter((p) => !p.employer);
+  const fromWork = s.policies.filter((p) => p.employer);
   return (
-    <FoldCard title="Insurance" subtitle="Cover and premium dates" summary={next?.next ? `Next premium ${date(next.next)}` : null} collapsible={collapsible}>
+    <FoldCard title="Insurance" subtitle="Cover and premium dates" summary={next?.next ? `Next premium ${date(next.next)}` : fromWork.length && !paidFor.length ? 'Cover from employer' : null} collapsible={collapsible}>
       {!s.policies.length ? <Note>Add your policies to see your cover and when premiums are due.</Note> : null}
       {Object.keys(s.cover).length ? (
         <View>
@@ -22,10 +24,18 @@ export default function PortfolioInsurance({ doc, view, today, onEdit, collapsib
           ))}
         </View>
       ) : null}
-      {s.policies.length ? (
+      {fromWork.length ? (
+        <View>
+          <Heading>From Employer</Heading>
+          {fromWork.map((p) => (
+            <Line key={p.id} label={p.name} sub={[p.name === typeLabel(p.type) ? null : typeLabel(p.type), !view ? p.owner : null, 'Employer'].filter(Boolean).join(' · ')} value={money(p.cover)} />
+          ))}
+        </View>
+      ) : null}
+      {paidFor.length ? (
         <View>
           <Heading>Premiums</Heading>
-          {s.policies.map((p) => (
+          {paidFor.map((p) => (
             <View key={p.id}>
             <Line
               label={p.name}

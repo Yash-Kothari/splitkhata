@@ -117,6 +117,12 @@ const number = (v) => {
 export function checkPolicy(draft) {
   const type = POLICY_TYPES.some(([k]) => k === draft.type) ? draft.type : 'other';
   const item = { id: draft.id, type, name: String(draft.name || '').trim() || typeLabel(type), owner: draft.owner, frequency: FREQUENCIES.some(([k]) => k === draft.frequency) ? draft.frequency : 'yearly' };
+  // Cover an employer pays for has an amount and nothing to pay, so no premium, due date or reminder.
+  if (draft.employer) {
+    const cover = number(draft.cover);
+    if (!(cover > 0)) return { ok: false, error: 'Enter the cover your employer gives.' };
+    return { ok: true, item: { id: item.id, type, name: item.name, owner: item.owner, employer: true, cover } };
+  }
   const premium = number(draft.premium);
   if (!(premium > 0)) return { ok: false, error: 'Enter the premium.' };
   item.premium = premium;

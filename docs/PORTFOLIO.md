@@ -307,7 +307,8 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. "Current SIPs" is the daily
   plan times 21.
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
-  after which it costs nothing. Policy numbers are not stored.
+  after which it costs nothing. Policy numbers are not stored. Cover **Paid by Employer** (`employer` on the policy) has
+  only an amount: it counts as cover, with no premium, due date or reminder.
 
 A premium shows on Overview's **Needs Attention** from 5 days before it is due (`PREMIUM_NOTICE_DAYS`, the card bills' notice) until **Mark as Paid** is
 tapped (there or on the Insurance card, which can undo it). The mark is `paid` on the policy: the due date it covers. After
