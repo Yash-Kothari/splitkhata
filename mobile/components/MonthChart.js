@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useColorScheme } from 'nativewind';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import Svg, { Path, Line, Text as SvgText } from 'react-native-svg';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { TapColumns } from './PortfolioLineChart';
 import { getLast6MonthsData, formatCurrency } from '../lib/utils';
 import { themeColor } from '../lib/theme';
 
@@ -52,8 +53,8 @@ function roundedTopBarPath(x, y, width, height, radius) {
 }
 
 // RN port of web's MonthChart.jsx. recharts has no RN equivalent, so this is
-// a hand-rolled bar chart on react-native-svg - tap a bar for the same MoM
-// tooltip web shows on hover.
+// a hand-rolled bar chart on react-native-svg - point at, tap or slide
+// along the bars for that month's total and MoM change.
 export default function MonthChart({ entries, ledger, collapsible = false }) {
   // SVG fills don't follow the Tailwind colour tokens - match --color-ink and
   // --color-muted-text by hand so the axis stays visible in dark mode.
@@ -82,11 +83,6 @@ export default function MonthChart({ entries, ledger, collapsible = false }) {
   const plotHeight = CHART_HEIGHT - AXIS_BOTTOM;
   const barSlot = data.length ? plotWidth / data.length : 0;
 
-  // Taps go on invisible columns laid over the bars, not on the SVG shapes:
-  // react-native-svg can't take a press on a shape on the website (it logs
-  // "Unknown event handler" and the tap never fires). The column is also a
-  // wider, easier target than the bar itself.
-  const toggleBar = (i) => setSelected((cur) => (cur === i ? null : i));
   const barWidth = Math.min(barSlot * 0.9, 40);
 
   const selectedDatum = selected != null ? data[selected] : null;
@@ -150,13 +146,13 @@ export default function MonthChart({ entries, ledger, collapsible = false }) {
                   const barH = domainMax > 0 ? (d.total / domainMax) * plotHeight : 0;
                   const x = AXIS_LEFT + i * barSlot + (barSlot - barWidth) / 2;
                   const y = plotHeight - Math.max(barH, d.total > 0 ? 1 : 0);
-                  const isLatest = i === data.length - 1;
+                  const isLit = i === (selected ?? data.length - 1);
                   return (
                     <Path
                       key={d.month}
                       d={roundedTopBarPath(x, y, barWidth, Math.max(barH, d.total > 0 ? 1 : 0), BAR_RADIUS)}
                       fill={barColor}
-                      fillOpacity={isLatest ? 1 : BAR_COLOR_DIM_OPACITY}
+                      fillOpacity={isLit ? 1 : BAR_COLOR_DIM_OPACITY}
                     />
                   );
                 })}
@@ -170,16 +166,16 @@ export default function MonthChart({ entries, ledger, collapsible = false }) {
                 })}
               </Svg>
             )}
-            {width > 0 &&
-              data.map((d, i) => (
-                <Pressable
-                  key={`tap-${d.month}`}
-                  onPress={() => toggleBar(i)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${d.label}: ${formatCurrency(d.total)}`}
-                  style={{ position: 'absolute', left: AXIS_LEFT + i * barSlot, top: 0, width: barSlot, height: plotHeight, cursor: 'pointer' }}
-                />
-              ))}
+            {width > 0 && (
+              <TapColumns
+                n={data.length}
+                left={AXIS_LEFT}
+                slot={barSlot}
+                height={plotHeight}
+                onPick={setSelected}
+                labelOf={(i) => `${data[i].label}: ${formatCurrency(data[i].total)}`}
+              />
+            )}
           </View>
 
           {selectedDatum && (

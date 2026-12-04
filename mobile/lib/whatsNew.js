@@ -6,7 +6,9 @@ import { compareVersions } from './utils.js';
 //
 //   { version: '3.51.0', points: ['Groups can now be archived.'] },
 /** @type {{ version: string, points: string[] }[]} */
-export const RELEASE_NOTES = [];
+export const RELEASE_NOTES = [
+  { version: '3.57.0', points: ['Point at a chart, or slide your finger along it, to see the figures for any month or category.'] },
+];
 
 // The notes someone has not seen: newer than the version they last saw and not newer than the one running. With no record
 // (a new person, a new phone, cleared browser data) there is nothing: everything is new to them, and old notes should not

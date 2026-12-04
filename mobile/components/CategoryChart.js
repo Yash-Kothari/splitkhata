@@ -5,6 +5,7 @@ import Card from './Card';
 import PickerField from './PickerField';
 import { usePeople } from '../lib/PeopleContext';
 import SpendDrilldownModal from './SpendDrilldownModal';
+import { RingPointer, ringAt, usePartPick } from './ChartPointer';
 import { MAX_DONUT_SIZE, MIN_DONUT_SIZE, OUTER_R_RATIO, INNER_R_RATIO, PAD_DEG, donutSlicePath } from './donut';
 import {
   getCategoryMoMComparison,
@@ -18,8 +19,8 @@ import {
 
 // RN port of web's CategoryChart.jsx. recharts' PieChart has no RN
 // equivalent, so the donut is hand-drawn on react-native-svg (annular
-// sectors via SVG arc paths) - tapping a legend row opens the
-// drill-down.
+// sectors via SVG arc paths). Pointing at or sliding round the ring shows
+// that category in the middle; tapping a legend row opens the drill-down.
 export default function CategoryChart({ entries, selectedMonth, onMonthChange, availableMonths, ledger, budgets = {}, collapsible = false }) {
   const { label } = usePeople();
   // The passbook's "All Months" choice is shared with this chart: treat it as
@@ -66,7 +67,12 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
     return status || null;
   }, [selectedCategory, budgets, data]);
 
-  // react-native-svg can't take a press on an SVG shape on the web, so the legend rows below open the drill-down.
+  // react-native-svg can't take a press on an SVG shape on the web, so the legend rows below open the drill-down,
+  // and the ring is pointed at through a layer over it (ChartPointer.js).
+  const drawn = data.filter((d) => d.amount > 0);
+  const { shown, handlers } = usePartPick(drawn.map((d) => d.category), drawn.map((d) => d.amount), ringAt);
+  const shownEntry = drawn.find((d) => d.category === shown);
+  const centreLabel = shownEntry ? formatCurrency(shownEntry.amount, currency) : totalLabel;
 
   let cursor = 0;
   const spentTotalCount = data.filter((d) => d.amount > 0).length;
@@ -123,6 +129,7 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
       ) : (
         <>
           <View className="items-center justify-center" style={{ height: donutSize }}>
+            <View style={{ width: donutSize, height: donutSize }}>
             <Svg width={donutSize} height={donutSize}>
               {slices.map(({ entry, startAngle, endAngle }, index) => {
                 const idx = CATEGORIES.indexOf(entry.category);
@@ -133,18 +140,26 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
                     key={entry.category}
                     d={donutSlicePath(center, center, innerR, outerR, startAngle, endAngle)}
                     fill={color}
+                    fillOpacity={shown == null || shown === entry.category ? 1 : 0.35}
                   />
                 );
               })}
             </Svg>
+              <RingPointer size={donutSize} innerR={innerR} outerR={outerR} handlers={handlers} />
+            </View>
             <View className="absolute inset-0 items-center justify-center" style={{ pointerEvents: 'none' }}>
               <View className="items-center px-2" style={{ maxWidth: donutSize * 0.38 }}>
                 <Text
-                  className={`font-mono-bold text-ink text-center ${totalLabel.length > 12 ? 'text-xs' : totalLabel.length > 9 ? 'text-sm' : 'text-lg'}`}
+                  className={`font-mono-bold text-ink text-center ${centreLabel.length > 12 ? 'text-xs' : centreLabel.length > 9 ? 'text-sm' : 'text-lg'}`}
                 >
-                  {totalLabel}
+                  {centreLabel}
                 </Text>
-                <Text className="font-body-medium text-2xs text-muted-text uppercase tracking-wider">Total</Text>
+                <Text className="font-body-medium text-2xs text-muted-text uppercase tracking-wider text-center" numberOfLines={1}>
+                  {shownEntry ? shownEntry.category : 'Total'}
+                </Text>
+                {shownEntry && spentTotal > 0 ? (
+                  <Text className="font-mono text-2xs text-muted-text">{Math.round((shownEntry.amount / spentTotal) * 100)}%</Text>
+                ) : null}
               </View>
             </View>
           </View>
@@ -168,7 +183,7 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
                 <Pressable
                   key={entry.category}
                   onPress={() => setSelectedCategory(entry.category)}
-                  className="flex-row items-center justify-between py-2 px-1.5 rounded-lg"
+                  className={`flex-row items-center justify-between py-2 px-1.5 rounded-lg ${shown === entry.category ? 'bg-ink/5' : ''}`}
                 >
                   <View className="flex-row items-center gap-2 flex-1 min-w-0 pr-2">
                     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />

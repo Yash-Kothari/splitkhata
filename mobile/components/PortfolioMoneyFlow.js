@@ -7,6 +7,7 @@ import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { moneyFlow, fyDate, inFinancialYear } from '../lib/moneyFlow';
 import { financialYear } from '../lib/portfolioLedger';
 import { MONTH_NAMES } from '../lib/portfolioPeriod';
+import { barAt, usePartPick } from './ChartPointer';
 
 const monthName = (m) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1].slice(0, 3)} ${m.slice(0, 4)}`;
 const PARTS = [
@@ -20,21 +21,42 @@ export const FY_OPTIONS = [
   ['last', 'Last Year'],
 ];
 
-// One bar a month: how the pay was used. A month that used more than the pay fills the bar with what went out.
-function Bar({ row }) {
-  const shown = PARTS.map(([key, , colour]) => [key, colour, Math.max(0, row[key])]);
-  const whole = Math.max(row.pay, shown.reduce((a, x) => a + x[2], 0)) || 1;
+// One bar a month: how the pay was used. A month that used more than the pay fills the bar with what went out. Pointing
+// at or sliding along it names that part and its share where the amount left was.
+function MonthRow({ row }) {
+  const { money, signed } = usePortfolioPrivacy();
+  const values = PARTS.map(([key]) => Math.max(0, row[key]));
+  const whole = Math.max(row.pay, values.reduce((a, v) => a + v, 0)) || 1;
+  const { shown, handlers } = usePartPick(PARTS.map(([key]) => key), values, barAt, whole);
+  const at = PARTS.findIndex(([key]) => key === shown);
   return (
-    <View className="flex-row h-3 rounded-full overflow-hidden bg-ink/10 mt-1">
-      {shown.map(([key, colour, v]) => (
-        <View key={key} className={colour} style={{ width: `${(v / whole) * 100}%` }} />
-      ))}
+    <View className="py-1.5 border-b border-ink/10">
+      <View className="flex-row justify-between gap-3">
+        <Text className="font-body-semibold text-sm text-ink">{monthName(row.month)}</Text>
+        {at >= 0 ? (
+          <Text className="font-mono-bold text-xs text-ink">
+            {PARTS[at][1]}: {money(values[at])} ({Math.round((values[at] / whole) * 100)}%)
+          </Text>
+        ) : (
+          <Text className={`font-mono-bold text-xs ${row.left < 0 ? 'text-stamp-red' : 'text-ink'}`}>{signed(row.left)} left</Text>
+        )}
+      </View>
+      <View {...handlers} className="py-1" style={{ touchAction: 'pan-y', userSelect: 'none', cursor: 'pointer' }}>
+        <View className="flex-row h-3 rounded-full overflow-hidden bg-ink/10">
+          {PARTS.map(([key, , colour], i) => (
+            <View key={key} className={colour} style={{ width: `${(values[i] / whole) * 100}%`, opacity: shown == null || shown === key ? 1 : 0.35 }} />
+          ))}
+        </View>
+      </View>
+      <Text className="font-body text-2xs text-muted-text">
+        {[`Pay ${money(row.pay)}`, `Spent ${money(row.spend)}`, row.loan >= 1 ? `Loan ${money(row.loan)}` : null, `Invested ${money(row.invested)}`].filter(Boolean).join(' · ')}
+      </Text>
     </View>
   );
 }
 
 export default function PortfolioMoneyFlow({ spend, income, flows, emi, addEmi, today, collapsible = false }) {
-  const { money, signed } = usePortfolioPrivacy();
+  const { signed } = usePortfolioPrivacy();
   const c = useChartColors();
   const [which, setWhich] = useState('this');
   const [selected, setSelected] = useState(null);
@@ -67,16 +89,7 @@ export default function PortfolioMoneyFlow({ spend, income, flows, emi, addEmi, 
           </View>
           {rows.length === 0 ? <Note>No full months recorded in {fy.label}.</Note> : null}
           {rows.map((r) => (
-            <View key={r.month} className="py-1.5 border-b border-ink/10">
-              <View className="flex-row justify-between gap-3">
-                <Text className="font-body-semibold text-sm text-ink">{monthName(r.month)}</Text>
-                <Text className={`font-mono-bold text-xs ${r.left < 0 ? 'text-stamp-red' : 'text-ink'}`}>{signed(r.left)} left</Text>
-              </View>
-              <Bar row={r} />
-              <Text className="font-body text-2xs text-muted-text mt-0.5">
-                {[`Pay ${money(r.pay)}`, `Spent ${money(r.spend)}`, r.loan >= 1 ? `Loan ${money(r.loan)}` : null, `Invested ${money(r.invested)}`].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
+            <MonthRow key={r.month} row={r} />
           ))}
           {line.length > 1 ? (
             <View>

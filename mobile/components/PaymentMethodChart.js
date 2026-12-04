@@ -3,11 +3,13 @@ import { View, Text, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Card from './Card';
 import SpendDrilldownModal from './SpendDrilldownModal';
+import { RingPointer, ringAt, usePartPick } from './ChartPointer';
 import { MAX_DONUT_SIZE, MIN_DONUT_SIZE, OUTER_R_RATIO, INNER_R_RATIO, PAD_DEG, donutSlicePath } from './donut';
 import { groupByPaymentMethod, getPaymentMethodEntries, formatCurrency, CATEGORY_COLORS } from '../lib/utils';
 import { usePeople } from '../lib/PeopleContext';
 
-// How the money was paid - cash, each card, UPI - as a donut with a legend; tapping a method opens its entries, like the
+// How the money was paid - cash, each card, UPI - as a donut with a legend; pointing at or sliding round the ring shows a
+// method in the middle, and tapping its legend row opens its entries, like the
 // Category Breakdown. It counts exactly what the Category Breakdown counts, so the two totals match. `collapsible` folds it to a one-line
 // summary on a phone, like the Category Breakdown.
 export default function PaymentMethodChart({ entries, ledger, collapsible = false }) {
@@ -33,7 +35,11 @@ export default function PaymentMethodChart({ entries, ledger, collapsible = fals
     () => (selectedMethod ? getPaymentMethodEntries(entries, null, ledger, selectedMethod) : []),
     [entries, ledger, selectedMethod],
   );
-  // react-native-svg can't take a press on an SVG shape on the web, so the legend rows open the drill-down.
+  // react-native-svg can't take a press on an SVG shape on the web, so the legend rows open the drill-down,
+  // and the ring is pointed at through a layer over it (ChartPointer.js).
+  const { shown, handlers } = usePartPick(spentMethods.map((d) => d.method), spentMethods.map((d) => d.amount), ringAt);
+  const shownEntry = spentMethods.find((d) => d.method === shown);
+  const centreLabel = shownEntry ? formatCurrency(shownEntry.amount, 'INR') : totalLabel;
   const [cardWidth, setCardWidth] = useState(0);
   const donutSize = cardWidth > 0 ? Math.max(MIN_DONUT_SIZE, Math.min(cardWidth - 32, MAX_DONUT_SIZE)) : MIN_DONUT_SIZE;
   const outerR = donutSize * OUTER_R_RATIO;
@@ -75,21 +81,28 @@ export default function PaymentMethodChart({ entries, ledger, collapsible = fals
       ) : (
         <>
           <View className="items-center justify-center" style={{ height: donutSize }}>
+            <View style={{ width: donutSize, height: donutSize }}>
             <Svg width={donutSize} height={donutSize}>
               {slices.map(({ entry, startAngle, endAngle }, index) => (
                 <Path
                   key={entry.method}
                   d={donutSlicePath(center, center, innerR, outerR, startAngle, endAngle)}
                   fill={CATEGORY_COLORS[index % CATEGORY_COLORS.length]}
+                  fillOpacity={shown == null || shown === entry.method ? 1 : 0.35}
                 />
               ))}
             </Svg>
+              <RingPointer size={donutSize} innerR={innerR} outerR={outerR} handlers={handlers} />
+            </View>
             <View className="absolute inset-0 items-center justify-center" style={{ pointerEvents: 'none' }}>
               <View className="items-center px-2" style={{ maxWidth: donutSize * 0.38 }}>
-                <Text className={`font-mono-bold text-ink text-center ${totalLabel.length > 12 ? 'text-xs' : totalLabel.length > 9 ? 'text-sm' : 'text-lg'}`}>
-                  {totalLabel}
+                <Text className={`font-mono-bold text-ink text-center ${centreLabel.length > 12 ? 'text-xs' : centreLabel.length > 9 ? 'text-sm' : 'text-lg'}`}>
+                  {centreLabel}
                 </Text>
-                <Text className="font-body-medium text-2xs text-muted-text uppercase tracking-wider">Total</Text>
+                <Text className="font-body-medium text-2xs text-muted-text uppercase tracking-wider text-center" numberOfLines={1}>
+                  {shownEntry ? shownEntry.method : 'Total'}
+                </Text>
+                {shownEntry ? <Text className="font-mono text-2xs text-muted-text">{percent(shownEntry.amount)}%</Text> : null}
               </View>
             </View>
           </View>
@@ -105,7 +118,7 @@ export default function PaymentMethodChart({ entries, ledger, collapsible = fals
                 onPress={() => setSelectedMethod(entry.method)}
                 accessibilityRole="button"
                 accessibilityLabel={`${entry.method}: show its ${entry.count === 1 ? 'entry' : 'entries'}`}
-                className="flex-row items-center justify-between py-2 px-1.5 rounded-lg"
+                className={`flex-row items-center justify-between py-2 px-1.5 rounded-lg ${shown === entry.method ? 'bg-ink/5' : ''}`}
               >
                 <View className="flex-row items-center gap-2 flex-1 min-w-0 pr-2">
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }} />

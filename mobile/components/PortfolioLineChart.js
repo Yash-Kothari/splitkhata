@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useColorScheme } from 'nativewind';
 import { View, Pressable } from 'react-native';
 import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
 import { themeColor } from '../lib/theme';
+import { columnAt, isSlide } from '../lib/chartTouch';
 
 export const CHART_HEIGHT = 180;
 export const AXIS_LEFT = 46;
@@ -22,19 +23,42 @@ export function useChartColors() {
 }
 
 // Taps go on invisible columns over the chart, not on the SVG shapes (react-native-svg can't take a press on a
-// shape on the website). With a mouse, pointing at a column picks it too, without a click; a touch screen has no hover, so
-// there it stays a tap. The last one pointed at stays shown after the pointer leaves, so the page below does not jump.
+// shape on the website). With a mouse, pointing at a column picks it too, without a click. On a touch screen a tap picks
+// one, and sliding a finger sideways moves the pick along; up and down still scrolls the page (touchAction). The last one
+// picked stays shown after the pointer or finger leaves, so the page below does not jump.
 export function TapColumns({ n, left, slot, height, onPick, labelOf }) {
-  return Array.from({ length: n }, (_, i) => (
-    <Pressable
-      key={i}
-      onPress={() => onPick(i)}
-      onHoverIn={() => onPick(i)}
-      accessibilityRole="button"
-      accessibilityLabel={labelOf(i)}
-      style={{ position: 'absolute', left: left + i * slot, top: 0, width: slot, height, cursor: 'pointer' }}
-    />
-  ));
+  const touch = useRef(null);
+  const onTouchStart = (e) => {
+    const { clientX, clientY } = e.nativeEvent.touches[0];
+    touch.current = { x: clientX, y: clientY, sliding: false };
+  };
+  const onTouchMove = (e) => {
+    const start = touch.current;
+    if (!start) return;
+    const { clientX, clientY } = e.nativeEvent.touches[0];
+    if (!start.sliding && !isSlide(clientX - start.x, clientY - start.y)) return;
+    start.sliding = true;
+    onPick(columnAt(clientX - e.currentTarget.getBoundingClientRect().left, slot, n));
+  };
+
+  return (
+    <View
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      style={{ position: 'absolute', left, top: 0, width: n * slot, height, touchAction: 'pan-y pinch-zoom', userSelect: 'none' }}
+    >
+      {Array.from({ length: n }, (_, i) => (
+        <Pressable
+          key={i}
+          onPress={() => onPick(i)}
+          onHoverIn={() => onPick(i)}
+          accessibilityRole="button"
+          accessibilityLabel={labelOf(i)}
+          style={{ position: 'absolute', left: i * slot, top: 0, width: slot, height, cursor: 'pointer' }}
+        />
+      ))}
+    </View>
+  );
 }
 
 // One chart for every Portfolio line graph: several series sharing the same x positions (a date, a year), a value

@@ -9,6 +9,7 @@ import { monthRecord, monthlyNetWorth, worthByType, WORTH_TYPES } from '../lib/n
 import { CATEGORY_COLORS } from '../lib/utils';
 import { MONTH_NAMES } from '../lib/portfolioPeriod';
 import { gainClass } from './PortfolioSummary';
+import { barAt, usePartPick } from './ChartPointer';
 
 const monthName = (m) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1].slice(0, 3)} ${m.slice(0, 4)}`;
 
@@ -96,20 +97,38 @@ function ByType({ months, owners }) {
         ))}
       </View>
       {list.map((m) => (
-        <View key={m.month} className="py-1.5 border-b border-ink/10">
-          <View className="flex-row justify-between gap-3">
-            <Text className="font-body text-xs text-ink">{monthName(m.month)}</Text>
-            <Text className="font-mono text-2xs text-muted-text">
-              {money(owned(m))} owned{m.parts.loan ? ` · ${money(-m.parts.loan)} loans` : ''}
-            </Text>
-          </View>
-          <View className="flex-row h-3 rounded-full overflow-hidden mt-1" style={{ width: `${(owned(m) / widest) * 100}%` }}>
-            {used.map(([k]) => (
-              <View key={k} style={{ width: `${(Math.max(0, m.parts[k] || 0) / (owned(m) || 1)) * 100}%`, backgroundColor: colour(k) }} />
-            ))}
-          </View>
-        </View>
+        <TypeMonth key={m.month} m={m} used={used} colour={colour} total={owned(m)} widest={widest} money={money} />
       ))}
+    </View>
+  );
+}
+
+// One month's bar. Pointing at or sliding along it names that type and its figure where the month's total was.
+function TypeMonth({ m, used, colour, total, widest, money }) {
+  const values = used.map(([k]) => Math.max(0, m.parts[k] || 0));
+  const { shown, handlers } = usePartPick(used.map(([k]) => k), values, barAt);
+  const at = used.findIndex(([k]) => k === shown);
+  return (
+    <View className="py-1.5 border-b border-ink/10">
+      <View className="flex-row justify-between gap-3">
+        <Text className="font-body text-xs text-ink">{monthName(m.month)}</Text>
+        {at >= 0 ? (
+          <Text className="font-mono text-2xs text-ink">
+            {used[at][1]}: {money(values[at])} ({Math.round((values[at] / (total || 1)) * 100)}%)
+          </Text>
+        ) : (
+          <Text className="font-mono text-2xs text-muted-text">
+            {money(total)} owned{m.parts.loan ? ` · ${money(-m.parts.loan)} loans` : ''}
+          </Text>
+        )}
+      </View>
+      <View {...handlers} className="py-1" style={{ width: `${(total / widest) * 100}%`, touchAction: 'pan-y', userSelect: 'none', cursor: 'pointer' }}>
+        <View className="flex-row h-3 rounded-full overflow-hidden">
+          {used.map(([k], i) => (
+            <View key={k} style={{ width: `${(values[i] / (total || 1)) * 100}%`, backgroundColor: colour(k), opacity: shown == null || shown === k ? 1 : 0.35 }} />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }

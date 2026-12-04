@@ -5,6 +5,7 @@ import Card from './Card';
 import FoldHeader from './FoldHeader';
 import PortfolioPills from './PortfolioPills';
 import { useChartColors } from './PortfolioLineChart';
+import { RingPointer, ringAt, usePartPick } from './ChartPointer';
 import { MAX_DONUT_SIZE, MIN_DONUT_SIZE, OUTER_R_RATIO, INNER_R_RATIO, PAD_DEG, donutSlicePath } from './donut';
 import { computeAllocation, titleCase } from '../lib/portfolio';
 import { CATEGORY_COLORS } from '../lib/utils';
@@ -16,13 +17,13 @@ const VIEWS = [
   ['fund', 'Fund'],
 ];
 
-// What the portfolio is made of, as a donut you can switch between category, fund house and fund. Tapping a legend row
-// (not a slice: a press on an SVG shape does not work on the website) lights up its slice and dims the rest.
+// What the portfolio is made of, as a donut you can switch between category, fund house and fund. Pointing at a slice,
+// sliding round the ring or tapping a legend row lights up that slice and dims the rest. (The ring is pointed at through
+// a layer over it, ChartPointer.js: a press on an SVG shape does not work on the website.)
 export default function PortfolioAllocation({ rows, byPerson = false, hasStocks = false, collapsible = false, defaultOpen = false }) {
   const { money, compact } = usePortfolioPrivacy();
   const c = useChartColors();
   const [by, setBy] = useState('category');
-  const [picked, setPicked] = useState(null);
   const [openState, setOpenState] = useState(defaultOpen);
   const [cardWidth, setCardWidth] = useState(0);
   const isOpen = !collapsible || openState;
@@ -48,7 +49,8 @@ export default function PortfolioAllocation({ rows, byPerson = false, hasStocks 
     const inset = slices.length > 1 ? Math.min(PAD_DEG / 2, raw / 2) : 0;
     return { s, i, start: from + inset, end: from + raw - inset };
   });
-  const sel = picked != null && picked < slices.length ? picked : null;
+  const { shown, pinned, setPinned, handlers } = usePartPick(slices.map((s) => s.label), slices.map((s) => s.pct), ringAt);
+  const sel = shown == null ? null : slices.findIndex((s) => s.label === shown);
   const lead = slices[0];
 
   return (
@@ -65,13 +67,16 @@ export default function PortfolioAllocation({ rows, byPerson = false, hasStocks 
         <Text className="font-body text-sm text-muted-text">No holdings to show yet.</Text>
       ) : (
         <View>
-          <PortfolioPills options={views} value={mode} onChange={(k) => { setBy(k); setPicked(null); }} />
+          <PortfolioPills options={views} value={mode} onChange={(k) => { setBy(k); setPinned(null); }} />
           <View className="items-center justify-center mt-3" style={{ height: size }}>
+            <View style={{ width: size, height: size }}>
             <Svg width={size} height={size}>
               {arcs.map(({ s, i, start, end }) => (
                 <Path key={s.label} d={donutSlicePath(center, center, innerR, outerR, start, end)} fill={colorOf(s, i)} fillOpacity={sel == null || sel === i ? 1 : 0.35} />
               ))}
             </Svg>
+              <RingPointer size={size} innerR={innerR} outerR={outerR} handlers={handlers} />
+            </View>
             <View className="absolute inset-0 items-center justify-center" style={{ pointerEvents: 'none' }}>
               <View className="items-center px-2" style={{ maxWidth: size * 0.38 }}>
                 <Text className="font-mono-bold text-ink text-center text-lg">{sel != null ? `${slices[sel].pct.toFixed(1)}%` : compact(total)}</Text>
@@ -86,7 +91,7 @@ export default function PortfolioAllocation({ rows, byPerson = false, hasStocks 
             {slices.map((s, i) => (
               <Pressable
                 key={s.label}
-                onPress={() => setPicked((cur) => (cur === i ? null : i))}
+                onPress={() => setPinned(pinned === s.label ? null : s.label)}
                 accessibilityRole="button"
                 accessibilityLabel={`${s.label}: ${s.pct.toFixed(1)} percent`}
                 className={`flex-row items-center justify-between py-2 px-1.5 rounded-lg ${sel === i ? 'bg-ink/5' : ''}`}
