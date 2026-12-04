@@ -90,7 +90,8 @@ export function DailyPnlChart({ history, funds = [], ledgers = {}, navByCode = {
                 left={AXIS_LEFT}
                 slot={slot}
                 height={plotH}
-                onPick={(i) => setSelected((cur) => (cur === i ? null : i))}
+                // Not a toggle: pointing at a bar already picks it, so a click that followed would undo it.
+                onPick={setSelected}
                 labelOf={(i) => `${formatShortDate(dates[i])}: ${signed(vals[i])}`}
               />
             )}

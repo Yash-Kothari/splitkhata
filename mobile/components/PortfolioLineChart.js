@@ -22,12 +22,14 @@ export function useChartColors() {
 }
 
 // Taps go on invisible columns over the chart, not on the SVG shapes (react-native-svg can't take a press on a
-// shape on the website).
+// shape on the website). With a mouse, pointing at a column picks it too, without a click; a touch screen has no hover, so
+// there it stays a tap. The last one pointed at stays shown after the pointer leaves, so the page below does not jump.
 export function TapColumns({ n, left, slot, height, onPick, labelOf }) {
   return Array.from({ length: n }, (_, i) => (
     <Pressable
       key={i}
       onPress={() => onPick(i)}
+      onHoverIn={() => onPick(i)}
       accessibilityRole="button"
       accessibilityLabel={labelOf(i)}
       style={{ position: 'absolute', left: left + i * slot, top: 0, width: slot, height, cursor: 'pointer' }}
