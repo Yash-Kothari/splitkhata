@@ -96,7 +96,8 @@ const Spinner = () => (
 
 export function PortfolioSettingsGoals() {
   const p = usePortfolio({ autoBackfill: false });
-  return p.loading ? <Spinner /> : <PortfolioGoalsEditor doc={p.goalsDoc} />;
+  const people = useMemo(() => importPeople(p.owners), [p.owners]);
+  return p.loading ? <Spinner /> : <PortfolioGoalsEditor doc={p.goalsDoc} people={people} />;
 }
 
 export function PortfolioSettingsInsurance() {

@@ -1,7 +1,7 @@
 import { ownerOf } from './portfolio';
 import { harvestPlan, realisedGains, computeTax } from './portfolioLedger';
 import { summariseInsurance } from './insurance';
-import { goalProgress, SIP_DAYS_A_MONTH } from './goals';
+import useGoalResults from './useGoalResults';
 import { taxClassOf, fundDetails, lockInMonthsOf } from './portfolioInsights';
 import { attentionItems } from './attention';
 import useCoverNeed from './useCoverNeed';
@@ -10,9 +10,9 @@ import useCoverNeed from './useCoverNeed';
 // amounts (the card's one hides them when Hide Amounts is on).
 export default function useAttention(p, today, money) {
   const cover = useCoverNeed(p, today);
+  const goals = useGoalResults(p, today);
   const owners = p.view ? [p.view] : p.owners;
-  const { rows, total } = p.portfolio;
-  const sipMonthly = Object.values(p.viewSipPlan || {}).reduce((a, v) => a + (Number(v) || 0), 0) * SIP_DAYS_A_MONTH;
+  const { rows } = p.portfolio;
   const tax = {
     rows,
     ledgers: p.ledgers,
@@ -25,7 +25,7 @@ export default function useAttention(p, today, money) {
   return attentionItems({
     nudges: p.nudges,
     premiums: summariseInsurance({ items: p.insuranceDoc?.items || [], owner: p.view, today }).policies,
-    goals: (p.goalsDoc?.items || []).map((g) => ({ ...g, ...goalProgress(g, { investments: total.value, sipMonthly, today }) })),
+    goals,
     mix: p.assetMix,
     harvest: withHistory.map((owner) => ({ owner, h: harvestPlan({ ...tax, funds: p.viewFunds, owner }) })),
     // Each person's tax is their own.

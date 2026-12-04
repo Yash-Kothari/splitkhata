@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalProgress, checkGoal, monthsUntil } from '../lib/goals.js';
+import { goalProgress, checkGoal, monthsUntil, retirementMoney, goalsFor } from '../lib/goals.js';
 
 test('a goal grows what is set aside and what is added', () => {
   assert.equal(monthsUntil('2026-11-29', '2027-11-01'), 12);
@@ -17,4 +17,32 @@ test('a goal needs a name, an amount and a later date', () => {
   assert.deepEqual(checkGoal(draft, { today: '2026-11-29' }).item.target, 1000000);
   assert.equal(checkGoal({ ...draft, date: '2026-11-29' }, { today: '2026-11-29' }).ok, false);
   assert.equal(checkGoal({ ...draft, name: ' ' }, { today: '2026-11-29' }).ok, false);
+});
+
+test('EPF, PPF and NPS count only for a goal that includes them', () => {
+  const today = '2026-12-04';
+  const items = [
+    { kind: 'epf', owner: 'Yash', amount: 300, monthly: 20, asOf: today },
+    { kind: 'nps', owner: 'Yash', asOf: today, holdings: [{ scheme: 'a', units: 2, nav: 50 }] },
+    { kind: 'ppf', owner: 'Kruti', amount: 40, asOf: today },
+    { kind: 'savings', owner: 'Yash', amount: 999, asOf: today },
+  ];
+  const mine = retirementMoney({ items, owner: 'Yash', prices: { nps: { a: 60 } }, today });
+  assert.deepEqual(mine, { value: 420, monthly: 20 });
+  assert.equal(retirementMoney({ items, today }).value, 440);
+  const goal = { target: 1000, date: '2027-12-01', saved: 100, monthly: 10, returnPct: 0 };
+  assert.equal(goalProgress(goal, { retirement: mine, today }).start, 100);
+  const withIt = goalProgress({ ...goal, includeRetirement: true }, { retirement: mine, today });
+  assert.deepEqual([withIt.start, withIt.monthly], [520, 30]);
+  const draft = { name: 'Retire', target: '5', date: '2040-01-01', returnPct: '10', includeRetirement: true };
+  assert.equal(checkGoal(draft, { today }).item.includeRetirement, true);
+});
+
+test('a goal is one person’s or shared, and a view shows theirs and the shared ones', () => {
+  const goals = [{ id: 's' }, { id: 'y', owner: 'Yash' }, { id: 'k', owner: 'Kruti' }];
+  const ids = (view) => goalsFor(goals, view).map((g) => g.id);
+  assert.deepEqual([ids(null), ids('Yash')], [['s', 'y', 'k'], ['s', 'y']]);
+  const draft = { name: 'Car', target: '5', date: '2040-01-01', returnPct: '10' };
+  assert.equal(checkGoal({ ...draft, owner: 'Kruti' }, { today: '2026-12-04' }).item.owner, 'Kruti');
+  assert.equal(checkGoal({ ...draft, owner: '' }, { today: '2026-12-04' }).item.owner, undefined);
 });

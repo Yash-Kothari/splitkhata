@@ -319,15 +319,7 @@ function PortfolioScreen() {
           right={
             <>
               <PortfolioLoanPlanner doc={p.netWorthDoc} view={p.view} today={todayISO()} onEdit={() => openSettings('portfolioNetWorth')} collapsible={fold} />
-              <PortfolioGoals
-                doc={p.goalsDoc}
-                investments={p.portfolio.total.value}
-                sipPerDay={Object.values(p.viewSipPlan || {}).reduce((a, v) => a + (Number(v) || 0), 0)}
-                view={p.view}
-                today={todayISO()}
-                onEdit={() => openSettings('portfolioGoals')}
-                collapsible={fold}
-              />
+              <PortfolioGoals p={p} today={todayISO()} onEdit={() => openSettings('portfolioGoals')} collapsible={fold} />
               <PortfolioInsurance doc={p.insuranceDoc} view={p.view} today={todayISO()} onEdit={() => openSettings('portfolioInsurance')} collapsible={fold} />
               <PortfolioWhatIf
                 key={`whatif:${JSON.stringify(p.viewSipPlan)}`}

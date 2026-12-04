@@ -8,7 +8,7 @@ import { formatCurrency, todayISO } from '../lib/utils';
 
 const text = (n) => (n == null ? '' : String(n));
 
-export default function PortfolioGoalsEditor({ doc }) {
+export default function PortfolioGoalsEditor({ doc, people }) {
   const today = todayISO();
   return (
     <PortfolioListEditor
@@ -17,15 +17,17 @@ export default function PortfolioGoalsEditor({ doc }) {
       title="Goals"
       subtitle="An amount you want by a date. Progress shows on the Portfolio tab under Plan."
       noun="Goal"
-      blank={() => ({ id: null, name: '', target: '', date: `${Number(today.slice(0, 4)) + 3}${today.slice(4, 8)}01`, returnPct: '10', saved: '', monthly: '', useInvestments: false, useSips: false })}
-      draftOf={(g) => ({ ...g, target: text(g.target), returnPct: text(g.returnPct), saved: text(g.saved), monthly: text(g.monthly) })}
+      blank={() => ({ id: null, name: '', target: '', date: `${Number(today.slice(0, 4)) + 3}${today.slice(4, 8)}01`, returnPct: '10', saved: '', monthly: '', useInvestments: false, useSips: false, includeRetirement: false, owner: '' })}
+      draftOf={(g) => ({ ...g, owner: g.owner || '', includeRetirement: Boolean(g.includeRetirement), target: text(g.target), returnPct: text(g.returnPct), saved: text(g.saved), monthly: text(g.monthly) })}
       check={(draft) => checkGoal(draft, { today })}
-      describe={(g) => `${formatCurrency(g.target)} by ${formatShortDate(g.date)} ${g.date.slice(0, 4)}`}
+      describe={(g) => `${g.owner || 'Shared'} · ${formatCurrency(g.target)} by ${formatShortDate(g.date)} ${g.date.slice(0, 4)}`}
     >
       {(draft, set) => (
         <>
           <Field title="Name" value={draft.name} onChange={(name) => set({ name })} numeric={false} placeholder="For example: Car" />
           <Field title="Amount Wanted (₹)" value={draft.target} onChange={(target) => set({ target })} placeholder="1000000" />
+          <Text className={labelClass}>Whose</Text>
+          <PortfolioPills options={[['', 'Shared'], ...people.map((name) => [name, name])]} value={draft.owner} onChange={(owner) => set({ owner })} />
           <View>
             <Text className={labelClass}>By Date</Text>
             <DateField value={draft.date} onChange={(date) => set({ date })} className={inputClass} />
@@ -36,6 +38,13 @@ export default function PortfolioGoalsEditor({ doc }) {
           <Text className={labelClass}>Add Each Month</Text>
           <PortfolioPills options={[[false, 'An Amount'], [true, 'Current SIPs']]} value={draft.useSips} onChange={(useSips) => set({ useSips })} />
           {!draft.useSips ? <Field title="Added Each Month (₹)" value={draft.monthly} onChange={(monthly) => set({ monthly })} placeholder="0" /> : null}
+          <Text className={labelClass}>EPF, PPF & NPS</Text>
+          <PortfolioPills options={[[false, 'Leave Out'], [true, 'Include']]} value={draft.includeRetirement} onChange={(includeRetirement) => set({ includeRetirement })} />
+          {draft.includeRetirement ? (
+            <Text className="font-body text-xs text-muted-text">
+              Adds today’s balances and their monthly amounts from Net Worth, so leave them out of the figures above. Best kept to retirement goals, as this money is mostly locked.
+            </Text>
+          ) : null}
           <Field title="Assumed Return (% a Year)" value={draft.returnPct} onChange={(returnPct) => set({ returnPct })} placeholder="10" />
         </>
       )}

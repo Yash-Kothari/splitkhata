@@ -8,6 +8,7 @@ import { upcomingDates } from '../lib/portfolioLedger';
 import { loansOf } from '../lib/health';
 import { formatShortDate } from '../lib/portfolio';
 import { MONTH_NAMES } from '../lib/portfolioPeriod';
+import { goalsFor } from '../lib/goals';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 const when = (days) => (days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`);
@@ -21,7 +22,7 @@ export default function PortfolioCalendar({ p, today, taxClassFor, detailsFor, l
     policies: p.insuranceDoc?.items || [],
     bills: data.ready ? cardBills(data, p.view, today) : [],
     items,
-    goals: p.goalsDoc?.items || [],
+    goals: goalsFor(p.goalsDoc?.items, p.view),
     dates: upcomingDates({ rows: p.portfolio.rows, ledgers: p.ledgers, taxClassOf: taxClassFor, detailsOf: detailsFor, lockInOf: lockInFor, today, days: CALENDAR_DAYS }),
     owner: p.view,
     today,

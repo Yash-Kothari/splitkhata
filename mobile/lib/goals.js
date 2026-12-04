@@ -1,6 +1,7 @@
 // Goals: will an amount be there by a date, given what is set aside, what is added each month and an assumed return. An
 // illustration of arithmetic, not a forecast. Pure; tested in tests/goals.test.mjs.
-import { isIsoDate, SIP_DAYS_A_MONTH } from './portfolio.js';
+import { isIsoDate, ownerOf, SIP_DAYS_A_MONTH } from './portfolio.js';
+import { itemValue } from './netWorth.js';
 
 // For turning the daily SIP plan into a monthly figure.
 export { SIP_DAYS_A_MONTH };
@@ -11,10 +12,26 @@ export const monthsUntil = (today, date) => {
   return Math.max(0, (y2 - y1) * 12 + (m2 - m1));
 };
 
-export function goalProgress(goal, { investments = 0, sipMonthly = 0, today }) {
+// Balances meant for retirement and mostly locked until then, so a goal counts them only when asked to.
+const RETIREMENT_KINDS = ['epf', 'ppf', 'nps'];
+
+// What those Net Worth entries are worth today and what goes into them each month, for one person or everyone.
+export function retirementMoney({ items = [], owner = null, prices = {}, today }) {
+  const mine = items.filter((i) => RETIREMENT_KINDS.includes(i.kind) && (!owner || ownerOf(i) === owner));
+  return {
+    value: mine.reduce((a, i) => a + itemValue(i, prices, today).value, 0),
+    monthly: mine.reduce((a, i) => a + (Number(i.monthly) || 0), 0),
+  };
+}
+
+// A goal with no `owner` is shared. One person's view shows their goals and the shared ones.
+export const goalsFor = (goals, view) => (goals || []).filter((g) => !view || !g.owner || g.owner === view);
+
+export function goalProgress(goal, { investments = 0, sipMonthly = 0, retirement = null, today }) {
   const months = monthsUntil(today, goal.date);
-  const start = goal.useInvestments ? investments : Number(goal.saved) || 0;
-  const monthly = goal.useSips ? sipMonthly : Number(goal.monthly) || 0;
+  const locked = goal.includeRetirement && retirement ? retirement : { value: 0, monthly: 0 };
+  const start = (goal.useInvestments ? investments : Number(goal.saved) || 0) + locked.value;
+  const monthly = (goal.useSips ? sipMonthly : Number(goal.monthly) || 0) + locked.monthly;
   const r = (1 + (Number(goal.returnPct) || 0) / 100) ** (1 / 12) - 1;
   const growth = (1 + r) ** months;
   // One unit added at the end of each month, grown to the date.
@@ -22,7 +39,7 @@ export function goalProgress(goal, { investments = 0, sipMonthly = 0, today }) {
   const projected = start * growth + monthly * perMonth;
   const short = Math.max(0, goal.target - projected);
   const needed = perMonth > 0 ? Math.max(0, (goal.target - start * growth) / perMonth) : null;
-  return { months, start, monthly, projected, short, needed, onTrack: short < 1, pct: Math.min(100, (projected / goal.target) * 100) };
+  return { months, start, monthly, locked, projected, short, needed, onTrack: short < 1, pct: Math.min(100, (projected / goal.target) * 100) };
 }
 
 const number = (v) => {
@@ -39,6 +56,8 @@ export function checkGoal(draft, { today }) {
   const returnPct = number(draft.returnPct);
   if (returnPct == null || returnPct > 40) return { ok: false, error: 'Enter an assumed return between 0 and 40 percent a year.' };
   const item = { id: draft.id, name, target, date: draft.date, returnPct, useInvestments: Boolean(draft.useInvestments), useSips: Boolean(draft.useSips) };
+  if (draft.includeRetirement) item.includeRetirement = true;
+  if (draft.owner) item.owner = draft.owner;
   for (const field of ['saved', 'monthly']) {
     if (field === 'saved' ? item.useInvestments : item.useSips) continue;
     const what = field === 'saved' ? 'already set aside' : 'added each month';
