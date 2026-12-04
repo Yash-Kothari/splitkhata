@@ -246,6 +246,8 @@ tests in `tests/netWorth.test.mjs`. Stored in one document, `portfolio/networth`
 each day an entry was saved, used for "since <date>").
 
 - **Counted:** funds and stocks from the Portfolio, plus EPF, NPS, gold, PPF, deposits, savings, other, less loans.
+- **Monthly amounts can change.** `monthly` holds from the entry's date; editing the amount asks **New Amount Applies
+  From** and records it in `changes`, which may be dated ahead (`monthlyOn`).
 - **EPF, PPF, others:** typed balance plus the optional monthly amount for each whole month since its date (an estimate;
   interest is not added). A loan's monthly figure is principal repaid. EPFO offers no public way to read a balance.
 - **NPS:** units per scheme from the CRA statement times the price from npsnav.in (a community service, not official), or a
@@ -305,7 +307,7 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 
 - **Loan Prepayment** (`lib/loan.js`): monthly interest on the balance. A loan entry in Net Worth may carry `emi` and
   `interest`; with both, its balance comes down by the principal part each month and `monthly` is dropped.
-- **Goals** (`lib/goals.js`): what is set aside and added each month, grown at an assumed return. A goal can include EPF,
+- **Goals** (`lib/goals.js`; each has a graph of the projected money by year against the amount wanted, `goalPath`): what is set aside and added each month, grown at an assumed return. A goal can include EPF,
   PPF and NPS balances and their monthly amounts (`includeRetirement`, `retirementMoney`). A goal is one person's (`owner`) or shared, and is measured against that money
   whichever person the tab shows (`lib/useGoalResults.js`). "Current SIPs" is the daily
   plan times 365/12.

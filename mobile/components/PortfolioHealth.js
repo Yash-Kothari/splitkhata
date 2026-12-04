@@ -82,7 +82,7 @@ export default function PortfolioHealth({ p, today, onEdit, wide, columns: Colum
   const savings = savingsRate({ months, income, emi, addEmi: settings.addEmi });
   const mix = wholeMix({ rows, crypto, items, info: p.fundInfo, prices, owner, today });
   const usable = mix.access.filter((a) => a.key === 'ready' || a.key === 'sellable').reduce((a, x) => a + x.value, 0);
-  const additions = monthlyAdditions({ sipPerDay, items, owner });
+  const additions = monthlyAdditions({ sipPerDay, items, owner, today });
   const fi = independence({ assets: mix.total, loans, yearlySpend, monthlyAdd: additions.total, ...settings });
   const cover = yearlySpend > 0 ? coverCheck({ policies, loans, yearlySpend, coverYears: settings.coverYears, usable, owner, today }) : null;
   const emergency = computeEmergencyCover({ rows, items, entries: data.household, members, owner, today, ...emergencyChoice });

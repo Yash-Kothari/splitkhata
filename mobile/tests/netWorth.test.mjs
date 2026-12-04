@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthsBetween, itemValue, computeNetWorth, changeSince, checkItem, parsePairs, shortScheme, findSchemes, monthRecord, monthlyNetWorth } from '../lib/netWorth.js';
+import { monthsBetween, itemValue, computeNetWorth, changeSince, checkItem, parsePairs, shortScheme, findSchemes, monthRecord, monthlyNetWorth, monthlyOn, latestMonthly } from '../lib/netWorth.js';
 
 const near = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} is not ${b}`);
 const today = '2026-11-29';
@@ -131,4 +131,27 @@ test('net worth by month joins saved months with balance updates', () => {
   assert.equal(both.skipped, 2);
   // someone with no figures at all does not hide the rest
   assert.equal(monthlyNetWorth({ log, owners: ['Yash', 'Kruti'] }).points.length, 2);
+});
+
+test('a new monthly amount applies from its date, and earlier months keep the old one', () => {
+  const start = { id: 'e', kind: 'epf', name: 'EPF', owner: 'Yash', asOf: '2026-01-10', amount: 1000, monthly: 100 };
+  const today = '2026-04-15';
+  const draft = { id: 'e', kind: 'epf', owner: 'Yash', asOf: '2026-01-10', amount: '1000', monthly: '200', monthlyFrom: '2026-03-01' };
+  const { item } = checkItem(draft, { previous: start, today });
+  assert.deepEqual([item.monthly, item.changes], [100, [{ from: '2026-03-01', amount: 200 }]]);
+  // 10 Feb adds 100; 10 Mar and 10 Apr add 200.
+  assert.equal(itemValue(item, {}, today).value, 1500);
+  assert.equal(monthlyOn(item, '2026-02-28'), 100);
+  // A rise dated ahead waits for its date, and a second edit replaces what was planned from then on.
+  const ahead = checkItem({ ...draft, monthly: '300', monthlyFrom: '2026-06-01' }, { previous: item, today }).item;
+  assert.deepEqual([monthlyOn(ahead, today), monthlyOn(ahead, '2026-06-01'), latestMonthly(ahead)], [200, 300, 300]);
+  const redone = checkItem({ ...draft, monthly: '250', monthlyFrom: '2026-05-01' }, { previous: ahead, today }).item;
+  assert.deepEqual(redone.changes, [{ from: '2026-03-01', amount: 200 }, { from: '2026-05-01', amount: 250 }]);
+  // Saving without touching the amount keeps the history; a new balance date folds in what it has passed.
+  assert.deepEqual(checkItem({ ...draft, monthly: '300' }, { previous: ahead, today }).item.changes, ahead.changes);
+  const fresh = checkItem({ ...draft, asOf: '2026-04-15', amount: '2000', monthly: '300' }, { previous: ahead, today }).item;
+  assert.deepEqual([fresh.monthly, fresh.changes], [200, [{ from: '2026-06-01', amount: 300 }]]);
+  // Contributions can stop.
+  const stopped = checkItem({ ...draft, monthly: '', monthlyFrom: '2026-04-01' }, { previous: start, today }).item;
+  assert.deepEqual([stopped.monthly, monthlyOn(stopped, today)], [100, 0]);
 });

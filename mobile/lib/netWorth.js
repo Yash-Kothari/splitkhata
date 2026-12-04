@@ -29,6 +29,42 @@ export function monthsBetween(from, to) {
   return Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
 }
 
+// ---------- monthly amounts that change ----------
+// `monthly` is the amount in force from the entry's date; `changes` ([{ from, amount }], oldest first) are later amounts,
+// such as EPF after a pay rise. One may be dated ahead and takes over by itself.
+const monthsLater = (date, months) => {
+  const [y, m, d] = date.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+};
+
+export function monthlyOn(item, date) {
+  let amount = Number(item?.monthly) || 0;
+  for (const c of item?.changes || []) if (c.from <= date) amount = Number(c.amount) || 0;
+  return amount;
+}
+
+// The last amount entered, whether it has started yet or not.
+export const latestMonthly = (item) => (item?.changes?.length ? Number(item.changes[item.changes.length - 1].amount) || 0 : Number(item?.monthly) || 0);
+
+// What an edit leaves: the new amount from `from`, replacing anything planned from then on; earlier months keep theirs.
+// Changes the entry's date has already passed are folded into the starting amount.
+function amounts(previous, entered, from, asOf) {
+  let base = Number(previous?.monthly) || 0;
+  let changes = previous?.changes || [];
+  if (!previous) base = entered;
+  else if (entered !== latestMonthly(previous)) changes = [...changes.filter((c) => c.from < from), { from, amount: entered }];
+  base = monthlyOn({ monthly: base, changes }, asOf);
+  let last = base;
+  const later = [];
+  for (const c of changes) {
+    if (c.from <= asOf || c.amount === last) continue;
+    later.push(c);
+    last = c.amount;
+  }
+  return { ...(base > 0 ? { monthly: base } : {}), ...(later.length ? { changes: later } : {}) };
+}
+
 /** @typedef {{ gold?: number | null, nps?: Record<string, number> | null }} Prices */
 
 // What one entry is worth today. `prices` is { gold: latest gold ETF NAV, nps: { scheme: NAV } }; without a price the one
@@ -36,7 +72,6 @@ export function monthsBetween(from, to) {
 /** @param {any} item @param {Prices} prices @param {string} today */
 export function itemValue(item, prices, today) {
   const months = monthsBetween(item.asOf, today);
-  const monthly = Number(item.monthly) || 0;
   let base = Number(item.amount) || 0;
   let live = false;
   if (item.kind === 'gold') {
@@ -53,7 +88,9 @@ export function itemValue(item, prices, today) {
   }
   // A loan's monthly figure is what you repay, so it brings the balance down. With the interest rate and the installment
   // known, each month repays what is left of the installment after that month's interest.
-  let added = months * monthly;
+  // Each full month since the entry's date adds the amount in force when it ended.
+  let added = 0;
+  for (let m = 1; m <= months; m += 1) added += monthlyOn(item, monthsLater(item.asOf, m));
   if (item.kind === 'loan' && item.interest > 0 && item.emi > 0) {
     let owed = base;
     for (let m = 0; m < months && owed > 0; m += 1) owed -= Math.max(0, item.emi - (owed * item.interest) / 1200);
@@ -190,10 +227,14 @@ export function checkItem(draft, { prices = /** @type {Prices} */ ({}), previous
   if (!kind) return { ok: false, error: 'Choose what this is.' };
   const item = { id: draft.id, kind, name: String(draft.name || '').trim() || kindLabel(kind), owner: draft.owner || DEFAULT_OWNER, asOf: draft.asOf || today };
   if (!isIsoDate(item.asOf) || item.asOf > today) return { ok: false, error: 'The date cannot be empty or in the future.' };
-  if (MONTHLY_KINDS.includes(kind) && String(draft.monthly || '').trim()) {
-    const monthly = number(draft.monthly);
-    if (monthly == null) return { ok: false, error: 'The monthly amount must be a number.' };
-    if (monthly > 0) item.monthly = monthly;
+  if (MONTHLY_KINDS.includes(kind)) {
+    const typed = String(draft.monthly || '').trim();
+    const entered = typed ? number(typed) : 0;
+    if (entered == null) return { ok: false, error: 'The monthly amount must be a number.' };
+    const same = previous?.kind === kind ? previous : null;
+    const from = draft.monthlyFrom || today;
+    if (same && entered !== latestMonthly(same) && !isIsoDate(from)) return { ok: false, error: 'Choose the date the new monthly amount applies from.' };
+    Object.assign(item, amounts(same, entered, from, item.asOf));
   }
   if (kind === 'gold') {
     const grams = number(draft.grams);
@@ -238,7 +279,10 @@ export function checkItem(draft, { prices = /** @type {Prices} */ ({}), previous
     if (interest) item.interest = interest;
     if (emi) item.emi = emi;
     // The installment and rate work out what is repaid, so a typed figure would only disagree with them.
-    if (interest && emi) delete item.monthly;
+    if (interest && emi) {
+      delete item.monthly;
+      delete item.changes;
+    }
   }
   return { ok: true, item };
 }

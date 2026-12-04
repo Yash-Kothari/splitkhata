@@ -10,7 +10,7 @@ import { confirmAsync, notify } from '../lib/dialogs';
 import { reportError } from '../lib/errorReporting';
 import { formatCurrency, todayISO } from '../lib/utils';
 import { formatShortDate } from '../lib/portfolio';
-import { KINDS, MONTHLY_KINDS, kindLabel, checkItem, itemValue, computeNetWorth, findSchemes } from '../lib/netWorth';
+import { KINDS, MONTHLY_KINDS, kindLabel, checkItem, itemValue, computeNetWorth, findSchemes, latestMonthly, monthlyOn } from '../lib/netWorth';
 import useAssetPrices from '../lib/useAssetPrices';
 
 const input = 'font-mono text-base text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper';
@@ -31,7 +31,8 @@ const text = (n) => (n == null ? '' : String(n));
 const draftOf = (item) => ({
   ...item,
   amount: text(item.amount),
-  monthly: text(item.monthly),
+  monthly: latestMonthly(item) || item.changes?.length ? text(latestMonthly(item)) : '',
+  monthlyFrom: todayISO(),
   grams: text(item.grams),
   rate: text(item.rate),
   paid: text(item.paid),
@@ -105,6 +106,11 @@ export default function PortfolioNetWorthEditor({ doc, rows, crypto = [], people
     }
     return true;
   }
+
+  // The entry being edited, for what its monthly amount was.
+  const editing = draft ? items.find((i) => i.id === draft.id && i.kind === draft.kind) || null : null;
+  const amountChanged = editing && Number(String(draft.monthly || '').replace(/[\s,]/g, '') || 0) !== latestMonthly(editing);
+  const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
   async function handleSave() {
     const previous = items.find((i) => i.id === draft.id) || null;
@@ -199,6 +205,18 @@ export default function PortfolioNetWorthEditor({ doc, rows, crypto = [], people
                   onChange={(monthly) => set({ monthly })}
                   placeholder={draft.kind === 'epf' ? 'Your share plus your employer’s' : '0'}
                 />
+              ) : null}
+              {editing?.changes?.length ? (
+                <Text className="font-body text-2xs text-muted-text">
+                  Now {formatCurrency(monthlyOn(editing, today))} a month. {editing.changes.map((c) => `${formatCurrency(c.amount)} from ${date(c.from)}`).join(', ')}.
+                </Text>
+              ) : null}
+              {amountChanged && MONTHLY_KINDS.includes(draft.kind) ? (
+                <View>
+                  <Text className={label}>New Amount Applies From</Text>
+                  <DateField value={draft.monthlyFrom} onChange={(monthlyFrom) => set({ monthlyFrom })} className={input} />
+                  <Text className="font-body text-2xs text-muted-text mt-1">Months before this keep the old amount. A later date is fine: it takes over by itself.</Text>
+                </View>
               ) : null}
               <View>
                 <Text className={label}>Correct as Of</Text>

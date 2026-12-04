@@ -1,7 +1,7 @@
 // Emergency cover: how many months of Household spending the money you can reach quickly would pay for. Pure; tested in
 // tests/emergencyCover.test.mjs.
 import { isStock, ownerOf } from './portfolio.js';
-import { itemValue } from './netWorth.js';
+import { itemValue, monthlyOn } from './netWorth.js';
 import { computeMemberTotals, isCountableSpend } from './utils.js';
 
 // Debt funds that pay out within a day or so. Other debt funds can move in price, so they are not counted.
@@ -44,7 +44,7 @@ export function computeEmergencyCover({ rows = [], items = [], entries = [], mem
   const emi = items
     .filter((i) => mine(i) && i.kind === 'loan' && itemValue(i, {}, today).value < 0)
     // The whole installment leaves the bank; the principal alone is used only where the installment was not entered.
-    .reduce((a, i) => a + (Number(i.emi) || Number(i.monthly) || 0), 0);
+    .reduce((a, i) => a + (Number(i.emi) || monthlyOn(i, today)), 0);
   const monthly = spend + (withEmi ? emi : 0);
   // Looking at everyone, a person whose spending counts but who has no ready money recorded makes the cover read low.
   const holders = new Set([...liquid, ...savings].map((x) => x.owner));

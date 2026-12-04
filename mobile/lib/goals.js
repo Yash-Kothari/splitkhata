@@ -1,7 +1,7 @@
 // Goals: will an amount be there by a date, given what is set aside, what is added each month and an assumed return. An
 // illustration of arithmetic, not a forecast. Pure; tested in tests/goals.test.mjs.
 import { isIsoDate, ownerOf, SIP_DAYS_A_MONTH } from './portfolio.js';
-import { itemValue } from './netWorth.js';
+import { itemValue, monthlyOn } from './netWorth.js';
 
 // For turning the daily SIP plan into a monthly figure.
 export { SIP_DAYS_A_MONTH };
@@ -20,12 +20,32 @@ export function retirementMoney({ items = [], owner = null, prices = {}, today }
   const mine = items.filter((i) => RETIREMENT_KINDS.includes(i.kind) && (!owner || ownerOf(i) === owner));
   return {
     value: mine.reduce((a, i) => a + itemValue(i, prices, today).value, 0),
-    monthly: mine.reduce((a, i) => a + (Number(i.monthly) || 0), 0),
+    monthly: mine.reduce((a, i) => a + monthlyOn(i, today), 0),
   };
 }
 
 // A goal with no `owner` is shared. One person's view shows their goals and the shared ones.
 export const goalsFor = (goals, view) => (goals || []).filter((g) => !view || !g.owner || g.owner === view);
+
+// Money after `months` of growth at a yearly return, with `monthly` added at the end of each month.
+function grown(start, monthly, returnPct, months) {
+  const r = (1 + (Number(returnPct) || 0) / 100) ** (1 / 12) - 1;
+  const growth = (1 + r) ** months;
+  return start * growth + monthly * (r ? (growth - 1) / r : months);
+}
+
+// A goal's money today and at the end of each year up to its date, from goalProgress's figures, for its graph. The last
+// point is the projected amount.
+export function goalPath({ start, monthly, returnPct, months }, today) {
+  const year = Number(today.slice(0, 4));
+  const out = [{ year, value: start }];
+  // Months left in this year, then twelve at a time.
+  for (let m = 12 - Number(today.slice(5, 7)), y = year; ; m += 12, y += 1) {
+    const at = Math.min(m, months);
+    if (at > 0) out.push({ year: y, value: grown(start, monthly, returnPct, at) });
+    if (m >= months) return out;
+  }
+}
 
 export function goalProgress(goal, { investments = 0, sipMonthly = 0, retirement = null, today }) {
   const months = monthsUntil(today, goal.date);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalProgress, checkGoal, monthsUntil, retirementMoney, goalsFor } from '../lib/goals.js';
+import { goalProgress, checkGoal, monthsUntil, retirementMoney, goalsFor, goalPath } from '../lib/goals.js';
 
 test('a goal grows what is set aside and what is added', () => {
   assert.equal(monthsUntil('2026-11-29', '2027-11-01'), 12);
@@ -45,4 +45,18 @@ test('a goal is one person’s or shared, and a view shows theirs and the shared
   const draft = { name: 'Car', target: '5', date: '2040-01-01', returnPct: '10' };
   assert.equal(checkGoal({ ...draft, owner: 'Kruti' }, { today: '2026-12-04' }).item.owner, 'Kruti');
   assert.equal(checkGoal({ ...draft, owner: '' }, { today: '2026-12-04' }).item.owner, undefined);
+});
+
+test('the graph runs from today to the goal date and ends on the projected amount', () => {
+  const today = '2026-12-04';
+  const goal = { target: 1000000, date: '2029-06-30', returnPct: 10, saved: 100000, monthly: 10000 };
+  const g = { ...goal, ...goalProgress(goal, { today }) };
+  const points = goalPath(g, today);
+  assert.deepEqual(points.map((p) => p.year), [2026, 2027, 2028, 2029]);
+  assert.equal(points[0].value, 100000);
+  assert.ok(points.every((p, i) => !i || p.value > points[i - 1].value));
+  assert.ok(Math.abs(points[points.length - 1].value - g.projected) < 0.01);
+  // A date in this same year needs only two points.
+  const soon = goalPath({ start: 1, monthly: 0, returnPct: 10, months: 2 }, '2026-01-10');
+  assert.deepEqual(soon.map((p) => p.year), [2026, 2026]);
 });

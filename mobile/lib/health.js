@@ -3,7 +3,7 @@
 // Pure; tested in tests/health.test.mjs.
 import { addDaysISO, daysBetween, isStock, ownerOf, SIP_DAYS_A_MONTH } from './portfolio.js';
 import { assetOf, lockInMonthsOf } from './portfolioInsights.js';
-import { itemValue } from './netWorth.js';
+import { itemValue, monthlyOn } from './netWorth.js';
 import { duesUntil } from './insurance.js';
 import { amortise } from './loan.js';
 import { monthsBefore, isLiquidFund } from './emergencyCover.js';
@@ -81,7 +81,7 @@ const average = (list, f) => (list.length ? sum(list, f) / list.length : 0);
 export function loansOf({ items = [], owner = null, today }) {
   return items
     .filter((i) => i.kind === 'loan' && mineOf(owner)(i))
-    .map((i) => ({ id: i.id, name: i.name, owed: Math.max(0, -itemValue(i, {}, today).value), ratePct: Number(i.interest) || 0, emi: Number(i.emi) || 0, monthly: Number(i.emi) || Number(i.monthly) || 0 }))
+    .map((i) => ({ id: i.id, name: i.name, owed: Math.max(0, -itemValue(i, {}, today).value), ratePct: Number(i.interest) || 0, emi: Number(i.emi) || 0, monthly: Number(i.emi) || monthlyOn(i, today) }))
     .filter((l) => l.owed > 0.5);
 }
 
@@ -198,9 +198,9 @@ export function independence({ assets, loans = [], yearlySpend, monthlyAdd = 0, 
 }
 
 // What goes in each month by itself: the daily SIPs (every day) and the monthly amounts of EPF, NPS and the like.
-export function monthlyAdditions({ sipPerDay = 0, items = [], owner = null }) {
+export function monthlyAdditions({ sipPerDay = 0, items = [], owner = null, today }) {
   const sips = sipPerDay * SIP_DAYS_A_MONTH;
-  const balances = sum(items.filter((i) => i.kind !== 'loan' && mineOf(owner)(i)), (i) => i.monthly);
+  const balances = sum(items.filter((i) => i.kind !== 'loan' && mineOf(owner)(i)), (i) => monthlyOn(i, today));
   return { sips, balances, total: sips + balances };
 }
 

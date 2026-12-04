@@ -3,6 +3,7 @@ import { FoldCard, Line, Note } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
 import useGoalResults from '../lib/useGoalResults';
+import PortfolioGoalChart from './PortfolioGoalChart';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
@@ -20,6 +21,7 @@ export default function PortfolioGoals({ p, today, onEdit, collapsible = false }
           <View className="h-2 rounded-full bg-ink/10 mt-1.5 overflow-hidden">
             <View className={`h-2 rounded-full ${g.onTrack ? 'bg-ledger-green' : 'bg-mustard'}`} style={{ width: `${g.pct}%` }} />
           </View>
+          <PortfolioGoalChart goal={g} today={today} />
           <Line label="Would Reach" sub={`${money(g.start)} now, ${money(g.monthly)} a month`} value={money(g.projected)} valueSub={`${Math.floor(g.pct)}% of the goal`} />
           {g.includeRetirement ? (
             <Note>
