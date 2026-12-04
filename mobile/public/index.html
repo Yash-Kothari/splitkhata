@@ -38,8 +38,9 @@
          under this app's experiments.baseUrl ("/splitkhata") without
          needing to know that path here. -->
     <link rel="manifest" href="manifest.json" />
-    <!-- iOS Safari's "Add to Home Screen" reads this, not the manifest. -->
-    <link rel="apple-touch-icon" href="icon-192.png" />
+    <!-- iOS Safari's "Add to Home Screen" reads this, not the manifest. A full square with nothing transparent: the
+         phone rounds it itself, and the manifest icons' own see-through corners showed white while the app opened. -->
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Splitkhata" />
