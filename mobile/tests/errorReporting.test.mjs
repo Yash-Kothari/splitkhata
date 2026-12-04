@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportError, clearReportedError, subscribeToReportedErrors } from '../lib/errorReporting.js';
+import { reportError, clearReportedError, subscribeToReportedErrors, limitResetText } from '../lib/errorReporting.js';
 import { SENTRY_ENABLED } from '../lib/sentry.js';
 
 // errorReporting.js imports lib/sentry.js, which has no RN/Metro __DEV__
@@ -35,4 +35,34 @@ test('reported errors keep a short newest-first history, folding repeats', () =>
   } finally {
     console.warn = originalWarn;
   }
+});
+
+test('the daily database limit reads as one plain notice, whatever failed', () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    clearReportedError();
+    let latest = null;
+    let history = [];
+    const unsubscribe = subscribeToReportedErrors((m, h) => { latest = m; history = h; });
+    const quota = Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' });
+    reportError(quota, 'Recurring expense generation failed');
+    reportError(quota, 'Could not load the portfolio');
+    assert.match(latest, /^Today’s free database limit is used up\./);
+    assert.doesNotMatch(latest, /Quota|failed/);
+    assert.equal(history.length, 1);
+    assert.equal(history[0].limit, true);
+    clearReportedError();
+    unsubscribe();
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('the limit resets at the next midnight US Pacific time, said on the local clock', () => {
+  const local = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const said = (iso) => limitResetText(new Date(iso)).replace(' tomorrow', '');
+  assert.equal(said('2026-12-04T18:40:30Z'), local('2026-12-05T08:00:00Z'));
+  // Summer time moves it an hour earlier.
+  assert.equal(said('2026-07-01T01:00:00Z'), local('2026-07-01T07:00:00Z'));
 });

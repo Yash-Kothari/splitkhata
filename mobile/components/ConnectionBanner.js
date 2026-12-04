@@ -91,29 +91,32 @@ export default function ConnectionBanner() {
   }
 
   if (errorMessage) {
+    // The daily database limit is a notice rather than a failure: amber, and no count of how often it was met.
+    const limit = !!errorHistory[0]?.limit;
+    const tone = limit ? 'text-ink' : 'text-stamp-red';
     return (
-      <View className="px-4 py-2 bg-stamp-red/10 border-b border-stamp-red/30">
+      <View className={`px-4 py-2 border-b ${limit ? 'bg-mustard/20 border-mustard/40' : 'bg-stamp-red/10 border-stamp-red/30'}`}>
         <View className="flex-row items-center justify-center gap-3">
-          <Text className="font-body-medium text-xs text-stamp-red text-center flex-shrink">
+          <Text className={`font-body-medium text-xs text-center flex-shrink ${tone}`}>
             {errorMessage}
-            {errorHistory[0]?.count > 1 ? ` (×${errorHistory[0].count})` : ''}
+            {!limit && errorHistory[0]?.count > 1 ? ` (×${errorHistory[0].count})` : ''}
           </Text>
           {olderErrors.length > 0 && (
             <Pressable onPress={() => setShowAllErrors((v) => !v)} hitSlop={8}>
-              <Text className="font-body-semibold text-xs text-stamp-red underline">
+              <Text className={`font-body-semibold text-xs underline ${tone}`}>
                 {showAllErrors ? 'Hide' : `+${olderErrors.length} more`}
               </Text>
             </Pressable>
           )}
           <Pressable onPress={clearReportedError} hitSlop={8}>
-            <Text className="font-body-semibold text-xs text-stamp-red underline">Dismiss</Text>
+            <Text className={`font-body-semibold text-xs underline ${tone}`}>Dismiss</Text>
           </Pressable>
         </View>
         {showAllErrors &&
           olderErrors.map((e) => (
-            <Text key={`${e.at}-${e.message}`} className="font-body text-2xs text-stamp-red text-center mt-1">
+            <Text key={`${e.at}-${e.message}`} className={`font-body text-2xs text-center mt-1 ${e.limit ? 'text-ink' : 'text-stamp-red'}`}>
               {e.message}
-              {e.count > 1 ? ` (×${e.count})` : ''}
+              {!e.limit && e.count > 1 ? ` (×${e.count})` : ''}
             </Text>
           ))}
       </View>
