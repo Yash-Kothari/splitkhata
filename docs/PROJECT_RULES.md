@@ -133,6 +133,19 @@ from GitHub Actions secrets.
   It is unpaid until `paidAt` is set on that card transaction.
 - Writes use partial `updateDoc` so unrelated fields (for example `paidAt`, `pinned`)
   survive an edit. Never replace a whole document to change one field.
+- **Only changes are fetched** for `expenses` and `cardTransactions`, in the own app
+  (`lib/deltaSync.js`; the shared edition still listens to whole collections). The screens
+  read the copy saved on the device. It is topped up with records whose `changedAt` is newer
+  than the last one seen, loaded in full the first time and weekly, and loaded in full if
+  its count differs from the database's.
+  - Every write to these two goes through the wrappers in `lib/firebase.js` (`setDoc`,
+    `addDoc`, `updateDoc`, `deleteDoc`, `writeBatch`, `runTransaction`), which stamp
+    `changedAt` and, for a delete, add a note to `deletions`. A write that bypasses them
+    is not seen by other devices until the weekly load.
+  - Another collection moves over by adding it to `SYNCED_COLLECTIONS` and subscribing
+    with `onSyncedSnapshot`.
+  - A device on an older version does not stamp its edits. Settings > Data & Backup >
+    Reload All Data fetches everything again.
 
 ---
 

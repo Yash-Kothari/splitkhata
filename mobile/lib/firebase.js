@@ -22,6 +22,12 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  CACHE_SIZE_UNLIMITED,
+  getCountFromServer,
+  getDocFromCache,
+  getDocsFromCache,
+  waitForPendingWrites,
+  Timestamp,
   clearIndexedDbPersistence,
   terminate,
   connectFirestoreEmulator,
@@ -69,6 +75,7 @@ import {
   resolveStrategyParamsForDate,
   inferCardRewardFields,
 } from './utils';
+import { createDeltaSync, SYNCED_COLLECTIONS } from './deltaSync';
 
 // Admin edition: the same project the web app (yash-kothari.github.io/splitkhata) uses - public
 // client config, not a secret; access is enforced by firestore.rules, not by hiding these
@@ -113,17 +120,79 @@ export function isReadOnly() {
 const refuseWrite = () => {
   return Promise.reject(Object.assign(new Error(`Read only: ${readOnlyReason}`), { code: 'read-only' }));
 };
-const setDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawSetDoc, undefined, args));
-const addDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawAddDoc, undefined, args));
-const updateDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawUpdateDoc, undefined, args));
-const deleteDoc = (...args) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawDeleteDoc, undefined, args));
+// --- Stamps for "fetch only what changed" (own app only, lib/deltaSync.js) -----------------------
+// Every write to a synced collection goes through the functions below, which stamp it `changedAt`; every delete also
+// leaves a note in `deletions`, so another device knows to drop its copy. A write that skipped these would not be seen
+// by other devices until their weekly full load.
+const DELTA_SYNC = !IS_SHARED_EDITION;
+const isSyncedDoc = (ref) => DELTA_SYNC && !!ref?.parent && !ref.parent.parent && SYNCED_COLLECTIONS.includes(ref.parent.id);
+const isSyncedCollection = (ref) => DELTA_SYNC && !!ref && !ref.parent && SYNCED_COLLECTIONS.includes(ref.id);
+const stamped = (data) => ({ ...data, changedAt: serverTimestamp() });
+const setArgs = (ref, data, options) => {
+  if (!isSyncedDoc(ref)) return options === undefined ? [ref, data] : [ref, data, options];
+  if (options === undefined) return [ref, stamped(data)];
+  return [ref, stamped(data), options.mergeFields ? { ...options, mergeFields: [...options.mergeFields, 'changedAt'] } : options];
+};
+// updateDoc takes either an object or field, value pairs.
+const updateArgs = (ref, rest) => {
+  if (!isSyncedDoc(ref)) return [ref, ...rest];
+  return rest.length === 1 ? [ref, stamped(rest[0])] : [ref, ...rest, 'changedAt', serverTimestamp()];
+};
+const deletionNote = (refs) => ({ items: refs.map((ref) => ({ coll: ref.parent.id, id: ref.id })), changedAt: serverTimestamp() });
+
+const setDoc = (ref, data, options) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawSetDoc, undefined, setArgs(ref, data, options)));
+const addDoc = (ref, data) => (readOnlyReason ? refuseWrite() : rawAddDoc(ref, isSyncedCollection(ref) ? stamped(data) : data));
+const updateDoc = (ref, ...rest) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawUpdateDoc, undefined, updateArgs(ref, rest)));
+const deleteDoc = (ref) => {
+  if (readOnlyReason) return refuseWrite();
+  if (!isSyncedDoc(ref)) return rawDeleteDoc(ref);
+  const batch = writeBatch(ref.firestore);
+  batch.delete(ref);
+  return batch.commit();
+};
 /** @type {typeof rawRunTransaction} */
-const runTransaction = (db, update, options) => (readOnlyReason ? refuseWrite() : rawRunTransaction(db, update, options));
+const runTransaction = (db, update, options) => {
+  if (readOnlyReason) return refuseWrite();
+  return rawRunTransaction(
+    db,
+    async (tx) => {
+      const deleted = [];
+      const wrapped = /** @type {any} */ ({
+        get: (ref) => tx.get(ref),
+        set: (ref, data, opts) => (Reflect.apply(tx.set, tx, setArgs(ref, data, opts)), wrapped),
+        update: (ref, ...rest) => (Reflect.apply(tx.update, tx, updateArgs(ref, rest)), wrapped),
+        delete: (ref) => {
+          tx.delete(ref);
+          if (isSyncedDoc(ref)) deleted.push(ref);
+          return wrapped;
+        },
+      });
+      const result = await update(wrapped);
+      if (deleted.length) tx.set(doc(col('deletions')), deletionNote(deleted));
+      return result;
+    },
+    options,
+  );
+};
 function writeBatch(db) {
-  const batch = rawWriteBatch(db);
-  const commit = batch.commit.bind(batch);
-  batch.commit = () => (readOnlyReason ? refuseWrite() : commit());
-  return batch;
+  const raw = rawWriteBatch(db);
+  const deleted = [];
+  const batch = /** @type {any} */ ({
+    set: (ref, data, options) => (Reflect.apply(raw.set, raw, setArgs(ref, data, options)), batch),
+    update: (ref, ...rest) => (Reflect.apply(raw.update, raw, updateArgs(ref, rest)), batch),
+    delete: (ref) => {
+      raw.delete(ref);
+      if (isSyncedDoc(ref)) deleted.push(ref);
+      return batch;
+    },
+    commit: () => {
+      if (readOnlyReason) return refuseWrite();
+      // One note for the whole batch, so deleting hundreds of records stays within a batch's size.
+      if (deleted.length) raw.set(doc(col('deletions')), deletionNote(deleted.splice(0)));
+      return raw.commit();
+    },
+  });
+  return /** @type {import('firebase/firestore').WriteBatch} */ (batch);
 }
 
 const app = initializeApp(firebaseConfig);
@@ -154,7 +223,8 @@ const dbInstance = initializeFirestore(app, {
   // Multi-tab: with the default single-tab manager, a second open tab (or an
   // old page still closing during a reload) failed to get the IndexedDB lock
   // with failed-precondition and silently fell back to a memory-only cache.
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  // Unlimited: the default trims the saved copy past 40 MB, and records dropped from it would drop out of the totals.
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_SIZE_UNLIMITED }),
 });
 
 // A count of writes still in flight, for ConnectionBanner to show "N changes
@@ -242,6 +312,67 @@ const creditCardsRef = () => col('creditCards');
 const cardTransactionsRef = () => col('cardTransactions');
 const cardBillingCyclesRef = () => col('cardBillingCycles');
 const cardStatementSummariesRef = () => col('cardStatementSummaries');
+
+// --- Keeping the saved copy current (lib/deltaSync.js) -----------------------------------------
+const millis = (docs) => docs.reduce((max, d) => Math.max(max, d.data().changedAt?.toMillis?.() || 0), 0);
+const heard = { includeMetadataChanges: true };
+const since = (ref, ms) => query(ref, where('changedAt', '>', Timestamp.fromMillis(ms)));
+/** @param {import('firebase/firestore').Query} ref */
+const listenFor = (ref, next, error) =>
+  onSnapshot(ref, heard, (snap) => next({ fromCache: snap.metadata.fromCache, size: snap.size, maxChanged: millis(snap.docs), snap }), error);
+
+const deltaSync = DELTA_SYNC
+  ? createDeltaSync({
+      storage: {
+        getItem: (key) => globalThis.localStorage?.getItem(key) ?? null,
+        setItem: (key, value) => globalThis.localStorage?.setItem(key, value),
+        removeItem: (key) => globalThis.localStorage?.removeItem(key),
+      },
+      io: {
+        listenAll: (name, next, error) => listenFor(col(name), next, error),
+        listenChanged: (name, ms, next, error) => listenFor(since(col(name), ms), next, error),
+        listenDeletions: (ms, next, error) =>
+          listenFor(since(col('deletions'), ms), ({ snap, ...rest }) => next({ ...rest, items: snap.docs.flatMap((d) => d.data().items || []) }), error),
+        // Asked for only if this device still holds it; the answer "gone" takes it out of the saved copy.
+        dropIfGone: async (name, id) => {
+          let saved;
+          try {
+            saved = await getDocFromCache(docAt(name, id));
+          } catch {
+            return;
+          }
+          if (saved.exists()) await getDocFromServer(docAt(name, id));
+        },
+        cachedCount: async (name) => (await getDocsFromCache(col(name))).size,
+        counts: async (name) => ({ server: (await getCountFromServer(col(name))).data().count, cached: (await getDocsFromCache(col(name))).size }),
+        settled: () => waitForPendingWrites(dbInstance),
+      },
+    })
+  : null;
+if (deltaSync) onAuthStateChanged(auth, (user) => !user && deltaSync.stop());
+
+// A live view of a synced collection, read from the saved copy once that copy is current enough to show.
+function onSyncedSnapshot(name, view, next, onError) {
+  if (!deltaSync) return onSnapshot(view, next, onError);
+  let stopView = null;
+  const leave = deltaSync.subscribe(name, {
+    ready: () => {
+      if (!stopView) stopView = onSnapshot(view, { source: 'cache' }, next, onError);
+    },
+    error: onError,
+  });
+  return () => {
+    leave();
+    stopView?.();
+  };
+}
+
+// Settings > Data & Backup: forget what has been fetched, so the next load reads everything again.
+export const CAN_RELOAD_ALL_DATA = DELTA_SYNC;
+export function reloadAllData() {
+  deltaSync?.forget();
+  globalThis.location?.reload();
+}
 
 // Always true on mobile - the Firebase config above is hardcoded, not
 // environment-gated the way web's "no config, run in a local-only demo
@@ -980,16 +1111,11 @@ function createStableDocs(mapDoc) {
 export function subscribeToExpenses(ledger, onData, onError) {
   const targetLedger = normalizeLedger(ledger);
   const q = query(expensesRef(), where('ledger', '==', targetLedger), orderBy('date', 'desc'));
-  const toEntries = createStableDocs((d) => ({
-    id: d.id,
-    ...d.data(),
-    createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? null,
-  }));
-  return onSnapshot(
-    q,
-    (snapshot) => onData(toEntries(snapshot)),
-    onError,
-  );
+  const toEntries = createStableDocs((d) => {
+    const { changedAt: _stamp, ...data } = d.data();
+    return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null };
+  });
+  return onSyncedSnapshot('expenses', q, (snapshot) => onData(toEntries(snapshot)), onError);
 }
 
 // Default lists are seeded at most once per list, ever: a flag doc records
@@ -2280,16 +2406,11 @@ export async function deleteCreditCardFromDb(cardId) {
 
 export function subscribeToCardTransactions(onData, onError) {
   const q = query(cardTransactionsRef(), orderBy('date', 'desc'));
-  const toTransactions = createStableDocs((d) => ({
-    id: d.id,
-    ...d.data(),
-    createdAt: d.data().createdAt?.toDate?.()?.toISOString() ?? null,
-  }));
-  return onSnapshot(
-    q,
-    (snapshot) => onData(toTransactions(snapshot)),
-    onError,
-  );
+  const toTransactions = createStableDocs((d) => {
+    const { changedAt: _stamp, ...data } = d.data();
+    return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null };
+  });
+  return onSyncedSnapshot('cardTransactions', q, (snapshot) => onData(toTransactions(snapshot)), onError);
 }
 
 export async function addCardTransaction(transaction) {
