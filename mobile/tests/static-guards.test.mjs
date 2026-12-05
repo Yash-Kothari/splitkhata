@@ -70,9 +70,10 @@ test('shared edition: deleting a group clears every collection the app can write
   const used = new Set([...src.matchAll(/\bcol\('([A-Za-z]+)'|\bdocAt\('([A-Za-z]+)'/g)].map((m) => m[1] || m[2]));
   const list = src.match(/const GROUP_COLLECTIONS = \[([^\]]+)\]/)[1];
   const cleared = new Set([...list.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]));
-  // `deletions` is only written by your own app (lib/deltaSync.js), never under a group.
-  assert.ok(src.includes('const DELTA_SYNC = !IS_SHARED_EDITION;'), 'the sync stamps must stay out of the shared edition');
-  assert.deepEqual([...used].filter((name) => !cleared.has(name) && name !== 'deletions'), [], 'add new collections to GROUP_COLLECTIONS');
+  assert.deepEqual([...used].filter((name) => !cleared.has(name)), [], 'add new collections to GROUP_COLLECTIONS');
+  // Deleting records leaves notes in `deletions` (lib/deltaSync.js), so that is cleared after them.
+  const order = [...cleared];
+  assert.ok(order.indexOf('deletions') > Math.max(order.indexOf('expenses'), order.indexOf('cardTransactions')), 'clear deletions after the records');
 });
 
 test('shared edition: defaults to the admin edition with every feature on', async () => {

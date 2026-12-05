@@ -133,9 +133,9 @@ from GitHub Actions secrets.
   It is unpaid until `paidAt` is set on that card transaction.
 - Writes use partial `updateDoc` so unrelated fields (for example `paidAt`, `pinned`)
   survive an edit. Never replace a whole document to change one field.
-- **Only changes are fetched** for `expenses` and `cardTransactions`, in the own app
-  (`lib/deltaSync.js`; the shared edition still listens to whole collections). The screens
-  read the copy saved on the device. It is topped up with records whose `changedAt` is newer
+- **Only changes are fetched** for `expenses` and `cardTransactions`, in both editions
+  (`lib/deltaSync.js`). In the shared app each group is tracked on its own, with its own
+  `deletions` under `groups/{groupId}`. The screens read the copy saved on the device. It is topped up with records whose `changedAt` is newer
   than the last one seen, loaded in full the first time and weekly, and loaded in full if
   its count differs from the database's.
   - Every write to these two goes through the wrappers in `lib/firebase.js` (`setDoc`,

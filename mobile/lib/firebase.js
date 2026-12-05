@@ -120,13 +120,16 @@ export function isReadOnly() {
 const refuseWrite = () => {
   return Promise.reject(Object.assign(new Error(`Read only: ${readOnlyReason}`), { code: 'read-only' }));
 };
-// --- Stamps for "fetch only what changed" (own app only, lib/deltaSync.js) -----------------------
+// --- Stamps for "fetch only what changed" (lib/deltaSync.js) -------------------------------------
 // Every write to a synced collection goes through the functions below, which stamp it `changedAt`; every delete also
 // leaves a note in `deletions`, so another device knows to drop its copy. A write that skipped these would not be seen
-// by other devices until their weekly full load.
-const DELTA_SYNC = !IS_SHARED_EDITION;
-const isSyncedDoc = (ref) => DELTA_SYNC && !!ref?.parent && !ref.parent.parent && SYNCED_COLLECTIONS.includes(ref.parent.id);
-const isSyncedCollection = (ref) => DELTA_SYNC && !!ref && !ref.parent && SYNCED_COLLECTIONS.includes(ref.id);
+// by other devices until their weekly full load. The collections are top-level in your own app and under
+// groups/{groupId} in the shared one, and each group has its own `deletions`.
+const SYNCED_PATH = new RegExp(`^(groups/[^/]+/)?(${SYNCED_COLLECTIONS.join('|')})$`);
+const isSyncedCollection = (ref) => SYNCED_PATH.test(ref?.path || '');
+const isSyncedDoc = (ref) => isSyncedCollection(ref?.parent);
+// The `deletions` list that sits beside a synced collection.
+const deletionsBeside = (ref) => (ref.parent ? collection(ref.parent, 'deletions') : collection(ref.firestore, 'deletions'));
 const stamped = (data) => ({ ...data, changedAt: serverTimestamp() });
 const setArgs = (ref, data, options) => {
   if (!isSyncedDoc(ref)) return options === undefined ? [ref, data] : [ref, data, options];
@@ -138,7 +141,16 @@ const updateArgs = (ref, rest) => {
   if (!isSyncedDoc(ref)) return [ref, ...rest];
   return rest.length === 1 ? [ref, stamped(rest[0])] : [ref, ...rest, 'changedAt', serverTimestamp()];
 };
-const deletionNote = (refs) => ({ items: refs.map((ref) => ({ coll: ref.parent.id, id: ref.id })), changedAt: serverTimestamp() });
+// One note for each place (each group) that records were deleted from.
+function noteDeletions(writer, refs) {
+  const byPlace = new Map();
+  refs.forEach((ref) => {
+    const beside = deletionsBeside(ref.parent);
+    if (!byPlace.has(beside.path)) byPlace.set(beside.path, { beside, items: [] });
+    byPlace.get(beside.path).items.push({ coll: ref.parent.id, id: ref.id });
+  });
+  byPlace.forEach(({ beside, items }) => writer.set(doc(beside), { items, changedAt: serverTimestamp() }));
+}
 
 const setDoc = (ref, data, options) => (readOnlyReason ? refuseWrite() : Reflect.apply(rawSetDoc, undefined, setArgs(ref, data, options)));
 const addDoc = (ref, data) => (readOnlyReason ? refuseWrite() : rawAddDoc(ref, isSyncedCollection(ref) ? stamped(data) : data));
@@ -168,7 +180,7 @@ const runTransaction = (db, update, options) => {
         },
       });
       const result = await update(wrapped);
-      if (deleted.length) tx.set(doc(col('deletions')), deletionNote(deleted));
+      noteDeletions(tx, deleted);
       return result;
     },
     options,
@@ -188,7 +200,7 @@ function writeBatch(db) {
     commit: () => {
       if (readOnlyReason) return refuseWrite();
       // One note for the whole batch, so deleting hundreds of records stays within a batch's size.
-      if (deleted.length) raw.set(doc(col('deletions')), deletionNote(deleted.splice(0)));
+      noteDeletions(raw, deleted.splice(0));
       return raw.commit();
     },
   });
@@ -321,41 +333,41 @@ const since = (ref, ms) => query(ref, where('changedAt', '>', Timestamp.fromMill
 const listenFor = (ref, next, error) =>
   onSnapshot(ref, heard, (snap) => next({ fromCache: snap.metadata.fromCache, size: snap.size, maxChanged: millis(snap.docs), snap }), error);
 
-const deltaSync = DELTA_SYNC
-  ? createDeltaSync({
-      storage: {
-        getItem: (key) => globalThis.localStorage?.getItem(key) ?? null,
-        setItem: (key, value) => globalThis.localStorage?.setItem(key, value),
-        removeItem: (key) => globalThis.localStorage?.removeItem(key),
-      },
-      io: {
-        listenAll: (name, next, error) => listenFor(col(name), next, error),
-        listenChanged: (name, ms, next, error) => listenFor(since(col(name), ms), next, error),
-        listenDeletions: (ms, next, error) =>
-          listenFor(since(col('deletions'), ms), ({ snap, ...rest }) => next({ ...rest, items: snap.docs.flatMap((d) => d.data().items || []) }), error),
-        // Asked for only if this device still holds it; the answer "gone" takes it out of the saved copy.
-        dropIfGone: async (name, id) => {
-          let saved;
-          try {
-            saved = await getDocFromCache(docAt(name, id));
-          } catch {
-            return;
-          }
-          if (saved.exists()) await getDocFromServer(docAt(name, id));
-        },
-        cachedCount: async (name) => (await getDocsFromCache(col(name))).size,
-        counts: async (name) => ({ server: (await getCountFromServer(col(name))).data().count, cached: (await getDocsFromCache(col(name))).size }),
-        settled: () => waitForPendingWrites(dbInstance),
-      },
-    })
-  : null;
-if (deltaSync) onAuthStateChanged(auth, (user) => !user && deltaSync.stop());
+// A synced collection is named by its full path: 'expenses', or 'groups/{groupId}/expenses'.
+const at = (path) => collection(dbInstance, path);
+const deltaSync = createDeltaSync({
+  storage: {
+    getItem: (key) => globalThis.localStorage?.getItem(key) ?? null,
+    setItem: (key, value) => globalThis.localStorage?.setItem(key, value),
+    removeItem: (key) => globalThis.localStorage?.removeItem(key),
+    keys: () => Object.keys(globalThis.localStorage || {}),
+  },
+  io: {
+    listenAll: (path, next, error) => listenFor(at(path), next, error),
+    listenChanged: (path, ms, next, error) => listenFor(since(at(path), ms), next, error),
+    listenDeletions: (path, ms, next, error) =>
+      listenFor(since(deletionsBeside(at(path)), ms), ({ snap, ...rest }) => next({ ...rest, items: snap.docs.flatMap((d) => d.data().items || []) }), error),
+    // Asked for only if this device still holds it; the answer "gone" takes it out of the saved copy.
+    dropIfGone: async (path, id) => {
+      let saved;
+      try {
+        saved = await getDocFromCache(doc(at(path), id));
+      } catch {
+        return;
+      }
+      if (saved.exists()) await getDocFromServer(doc(at(path), id));
+    },
+    cachedCount: async (path) => (await getDocsFromCache(at(path))).size,
+    counts: async (path) => ({ server: (await getCountFromServer(at(path))).data().count, cached: (await getDocsFromCache(at(path))).size }),
+    settled: () => waitForPendingWrites(dbInstance),
+  },
+});
+onAuthStateChanged(auth, (user) => !user && deltaSync.stop());
 
 // A live view of a synced collection, read from the saved copy once that copy is current enough to show.
-function onSyncedSnapshot(name, view, next, onError) {
-  if (!deltaSync) return onSnapshot(view, next, onError);
+function onSyncedSnapshot(ref, view, next, onError) {
   let stopView = null;
-  const leave = deltaSync.subscribe(name, {
+  const leave = deltaSync.subscribe(ref.path, {
     ready: () => {
       if (!stopView) stopView = onSnapshot(view, { source: 'cache' }, next, onError);
     },
@@ -368,9 +380,8 @@ function onSyncedSnapshot(name, view, next, onError) {
 }
 
 // Settings > Data & Backup: forget what has been fetched, so the next load reads everything again.
-export const CAN_RELOAD_ALL_DATA = DELTA_SYNC;
 export function reloadAllData() {
-  deltaSync?.forget();
+  deltaSync.forget();
   globalThis.location?.reload();
 }
 
@@ -679,6 +690,8 @@ export async function removeGroupMember(email) {
 const GROUP_COLLECTIONS = [
   'expenses', 'categories', 'settings', 'trips', 'cashMovements', 'paymentMethods', 'guests', 'currencies',
   'creditCards', 'cardTransactions', 'cardBillingCycles', 'cardStatementSummaries', 'portfolio', 'members',
+  // Last: clearing the records above leaves notes here.
+  'deletions',
 ];
 
 // The owner deletes a group and all of its data, for everyone. Safe to run again if it is interrupted.
@@ -1015,8 +1028,13 @@ export async function removeDevice(email, deviceId) {
 // Read-only listeners on a specific group (not necessarily the open one) - the Personal tab adds up
 // balances across every group you are in.
 export function subscribeToGroupExpenses(groupId, onData, onError) {
-  const q = query(col('expenses', groupId), where('ledger', '==', 'household'), orderBy('date', 'desc'));
-  return onSnapshot(q, (snapshot) => onData(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  const ref = col('expenses', groupId);
+  const q = query(ref, where('ledger', '==', 'household'), orderBy('date', 'desc'));
+  const toEntry = (d) => {
+    const { changedAt: _stamp, ...data } = d.data();
+    return { id: d.id, ...data };
+  };
+  return onSyncedSnapshot(ref, q, (snapshot) => onData(snapshot.docs.map(toEntry)), onError);
 }
 // Same order as the open group's own list (subscribeToMembers): who is matched with whom depends on it.
 export function subscribeToGroupMembers(groupId, onData, onError) {
@@ -1115,7 +1133,7 @@ export function subscribeToExpenses(ledger, onData, onError) {
     const { changedAt: _stamp, ...data } = d.data();
     return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null };
   });
-  return onSyncedSnapshot('expenses', q, (snapshot) => onData(toEntries(snapshot)), onError);
+  return onSyncedSnapshot(expensesRef(), q, (snapshot) => onData(toEntries(snapshot)), onError);
 }
 
 // Default lists are seeded at most once per list, ever: a flag doc records
@@ -2410,7 +2428,7 @@ export function subscribeToCardTransactions(onData, onError) {
     const { changedAt: _stamp, ...data } = d.data();
     return { id: d.id, ...data, createdAt: data.createdAt?.toDate?.()?.toISOString() ?? null };
   });
-  return onSyncedSnapshot('cardTransactions', q, (snapshot) => onData(toTransactions(snapshot)), onError);
+  return onSyncedSnapshot(cardTransactionsRef(), q, (snapshot) => onData(toTransactions(snapshot)), onError);
 }
 
 export async function addCardTransaction(transaction) {

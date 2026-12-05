@@ -22,11 +22,11 @@ function rig({ state = null, cached = 0, counts = [{ server: 0, cached: 0 }] } =
     wait: async () => {},
     later: () => 0,
     warn: (m) => log.warnings.push(m),
-    storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
+    storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), keys: () => [...store.keys()] },
     io: {
       listenAll: listen(log.all, () => ({})),
       listenChanged: listen(log.changed, (a) => ({ since: a[1] })),
-      listenDeletions: listen(log.deletions, (a) => ({ since: a[0] })),
+      listenDeletions: listen(log.deletions, (a) => ({ path: a[0], since: a[1] })),
       dropIfGone: async (coll, id) => log.dropped.push(`${coll}/${id}`),
       cachedCount: async () => cached,
       counts: async () => counts[Math.min(countIndex++, counts.length - 1)],
@@ -137,4 +137,41 @@ test('reload all forgets what was fetched', async () => {
   const r = rig({ state: fresh, cached: 100 });
   r.sync.forget();
   assert.equal(r.saved(), null);
+});
+
+test('each group is tracked on its own, and takes only its own deletions', async () => {
+  const { sync, log, store } = rig({ cached: 100 });
+  const g1 = 'groups/g1/expenses';
+  store.set(storageKey(g1), JSON.stringify(fresh));
+  sync.subscribe(g1, { ready: () => {} });
+  sync.subscribe('groups/g2/expenses', { ready: () => {} });
+  await tick();
+  assert.equal(log.changed.length, 1, 'only the group with a saved copy is topped up');
+  assert.equal(log.all.length, 1, 'the other loads in full');
+  assert.equal(log.deletions[0].path, g1);
+  log.deletions[0].next({ fromCache: false, maxChanged: NOW, items: [{ coll: 'expenses', id: 'a' }, { coll: 'cardTransactions', id: 'b' }] });
+  await tick();
+  assert.deepEqual(log.dropped, [`${g1}/a`]);
+});
+
+test('Reload All Data forgets every collection and group, and nothing else', () => {
+  const { sync, store } = rig();
+  store.set(storageKey('expenses'), '{}');
+  store.set(storageKey('groups/g9/expenses'), '{}');
+  store.set('splitkhata_theme', 'dark');
+  sync.forget();
+  assert.deepEqual([...store.keys()], ['splitkhata_theme']);
+});
+
+test('after an error, subscribing again waits for a fresh top-up', async () => {
+  const { log, seen, subscribe } = rig({ state: fresh, cached: 100 });
+  subscribe();
+  await tick();
+  assert.equal(seen.ready, 1);
+  log.changed[0].error(new Error('permission-denied'));
+  assert.equal(seen.errors.length, 1);
+  subscribe();
+  assert.equal(seen.ready, 1, 'not told it is ready before anything was asked for');
+  await tick();
+  assert.equal(log.changed.length, 2);
 });

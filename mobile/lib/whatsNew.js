@@ -7,6 +7,13 @@ import { compareVersions } from './utils.js';
 //   { version: '3.51.0', points: ['Groups can now be archived.'] },
 /** @type {{ version: string, points: string[] }[]} */
 export const RELEASE_NOTES = [
+  {
+    version: '3.61.0',
+    points: [
+      'The app now fetches only what has changed, so opening it uses less data.',
+      'If something looks missing or out of date, use Settings > Data & Backup > Reload All Data.',
+    ],
+  },
   { version: '3.57.0', points: ['Point at a chart, or slide your finger along it, to see the figures for any month or category.'] },
 ];
 

@@ -1,4 +1,5 @@
-// "Fetch only what changed" for the collections that grow without end (own app only, see lib/firebase.js).
+// "Fetch only what changed" for the collections that grow without end (see lib/firebase.js). A collection is named by its
+// path: 'expenses' in your own app, 'groups/{groupId}/expenses' in the shared one, so each group is tracked on its own.
 // The screens read the copy saved on the device (free); this keeps that copy current:
 //   1. a full load the first time, and again every week;
 //   2. otherwise, only records stamped `changedAt` since the last one seen, plus a short list of what was deleted;
@@ -14,7 +15,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const GIVE_UP_WAITING_MS = 5000;
 export const RECOUNT_AFTER_MS = 3000;
 
-export const storageKey = (coll) => `splitkhata_sync_${coll}`;
+const KEY_PREFIX = 'splitkhata_sync_';
+export const storageKey = (coll) => `${KEY_PREFIX}${coll}`;
+const lastPart = (path) => path.split('/').pop();
 
 // Whether the saved copy can be shown and topped up, or must be loaded again. `cached` is how many records the device holds:
 // far fewer than last time means the browser threw the copy away.
@@ -60,6 +63,8 @@ export function createDeltaSync({ io, storage, now = Date.now, wait = (ms) => ne
 
   const fail = (feed, err) => {
     teardown(feed);
+    // Subscribing again starts afresh, so someone let back into a group is not shown a copy that was never topped up.
+    feed.ready = false;
     feed.subscribers.forEach((s) => s.error?.(err));
   };
 
@@ -147,11 +152,12 @@ export function createDeltaSync({ io, storage, now = Date.now, wait = (ms) => ne
     );
     add(
       io.listenDeletions(
+        coll,
         Math.max(0, state.deletedSince - OVERLAP_MS),
         async (snap) => {
           if (!live() || snap.fromCache) return;
           try {
-            await Promise.all(snap.items.filter((i) => i.coll === coll).map((i) => io.dropIfGone(coll, i.id)));
+            await Promise.all(snap.items.filter((i) => i.coll === lastPart(coll)).map((i) => io.dropIfGone(coll, i.id)));
           } catch {
             return; // not advanced, so these are looked at again next time
           }
@@ -202,7 +208,7 @@ export function createDeltaSync({ io, storage, now = Date.now, wait = (ms) => ne
     },
     // The next visit loads everything again.
     forget() {
-      SYNCED_COLLECTIONS.forEach((coll) => storage.removeItem(storageKey(coll)));
+      storage.keys().filter((key) => key.startsWith(KEY_PREFIX)).forEach((key) => storage.removeItem(key));
     },
   };
 }

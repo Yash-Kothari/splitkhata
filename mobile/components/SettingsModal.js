@@ -59,7 +59,6 @@ import {
   deletePaymentMethodFromDb,
   subscribeToGuests,
   getPortfolioDocs,
-  CAN_RELOAD_ALL_DATA,
   reloadAllData,
 } from '../lib/firebase';
 import {
@@ -2295,22 +2294,20 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                     : 'Your entries, categories, currencies, and members are only saved on this device. Ask whoever set up the app to help connect it to shared cloud storage so everyone sees the same data.'}
                 </Text>
               </View>
-              {CAN_RELOAD_ALL_DATA ? (
-                <View className="p-4 rounded-xl border border-ink/15 bg-paper gap-2.5 mt-3">
-                  <Text className="font-body-semibold text-sm text-ink">Reload All Data</Text>
-                  <Text className="font-body text-xs text-muted-text">
-                    Only changes are fetched as you go, and everything once a week. If a figure looks wrong or an edit from another device is missing,
-                    load every entry and card transaction again now.
-                  </Text>
-                  <Pressable
-                    onPress={reloadAllData}
-                    accessibilityRole="button"
-                    className="self-start min-h-10 px-3.5 rounded-lg border border-ledger-green/40 bg-ledger-green/10 items-center justify-center"
-                  >
-                    <Text className="font-body-semibold text-xs text-ledger-green">Reload All Data</Text>
-                  </Pressable>
-                </View>
-              ) : null}
+              <View className="p-4 rounded-xl border border-ink/15 bg-paper gap-2.5 mt-3">
+                <Text className="font-body-semibold text-sm text-ink">Reload All Data</Text>
+                <Text className="font-body text-xs text-muted-text">
+                  Only changes are fetched as you go, and everything once a week. If a figure looks wrong or an edit from another device is missing,
+                  load every {FEATURES.cards ? 'entry and card transaction' : 'entry'} again now.
+                </Text>
+                <Pressable
+                  onPress={reloadAllData}
+                  accessibilityRole="button"
+                  className="self-start min-h-10 px-3.5 rounded-lg border border-ledger-green/40 bg-ledger-green/10 items-center justify-center"
+                >
+                  <Text className="font-body-semibold text-xs text-ledger-green">Reload All Data</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 

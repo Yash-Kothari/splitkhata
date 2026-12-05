@@ -45,6 +45,13 @@ fails if that changes.
   first opened; members then change it in Settings. Editing the defaults never changes a group that already has them.
 - A person can be added **before they have signed in**: adding their email gives them the group the moment they do.
 
+## Only changes are fetched
+Each group's entries are kept on the device and topped up with what changed (see
+`PROJECT_RULES.md` section 4), both in the open group and on the Personal tab. Deleting
+entries leaves a note under the group's `deletions`, which any member may write; deleting
+the group clears it. Someone removed and added back while their app stays open may need to
+reopen it if the app did not notice the change.
+
 ## How balances add up across groups
 
 Each group counts on the Personal tab exactly as its own screen lists it: `computePersonalBalances`
