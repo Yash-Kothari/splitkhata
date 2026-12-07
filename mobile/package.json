@@ -8,7 +8,7 @@
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.2",
-    "@expo/metro-runtime": "~58.0.17",
+    "@expo/metro-runtime": "~58.0.18",
     "@react-native-community/netinfo": "^12.0.1",
     "@sentry/react-native": "^8.37.0",
     "expo": "~58.0.26",
@@ -17,7 +17,7 @@
     "expo-font": "~58.0.8",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.13",
-    "expo-router": "~58.0.33",
+    "expo-router": "~58.0.34",
     "expo-status-bar": "~58.0.3",
     "firebase": "^12.19.0",
     "nativewind": "^4.2.7",
@@ -46,7 +46,7 @@
     "seed:emulator": "node scripts/seed-emulator.mjs"
   },
   "devDependencies": {
-    "babel-preset-expo": "~58.0.27",
+    "babel-preset-expo": "~58.0.28",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "typescript": "^6.0.3"
