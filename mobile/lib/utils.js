@@ -3194,10 +3194,11 @@ export function computeSbiCycleReward(params, transactions) {
 // the cap then follows calendar months across cycles via `ctx`, shared by
 // computeCardRewardLedger like computeDinersCycleReward's - but a saved card
 // is always resolved to 'statement_cycle' (see resolveCardParams).)
-export const HSBC_LIVE_NO_INTL_BASE_FROM = '2026-07-26';
-// A line carrying foreign-card fees (lib/forex.js) is an international spend, which has earned no 1.5% from that
-// day. HSBC's notice names only the 1.5%, so the 10% tier is left as it is.
-const earnsNoLiveBase = (t) => Boolean(t.forex) && !t.isBonusEligible && t.date >= HSBC_LIVE_NO_INTL_BASE_FROM;
+export const HSBC_LIVE_NO_INTL_FROM = '2026-07-26';
+// A line carrying foreign-card fees (lib/forex.js) is an international spend, which earns nothing from that day.
+// HSBC's notice names only the 1.5%, but the 10 Dec 2026 statement paid nothing on the 10% categories either:
+// the ₹1,183 it credited is the Indian spends alone.
+const earnsNoLiveCashback = (t) => Boolean(t.forex) && t.date >= HSBC_LIVE_NO_INTL_FROM;
 
 export function computeHsbcCycleReward(params, transactions, ctx) {
   const scope = params.bonusCapScope || 'calendar_month';
@@ -3210,7 +3211,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     let eligibleAll = 0;
     let baseAll = 0;
     for (const t of transactions) {
-      if (t.channel === 'excluded' || earnsNoLiveBase(t)) continue;
+      if (t.channel === 'excluded' || earnsNoLiveCashback(t)) continue;
       if (t.isBonusEligible) eligibleAll += t.amount;
       else baseAll += t.amount;
     }
@@ -3226,8 +3227,8 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     for (const { t } of byDate) {
       if (t.channel === 'excluded') {
         detailById.set(t.id, { kind: 'excluded', amount: t.amount });
-      } else if (earnsNoLiveBase(t)) {
-        detailById.set(t.id, { kind: 'international', amount: t.amount, rate: params.baseRate });
+      } else if (earnsNoLiveCashback(t)) {
+        detailById.set(t.id, { kind: 'international', amount: t.amount });
       } else if (t.isBonusEligible) {
         const raw = (t.amount * params.bonusRate) / 100;
         const counted = raw < 0
@@ -3241,7 +3242,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     }
     const perTransaction = transactions.map((t) => ({
       id: t.id,
-      estimated: t.channel === 'excluded' || earnsNoLiveBase(t) ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
+      estimated: t.channel === 'excluded' || earnsNoLiveCashback(t) ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
       detail: detailById.get(t.id),
     }));
     const statement = { eligibleSum: eligibleAll, baseSum: baseAll, bonusRaw, bonusEarned, baseEarned, cap: params.bonusMonthlyCap ?? null, bonusRate: params.bonusRate, baseRate: params.baseRate };
@@ -3250,7 +3251,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
 
   const byMonth = {};
   for (const t of transactions) {
-    if (t.channel === 'excluded' || earnsNoLiveBase(t)) continue;
+    if (t.channel === 'excluded' || earnsNoLiveCashback(t)) continue;
     const monthKey = getMonthKey(t.date);
     if (!byMonth[monthKey]) byMonth[monthKey] = { eligible: 0, base: 0 };
     if (t.isBonusEligible) byMonth[monthKey].eligible += t.amount;
@@ -3286,7 +3287,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     id: t.id,
     // Estimate only - HSBC settles on the monthly aggregate, not per
     // transaction, so this is illustrative, not what actually gets paid.
-    estimated: t.channel === 'excluded' || earnsNoLiveBase(t) ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
+    estimated: t.channel === 'excluded' || earnsNoLiveCashback(t) ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
   }));
 
   return { totalReward: bonusEarned + baseEarned, bonusEarned, baseEarned, eligibleSum, baseSum, perTransaction, unit: 'inr' };
@@ -4383,7 +4384,7 @@ export function describeRewardCalculation(perTxn, unit = 'points', statement = n
       break;
     }
     case 'international':
-      lines.push(`International spend: HSBC has paid no ${d.rate}% on these since 26 July 2026.`);
+      lines.push('International spend: HSBC pays no cashback on these (from 26 July 2026).');
       break;
     case 'base':
       lines.push(`Everything else earns ${d.rate}%: ${d.rate}% of ${money(d.amount)} = ${money(round2(d.raw))}, no limit.`);

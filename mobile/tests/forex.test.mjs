@@ -36,7 +36,7 @@ test('custom amounts typed against the purchase share the fees in proportion', (
   assert.deepEqual(customShareAmounts(10236, { Asha: 6000, Bela: 4000 }, ['Asha', 'Bela']), { Asha: 6141.6, Bela: 4094.4 });
 });
 
-test('Live+ pays no 1.5% on an international spend from 26 July 2026, and still pays the 10% tier', () => {
+test('Live+ pays no cashback on an international spend from 26 July 2026, in either tier', () => {
   const params = { ...CARD_STRATEGY_DEFAULTS.hsbc_tiered_cashback_aggregate, bonusCapScope: 'statement_cycle' };
   const forex = { pct: 1.99, markup: 199, gst: 35.82 };
   const lines = [
@@ -47,9 +47,10 @@ test('Live+ pays no 1.5% on an international spend from 26 July 2026, and still 
   ];
   const result = computeHsbcCycleReward(params, lines);
   assert.equal(result.baseEarned, 180);
-  assert.equal(result.bonusEarned, 100);
-  assert.deepEqual(result.perTransaction.map((p) => p.estimated), [150, 0, 30, 100]);
+  assert.equal(result.bonusEarned, 0);
+  assert.deepEqual(result.perTransaction.map((p) => p.estimated), [150, 0, 30, 0]);
   assert.equal(result.perTransaction[1].detail.kind, 'international');
+  assert.equal(result.perTransaction[3].detail.kind, 'international');
   assert.equal(computeHsbcCycleReward({ ...params, bonusCapScope: 'calendar_month' }, lines).baseEarned, 180);
 });
 
