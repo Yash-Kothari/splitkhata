@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forexFees, markupPctOn, withMarkupRate, chargedOf, feesOf } from '../lib/forex.js';
+import { forexFees, markupPctOn, withMarkupRate, chargedOf, feesOf, savedFeeDrafts } from '../lib/forex.js';
 import { computeCardRewardLedger, computeHsbcCycleReward, customShareAmounts, CARD_STRATEGY_DEFAULTS, rankCardsForEntry } from '../lib/utils.js';
 
 test('markup and 18% GST on it come on top of the purchase, and a typed statement figure wins', () => {
@@ -8,6 +8,15 @@ test('markup and 18% GST on it come on top of the purchase, and a typed statemen
   assert.deepEqual(forexFees(999.99, 3.5), { markup: 35, gst: 6.3, total: 1041.29 });
   assert.deepEqual(forexFees(10000, 2, { markup: 201 }), { markup: 201, gst: 36.18, total: 10237.18 });
   assert.deepEqual(forexFees(10000, 2, { gst: 36.2 }), { markup: 200, gst: 36.2, total: 10236.2 });
+});
+
+test('editing a saved entry keeps the markup a refund gave back', () => {
+  // The bank returned the 1.99% markup on a refund, but not the GST.
+  assert.deepEqual(savedFeeDrafts({ base: -407.94, pct: 1.99, markup: -8.12, gst: 0 }), { markup: '8.12', gst: '0' });
+  assert.deepEqual(savedFeeDrafts({ base: -407.94, pct: 1.99, markup: 0, gst: 0 }), { markup: null, gst: null });
+  assert.deepEqual(savedFeeDrafts({ base: 10000, pct: 2, markup: 200, gst: 36 }), { markup: null, gst: null });
+  assert.deepEqual(savedFeeDrafts({ base: 10000, pct: 2, markup: 201, gst: 36.18 }), { markup: '201', gst: null });
+  assert.deepEqual(savedFeeDrafts(undefined), { markup: null, gst: null });
 });
 
 test('a card uses the markup in force on the entry date', () => {

@@ -23,7 +23,7 @@ import {
   todayISO,
 } from './utils';
 import { formatCashBreakdown, priceCashPurchase } from './tripCash';
-import { forexFees, markupPctOn } from './forex';
+import { forexFees, markupPctOn, savedFeeDrafts } from './forex';
 import { FEATURES, IS_SHARED_EDITION } from './edition';
 
 // The state and rules shared by Add Entry and Edit Entry, so the two forms
@@ -264,15 +264,7 @@ export function useEntryForm({
   const international = canBeInternational && (intlChoice ?? foreignCurrency);
   const [pctDraft, setForexPct] = useState(entry?.forex?.pct != null ? String(entry.forex.pct) : null);
   // Typed figures are kept only where they differ from the worked-out ones.
-  const [savedFees] = useState(() => {
-    if (!entry?.forex) return { markup: null, gst: null };
-    const { base, pct, markup, gst } = entry.forex;
-    const auto = forexFees(base, pct);
-    return {
-      markup: auto.markup === markup ? null : String(Math.abs(markup)),
-      gst: forexFees(base, pct, { markup }).gst === gst ? null : String(Math.abs(gst)),
-    };
-  });
+  const [savedFees] = useState(() => savedFeeDrafts(entry?.forex));
   const [markupDraft, setForexMarkup] = useState(savedFees.markup);
   const [gstDraft, setForexGst] = useState(savedFees.gst);
   const cardPct = markupPctOn(selectedCard?.forexMarkupHistory, date);

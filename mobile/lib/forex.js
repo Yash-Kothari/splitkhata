@@ -28,6 +28,19 @@ export function forexFees(base, pct, { markup = null, gst = null } = {}) {
   return { markup: fee, gst: tax, total: round2(Number(base) + fee + tax) };
 }
 
+// What the Markup ₹ and GST ₹ boxes hold when a saved entry is edited: a figure only where it differs from what
+// the form would work out by itself (null = work it out). A refund works out to no markup, so any it gave back
+// is kept as typed.
+export function savedFeeDrafts(forex) {
+  if (!forex) return { markup: null, gst: null };
+  const { base, pct, markup, gst } = forex;
+  const autoMarkup = base < 0 ? 0 : forexFees(base, pct).markup;
+  return {
+    markup: autoMarkup === markup ? null : String(Math.abs(markup)),
+    gst: forexFees(base, pct, { markup }).gst === gst ? null : String(Math.abs(gst)),
+  };
+}
+
 // The fees a card line or entry carries, and what a card line actually puts on the bill.
 export const feesOf = (record) => round2((Number(record?.forex?.markup) || 0) + (Number(record?.forex?.gst) || 0));
 export const chargedOf = (txn) => (feesOf(txn) ? round2(Number(txn.amount) + feesOf(txn)) : txn.amount);
