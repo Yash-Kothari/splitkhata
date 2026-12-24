@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runTripCash, priceCashPurchase, priceCashExchange, applyCashFunding, carryOverOptions, startingCashReplaced, parseRateInput, formatRate, formatCashBreakdown } from '../lib/tripCash.js';
-import { computeTripTotalSpend, computeSettlements, computeMemberTotals, excludeCashSpend, computeTripCashByCurrency, groupByCategory } from '../lib/utils.js';
+import { computeTripTotalSpend, computeSettlements, computeMemberTotals, excludeCashSpend, computeTripCashByCurrency, groupByCategory, householdShareEntries } from '../lib/utils.js';
 
 // Made-up trip: Asha takes 600 USD bought at 91 along; the trip's main currency is VND.
 const MEMBERS = ['Asha', 'Bela', 'Chet'];
@@ -236,4 +236,23 @@ test('rates take more decimals than amounts', () => {
   for (const bad of ['', '0', '-1', 'abc', '1.2.3']) assert.equal(parseRateInput(bad), null, bad);
   assert.equal(formatRate(91), '91');
   assert.equal(formatRate(7280 / 2000000), '0.00364');
+});
+
+test('with guests along, the household breakdown counts only the household\'s shares', () => {
+  const household = ['Asha', 'Bela'];
+  const base = { ledger: 'travel', category: 'Food', date: '2030-02-02', split: true, splitType: 'shared' };
+  const entries = [
+    { ...base, id: 'all', amount: 900, payer: 'Chet' }, // three ways: 600 ours
+    { ...base, id: 'ours', amount: 100, payer: 'Asha', splitAmong: ['Asha', 'Bela'] },
+    { ...base, id: 'guest-only', amount: 50, payer: 'Asha', split: false, splitType: null, category: 'Misc' }, // Asha's own
+    { ...base, id: 'for-guest', amount: 70, payer: 'Asha', splitType: 'owed', owedBy: 'Chet' },
+    { ...base, id: 'guests-own', amount: 40, payer: 'Chet', split: false, splitType: null },
+    { ...base, id: 'paid-back', amount: 300, payer: 'Asha', owedBy: 'Chet', splitType: 'settlement' },
+  ];
+  const ours = householdShareEntries(entries, household, ['Chet']);
+  assert.deepEqual(ours.map((e) => [e.id, e.amount, e.fullAmount]), [['all', 600, 900], ['ours', 100, undefined], ['guest-only', 50, undefined]]);
+  assert.deepEqual(groupByCategory(ours, null, 'travel'), [{ category: 'Food', amount: 700 }, { category: 'Misc', amount: 50 }]);
+  const totals = computeMemberTotals(entries, [...household, 'Chet']);
+  assert.equal(ours.reduce((sum, e) => sum + e.amount, 0), totals.Asha + totals.Bela);
+  assert.equal(householdShareEntries(entries, household, []), entries, 'a trip with no guests is untouched');
 });

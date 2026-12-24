@@ -15,6 +15,7 @@ import { useColorScheme } from 'nativewind';
 import PickerField from './PickerField';
 import DateField from './DateField';
 import CustomSplitEditor from './CustomSplitEditor';
+import CardMarkupRates from './CardMarkupRates';
 import {
   subscribeToExpenses,
   subscribeToCategories,
@@ -2121,6 +2122,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
 
                       {editingRulesCardId === card.id && (
                         <View className="rounded-lg border border-ink/10 bg-paper px-3 py-3 mt-2.5">
+                          <CardMarkupRates key={card.id} card={card} />
                           <Text className={sectionLabel}>Rule History (oldest to newest)</Text>
                           {[...(card.strategyParamsHistory || [])].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).map((version) => (
                             <View key={version.effectiveFrom} className="rounded-lg border border-ink/10 bg-paper-card px-2.5 py-2 mb-1.5">

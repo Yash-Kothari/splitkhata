@@ -71,6 +71,9 @@ export default function EditEntryRow({
   // all, so ticking it here removes the existing one. Best-effort like Add
   // Entry's link - a failure keeps the previous link instead of blocking the
   // entry save.
+  // The fees that go on the card line beside the purchase.
+  const cardForex = () => (f.fees ? { pct: f.forexFields().forex?.pct ?? null, markup: f.fees.markup, gst: f.fees.gst } : null);
+
   function planCardLink(parsedAmount) {
     const oldTxnId = entry.cardTransactionId || null;
     const trackedCardId = (id) => (id && !isStatementOnlyCard(creditCards.find((c) => c.id === id)) ? id : null);
@@ -88,6 +91,7 @@ export default function EditEntryRow({
       }
       if (!redeeming && !wasRedemption && oldTxnId && newCardId && oldCardId === newCardId) {
         const updates = { amount: parsedAmount, date, description: note.trim() || category };
+        if (f.fees || entry.forex) updates.forex = cardForex();
         // Points spent alongside the money move with the entry (cleared when the field is emptied).
         if (f.canRedeem) updates.pointsRedeemed = f.cardRedeemed;
         // Re-infer the card transaction's reward fields only when this edit
@@ -118,6 +122,7 @@ export default function EditEntryRow({
               date,
               description: note.trim() || category,
               linkedEntryId: entry.id,
+              ...(f.fees ? { forex: cardForex() } : {}),
               ...inferCardRewardFields(newCard, category, resolveStrategyParamsForDate(newCard?.strategyParamsHistory, date), f.effectiveTravelMultiplier, { bookings: !isTravel }),
               ...(f.cardRedeemed ? { pointsRedeemed: f.cardRedeemed } : {}),
             };
@@ -172,7 +177,8 @@ export default function EditEntryRow({
         // The card side is planned here and written in the same commit as the
         // entry (one server round trip, atomic), not before it.
         const cardChange = planCardLink(parsed);
-        await updateExpenseWithCard(entry.id, {
+        const { forex, ...charged } = f.forexFields(splitType === 'custom' ? parseCustomShares(customShares) : null);
+        const updates = {
           amount: parsed,
           payer,
           category,
@@ -196,7 +202,9 @@ export default function EditEntryRow({
           // Withdrawals are only created from Trip Settings; editing one keeps
           // it, and a stale flag on a cash-paid entry is dropped here.
           isWithdrawal: isTravel && isWithdrawalEntry(entry),
-        }, cardChange);
+        };
+        if (forex || entry.forex) Object.assign(updates, charged, { forex });
+        await updateExpenseWithCard(entry.id, updates, cardChange);
       }
     };
     // Wait for the server's acknowledgement only briefly (see settleOrHandOff):

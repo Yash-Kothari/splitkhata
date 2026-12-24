@@ -32,18 +32,24 @@ export function limitResetText(now = new Date()) {
 const limitMessage = () =>
   `Today’s free database limit is used up. What is already on this device still shows; some updates wait until about ${limitResetText()}.`;
 
+// What the database says when it turns a request away, usually one cause behind many failures at once: a browser that
+// could not pass the app check, or a sign-in gone stale. A reload has cleared it in practice.
+const REFUSED_MESSAGE =
+  'The database turned this browser away, so some things may not have loaded or saved. Reload to fix it. If it comes back, sign out and in again, or turn off any VPN or content blocker.';
+
 export function reportError(err, context) {
   const detail = err?.message || String(err);
   // Not something broken, and every failure it causes has the one explanation: one calm line, whatever was being done.
   const limit = err?.code === 'resource-exhausted';
-  currentMessage = limit ? limitMessage() : context ? `${context}: ${detail}` : detail;
+  const refused = err?.code === 'permission-denied';
+  currentMessage = limit ? limitMessage() : refused ? REFUSED_MESSAGE : context ? `${context}: ${detail}` : detail;
   console.warn(context ? `${context}: ${detail}` : detail, err);
   captureException(err, context);
   const [latest] = history;
   if (latest && latest.message === currentMessage) {
     history = [{ ...latest, count: latest.count + 1, at: Date.now() }, ...history.slice(1)];
   } else {
-    history = [{ message: currentMessage, count: 1, at: Date.now(), limit }, ...history].slice(0, HISTORY_LIMIT);
+    history = [{ message: currentMessage, count: 1, at: Date.now(), limit, refused }, ...history].slice(0, HISTORY_LIMIT);
   }
   notifyListeners();
 }
@@ -54,7 +60,7 @@ export function clearReportedError() {
   notifyListeners();
 }
 
-// listener(latestMessage, history) - history is [{ message, count, at, limit }], newest first.
+// listener(latestMessage, history) - history is [{ message, count, at, limit, refused }], newest first.
 export function subscribeToReportedErrors(listener) {
   listeners.push(listener);
   listener(currentMessage, history);

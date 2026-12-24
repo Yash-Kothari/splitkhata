@@ -20,7 +20,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useJump } from '../../lib/JumpContext';
 import { useUndoDelete } from '../../lib/useUndoDelete';
 import { usePaymentInstruments } from '../../lib/usePaymentInstruments';
-import { DEFAULT_PERSONS, DEFAULT_TRAVEL_CATEGORIES, normalizeLedger, formatCurrency, memberForUser, pickDefaultTrip, computeTripCashByCurrency, getTripCurrencies } from '../../lib/utils';
+import { DEFAULT_PERSONS, DEFAULT_TRAVEL_CATEGORIES, normalizeLedger, formatCurrency, memberForUser, pickDefaultTrip, computeTripCashByCurrency, getTripCurrencies, householdShareEntries } from '../../lib/utils';
 import { applyCashFunding, belongsToTrip } from '../../lib/tripCash';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -148,6 +148,10 @@ function TravelScreen() {
     [members, selectedTripObj],
   );
 
+  // With guests along, the category breakdown and budgets count only the household's own shares.
+  const tripGuests = selectedTripObj?.guests;
+  const ownShareEntries = useMemo(() => householdShareEntries(tripEntries, members, tripGuests), [tripEntries, members, tripGuests]);
+
   const tripRollup = selectedTripObj?.rolledUpEntryId
     ? {
         entryId: selectedTripObj.rolledUpEntryId,
@@ -179,7 +183,8 @@ function TravelScreen() {
   const wide = width >= 1024;
   const categoryChart = selectedTripObj && (
     <CategoryChart
-      entries={tripEntries}
+      entries={ownShareEntries}
+      shareOf={tripGuests?.length ? members : null}
       selectedMonth={null}
       onMonthChange={() => {}}
       availableMonths={[]}
@@ -190,7 +195,7 @@ function TravelScreen() {
   );
 
   const budgetAlerts = selectedTripObj && (
-    <BudgetAlerts entries={tripEntries} ledger="travel" month={null} budgets={selectedTripObj.categoryBudgets || {}} />
+    <BudgetAlerts entries={ownShareEntries} ledger="travel" month={null} budgets={selectedTripObj.categoryBudgets || {}} />
   );
   const paymentChart = selectedTripObj && <PaymentMethodChart entries={tripEntries} ledger="travel" collapsible={!wide} />;
 

@@ -56,6 +56,38 @@ function CheckRow({ checked, onPress, children }) {
   );
 }
 
+// The markup and GST worked out under a foreign card payment, each replaceable with the statement's own figure.
+function ForexFees({ f, members }) {
+  const people = f.splitType === 'shared' ? (members.length > 2 ? f.splitAmong.length : members.length) : 0;
+  const box = (title, value, onChange, placeholder) => (
+    <View className="flex-1 min-w-0">
+      <Text className={labelClass}>{title}</Text>
+      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={placeholder} accessibilityLabel={title} className={monoInputClass} />
+    </View>
+  );
+  return (
+    <View className="mt-2 rounded-xl border border-ink/10 bg-paper/60 px-3.5 py-3">
+      <View className="flex-row" style={{ gap: 8 }}>
+        {box('Markup %', f.forexPct, f.setForexPct, '0')}
+        {box('Markup ₹', f.forexMarkup ?? String(Math.abs(f.fees.markup)), f.setForexMarkup, '0')}
+        {box('GST ₹', f.forexGst ?? String(Math.abs(f.fees.gst)), f.setForexGst, '0')}
+      </View>
+      {f.forexInvalid ? (
+        <Text className="font-body text-2xs text-stamp-red mt-1.5">Enter the card's markup %, like 2 or 3.5.</Text>
+      ) : f.selectedCard && f.cardPct == null ? (
+        <Text className="font-body text-2xs text-muted-text mt-1.5">Save this card's rate under Settings → Cards → Rules to have it filled in.</Text>
+      ) : null}
+      <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-ink/10">
+        <Text className="font-body-semibold text-xs text-ink">Total charged</Text>
+        <Text className="font-mono-bold text-sm text-ink">{formatCurrency(f.totalValue || 0)}</Text>
+      </View>
+      {people > 1 && f.totalValue ? (
+        <Text className="font-body text-2xs text-muted-text mt-1">Each of {people} pays about {formatCurrency(Math.abs(f.totalValue) / people)}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 export default function EntryFormFields({
   f,
   categories,
@@ -266,6 +298,15 @@ export default function EntryFormFields({
         </View>
       </View>
 
+      {f.canBeInternational && (
+        <>
+          <CheckRow checked={f.international} onPress={() => f.setInternational(!f.international)}>
+            <Text className="font-body-semibold text-sm text-ink flex-1">International card payment</Text>
+          </CheckRow>
+          {f.international && <ForexFees f={f} members={members} />}
+        </>
+      )}
+
       {afterFields}
 
       {f.canSkipCard && (
@@ -285,6 +326,9 @@ export default function EntryFormFields({
           mode={f.splitMode}
           onModeChange={f.setSplitMode}
         />
+      )}
+      {f.splitType === 'custom' && f.international && f.splitMode === 'amount' && (
+        <Text className="font-body text-2xs text-muted-text mt-1">Type each share of the purchase. The fees are shared in the same proportion.</Text>
       )}
 
       {f.splitType === 'shared' && members.length > 2 && (

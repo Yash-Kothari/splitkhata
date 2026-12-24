@@ -14,7 +14,7 @@ import {
   deleteGuestFromDb,
   renameGuestInDb,
 } from '../lib/firebase';
-import { computeBudgetStatus, formatCurrency, getTripCurrencies, groupByCategory, localCurrencyOf, normalizeLedger, todayISO, parseAmountInput, isValidISODate, DEFAULT_CURRENCIES } from '../lib/utils';
+import { computeBudgetStatus, formatCurrency, getTripCurrencies, groupByCategory, householdShareEntries, localCurrencyOf, normalizeLedger, todayISO, parseAmountInput, isValidISODate, DEFAULT_CURRENCIES } from '../lib/utils';
 
 function Tag({ label, onRemove, onEdit, removable = true }) {
   return (
@@ -125,14 +125,18 @@ export default function TripSettings({
   const tripCategoryTotals = useMemo(
     () =>
       groupByCategory(
-        entries.filter(
-          (e) =>
-            normalizeLedger(e.ledger) === 'travel' && (e.tripId ? e.tripId === trip?.id : e.tripName === trip?.name),
+        householdShareEntries(
+          entries.filter(
+            (e) =>
+              normalizeLedger(e.ledger) === 'travel' && (e.tripId ? e.tripId === trip?.id : e.tripName === trip?.name),
+          ),
+          dbMembers,
+          trip?.guests,
         ),
         null,
         'travel',
       ),
-    [entries, trip?.id, trip?.name],
+    [entries, trip?.id, trip?.name, trip?.guests, dbMembers],
   );
   const tripBudgetStatus = useMemo(
     () => computeBudgetStatus(tripCategoryTotals, tripBudgetDrafts),
@@ -496,7 +500,7 @@ export default function TripSettings({
           <View className="border-t border-ink/10 pt-4 mb-5">
             <Text className={sectionTitle}>Category Budgets (this trip)</Text>
             <Text className="font-body text-2xs text-muted-text mb-2">
-              Pick a category and set a limit for the whole trip, not per month. Nothing is flagged until you set one. Warns at 80% of the limit, alerts once it's exceeded.
+              Pick a category and set a limit for the whole trip, not per month.{tripGuests.length ? " With guests along, only your household's share counts." : ''} Nothing is flagged until you set one. Warns at 80% of the limit, alerts once it's exceeded.
               Manage the travel category list itself from Settings, since it's shared across every trip.
             </Text>
             {unbudgetedCategories.length > 0 && (

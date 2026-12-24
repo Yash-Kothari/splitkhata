@@ -66,3 +66,25 @@ test('the limit resets at the next midnight US Pacific time, said on the local c
   // Summer time moves it an hour earlier.
   assert.equal(said('2026-07-01T01:00:00Z'), local('2026-07-01T07:00:00Z'));
 });
+
+test('a refused database request reads as one plain notice that says what to do', () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    clearReportedError();
+    let latest = null;
+    let history = [];
+    const unsubscribe = subscribeToReportedErrors((m, h) => { latest = m; history = h; });
+    const refused = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+    reportError(refused, 'Could not load credit cards');
+    reportError(refused, 'Could not load categories');
+    assert.match(latest, /Reload to fix it/);
+    assert.doesNotMatch(latest, /insufficient|credit cards/);
+    assert.equal(history.length, 1);
+    assert.equal(history[0].refused, true);
+    clearReportedError();
+    unsubscribe();
+  } finally {
+    console.warn = originalWarn;
+  }
+});

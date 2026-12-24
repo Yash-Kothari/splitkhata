@@ -99,8 +99,13 @@ export default function ConnectionBanner() {
         <View className="flex-row items-center justify-center gap-3">
           <Text className={`font-body-medium text-xs text-center flex-shrink ${tone}`}>
             {errorMessage}
-            {!limit && errorHistory[0]?.count > 1 ? ` (×${errorHistory[0].count})` : ''}
+            {!limit && !errorHistory[0]?.refused && errorHistory[0]?.count > 1 ? ` (×${errorHistory[0].count})` : ''}
           </Text>
+          {errorHistory.some((e) => e.refused) && typeof globalThis.location?.reload === 'function' && (
+            <Pressable onPress={() => globalThis.location.reload()} hitSlop={8} accessibilityRole="button">
+              <Text className={`font-body-semibold text-xs underline ${tone}`}>Reload</Text>
+            </Pressable>
+          )}
           {olderErrors.length > 0 && (
             <Pressable onPress={() => setShowAllErrors((v) => !v)} hitSlop={8}>
               <Text className={`font-body-semibold text-xs underline ${tone}`}>
@@ -116,7 +121,7 @@ export default function ConnectionBanner() {
           olderErrors.map((e) => (
             <Text key={`${e.at}-${e.message}`} className={`font-body text-2xs text-center mt-1 ${e.limit ? 'text-ink' : 'text-stamp-red'}`}>
               {e.message}
-              {!e.limit && e.count > 1 ? ` (×${e.count})` : ''}
+              {!e.limit && !e.refused && e.count > 1 ? ` (×${e.count})` : ''}
             </Text>
           ))}
       </View>

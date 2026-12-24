@@ -29,7 +29,11 @@ const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 // would throw as soon as `dsn` is ever truthy there, rather than just being
 // (accidentally, fragile-ly) short-circuited away by an unset test-env DSN.
 const isDevBuild = typeof __DEV__ !== 'undefined' && __DEV__;
-export const SENTRY_ENABLED = Boolean(dsn) && !isDevBuild;
+// An exported build tried out on this computer is not __DEV__, yet it is still testing: nothing from one
+// pointed at the emulator, or opened at localhost, is sent either.
+const isLocalTest =
+  process.env.EXPO_PUBLIC_USE_FIRESTORE_EMULATOR === 'true' || ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname);
+export const SENTRY_ENABLED = Boolean(dsn) && !isDevBuild && !isLocalTest;
 
 // Dynamic import, not a static one - this file (via lib/errorReporting.js)
 // is also reachable from the plain-Node unit tests, where a static `import

@@ -1,5 +1,6 @@
 import { IS_SHARED_EDITION } from './edition.js';
 import { DUE_NOTICE_DAYS } from './dueNotice.js';
+import { chargedOf, feesOf } from './forex.js';
 
 // Initial default seeds used only when seeding a fresh empty database/storage
 // The admin edition's two people. The shared edition has no built-in people: a new household's own
@@ -1012,6 +1013,21 @@ export function computeMemberTotals(entries, members, valueField = 'amount') {
     }
   }
   return Object.fromEntries(members.map((m) => [m, totalsScaled[m] / (100 * scale)]));
+}
+
+// A trip with guests, as the household spent it: each entry cut down to the household's own shares
+// (who it was for, not who paid) and dropped when none of it was theirs. `fullAmount` keeps the bill
+// where it differs. Without guests the entries come back as they are.
+export function householdShareEntries(entries = [], household = [], guests = []) {
+  if (!guests?.length) return entries;
+  const people = [...household, ...guests];
+  return entries.flatMap((entry) => {
+    const totals = computeMemberTotals([entry], people);
+    const share = household.reduce((sum, m) => sum + (totals[m] || 0), 0);
+    if (!share) return [];
+    const full = Number(entry.amount || 0);
+    return Math.abs(full - share) < 0.005 ? [entry] : [{ ...entry, amount: share, fullAmount: full }];
+  });
 }
 
 // "My share this month," and a whole calendar year's per-member breakdown
@@ -4449,7 +4465,7 @@ export function computeCardRewardLedger(card, cardTxns, today = todayISO(), card
     cycleRewards[cycle.cycleStart] = adjusted;
     // The statement total, carrying the sub-rupee difference forward if this
     // card's statements are rounded to whole rupees.
-    const rawTotal = Math.round((cycle.txns.reduce((sum, t) => sum + t.amount, 0) + billCarry) * 100) / 100;
+    const rawTotal = Math.round((cycle.txns.reduce((sum, t) => sum + chargedOf(t), 0) + billCarry) * 100) / 100;
     if (CARD_STATEMENT_ROUNDED.has(card?.rewardStrategy)) {
       const statement = Math.round(rawTotal);
       cycleBills[cycle.cycleStart] = { rawTotal, carryIn: billCarry, statement, carryOut: Math.round((rawTotal - statement) * 100) / 100 };
@@ -4659,7 +4675,7 @@ export function computeStatementSummaries(card, cardTxns, today = todayISO(), ca
   return closed.map((g) => {
     const txns = [...g.txns]
       .sort((a, b) => String(a.id).localeCompare(String(b.id)))
-      .map((t) => [t.id, t.amount, t.date, t.channel ?? null, t.category ?? null, t.isBonusEligible ?? null, t.rewardOverride ?? null, t.travelMultiplier ?? null, t.pointsRedeemed ?? null]);
+      .map((t) => [t.id, t.amount, t.date, t.channel ?? null, t.category ?? null, t.isBonusEligible ?? null, t.rewardOverride ?? null, t.travelMultiplier ?? null, t.pointsRedeemed ?? null, ...(feesOf(t) ? [feesOf(t)] : [])]);
     const record = findCycleRecord(cardBillingCycles, card.id, g.cycleStart);
     const confirmed = record ? [record.actualRewardCredited ?? null, record.pointsConfirmedAt != null] : null;
     chain = hashString(`${chain}|${g.cycleStart}|${JSON.stringify(txns)}|${JSON.stringify(confirmed)}`);

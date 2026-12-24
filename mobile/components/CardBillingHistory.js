@@ -15,6 +15,7 @@ import {
   cycleLastDay,
   toggleNegativeText,
 } from '../lib/utils';
+import { chargedOf } from '../lib/forex';
 
 function formatReward(amount, unit) {
   return unit === 'points' ? `${Math.round(amount).toLocaleString('en-IN')} pts` : formatCurrency(amount);
@@ -42,7 +43,7 @@ function BillingCycleRow({ card, cycle, transactions, cycleRecord, ledger, onSav
   // Some banks round the statement to the rupee and carry the paise into the
   // next one (see computeCardRewardLedger's cycleBills).
   const bill = ledger.cycleBills[cycle.cycleStart];
-  const expectedBill = bill ? bill.statement : cycleTxns.reduce((s, t) => s + t.amount, 0);
+  const expectedBill = bill ? bill.statement : cycleTxns.reduce((s, t) => s + chargedOf(t), 0);
   const signedRupees = (n) => `${n > 0 ? '+' : '-'}₹${Math.abs(n).toFixed(2)}`;
   // From the card's whole reward ledger, so a Diners slab remainder carried
   // in from the previous statement is counted in this one.

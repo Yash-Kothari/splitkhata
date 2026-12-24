@@ -84,6 +84,7 @@ export default function AddEntryForm({
     recentEntries,
     deviceName,
     extraMoreOpen: splitAcrossMonths,
+    noInternational: splitAcrossMonths,
   });
   const { payer, category, splitType, owedBy, splitAmong, customShares, date, note, paymentMethod, selectedInstrument } = f;
 
@@ -248,11 +249,11 @@ export default function AddEntryForm({
       return;
     }
 
-    const duplicate = findPossibleDuplicateEntry(recentEntries, { category, payer, amount: parsed, date });
+    const duplicate = findPossibleDuplicateEntry(recentEntries, { category, payer, amount: f.totalValue, date });
     if (duplicate) {
       const proceed = await confirmAsync({
         title: 'Possible duplicate',
-        message: `${formatCurrency(parsed)} for ${category} paid by ${label(payer)} is already logged on ${date}${duplicate.note ? ` ("${duplicate.note}")` : ''}. Add this one too?`,
+        message: `${formatCurrency(f.totalValue)} for ${category} paid by ${label(payer)} is already logged on ${date}${duplicate.note ? ` ("${duplicate.note}")` : ''}. Add this one too?`,
         confirmLabel: 'Add anyway',
         destructive: false,
       });
@@ -275,6 +276,10 @@ export default function AddEntryForm({
       setSplitAcrossMonths(false);
       f.setMoreToggle(null);
       f.setCustomShares({});
+      f.setInternational(null);
+      f.setForexPct(null);
+      f.setForexMarkup(null);
+      f.setForexGst(null);
       f.setSplitMode('amount');
       setMonthsCount('6');
       f.setSplitAmong(null); // back to following the last shared entry
@@ -387,6 +392,8 @@ export default function AddEntryForm({
         skipCardTracking: cardSkipped || null,
         deviceName: deviceName || payer,
       };
+      const { forex, ...charged } = f.forexFields(entry.splitShares);
+      if (forex) Object.assign(entry, charged, { forex });
 
       // When the payment method names a tracked card, the card transaction is
       // created in the same commit as the expense - one form, two records,
@@ -407,6 +414,7 @@ export default function AddEntryForm({
                 amount: parsed,
                 date,
                 description: trimmedNote || category,
+                ...(forex ? { forex: { pct: forex.pct, markup: forex.markup, gst: forex.gst } } : {}),
                 ...inferCardRewardFields(matchedCard, category, params, effectiveTravelMultiplier, { bookings: !isTravel }),
                 // Part paid with points: the same card line also takes the points out. Points earned stay on the entry only, because
                 // the card works out its own earnings.

@@ -23,6 +23,7 @@ import {
   todayISO,
 } from './utils';
 import { formatCashBreakdown, priceCashPurchase } from './tripCash';
+import { forexFees, markupPctOn } from './forex';
 import { FEATURES, IS_SHARED_EDITION } from './edition';
 
 // The state and rules shared by Add Entry and Edit Entry, so the two forms
@@ -44,6 +45,7 @@ export function useEntryForm({
   recentEntries = [],
   deviceName,
   extraMoreOpen = false,
+  noInternational = false,
 }) {
   const isEdit = Boolean(entry);
   const isTravel = ledger === 'travel';
@@ -66,7 +68,8 @@ export function useEntryForm({
   // Typing a leading "-" by hand switches it on too. Settlements are transfers, never refunds.
   const [refund, setRefund] = useState(entry ? Number(entry.amount) < 0 || Number(entry.localAmount) < 0 : false);
   const unsigned = (v) => (v == null ? '' : String(Math.abs(Number(v))));
-  const [amount, setAmount] = useState(entry ? unsigned(entry.amount ?? '') : '');
+  // With foreign-card fees the saved amount is the total; the box holds the purchase itself.
+  const [amount, setAmount] = useState(entry ? unsigned(entry.forex?.base ?? entry.amount ?? '') : '');
   const [localAmount, setLocalAmount] = useState(entry?.localAmount != null ? unsigned(entry.localAmount) : '');
   const isRefund = (refund || /^\s*-/.test(amount)) && entry?.splitType !== 'settlement';
   const amountValue = parseSignedAmountInput(amount, isRefund);
@@ -120,7 +123,7 @@ export function useEntryForm({
   const [customShares, setCustomShares] = useState(() =>
     Object.fromEntries(Object.entries(entry?.splitShares || {}).map(([k, v]) => [k, String(v)])),
   );
-  const [splitMode, setSplitMode] = useState(entry?.splitMode === 'ratio' ? 'ratio' : 'amount');
+  const [splitMode, setSplitMode] = useState(entry?.splitMode === 'ratio' && !entry?.forex?.customAmounts ? 'ratio' : 'amount');
   const [date, setDate] = useState(entry?.date ?? todayISO());
   const [note, setNote] = useState(entry?.note || '');
   const [tagsText, setTagsText] = useState((entry?.tags || []).join(', '));
@@ -250,7 +253,51 @@ export function useEntryForm({
       : null;
   const suggestedEarned = Math.round(suggestion?.earned ?? suggestion?.estimated ?? 0) || null;
   const dateInvalid = !isValidISODate(date);
-  const inputInvalid = amountInvalid || localAmountInvalid || pointsInvalid || dateInvalid;
+  const fieldsInvalid = amountInvalid || localAmountInvalid || pointsInvalid || dateInvalid;
+
+  // Foreign-card fees (lib/forex.js). Ticked by itself when a trip entry has a foreign-currency amount and is paid
+  // by card; anything else (an online purchase from abroad) is ticked by hand. A saved entry keeps its own rate.
+  const canBeInternational =
+    !noInternational && !isExchange && !asRedemption && entry?.splitType !== 'settlement' && ['credit', 'debit'].includes(selectedInstrument?.type);
+  const [intlChoice, setInternational] = useState(entry ? Boolean(entry.forex) : null);
+  const foreignCurrency = isTravel && localAmount.trim() !== '' && localCurrency !== 'INR';
+  const international = canBeInternational && (intlChoice ?? foreignCurrency);
+  const [pctDraft, setForexPct] = useState(entry?.forex?.pct != null ? String(entry.forex.pct) : null);
+  // Typed figures are kept only where they differ from the worked-out ones.
+  const [savedFees] = useState(() => {
+    if (!entry?.forex) return { markup: null, gst: null };
+    const { base, pct, markup, gst } = entry.forex;
+    const auto = forexFees(base, pct);
+    return {
+      markup: auto.markup === markup ? null : String(Math.abs(markup)),
+      gst: forexFees(base, pct, { markup }).gst === gst ? null : String(Math.abs(gst)),
+    };
+  });
+  const [markupDraft, setForexMarkup] = useState(savedFees.markup);
+  const [gstDraft, setForexGst] = useState(savedFees.gst);
+  const cardPct = markupPctOn(selectedCard?.forexMarkupHistory, date);
+  const forexPct = pctDraft ?? (cardPct != null ? String(cardPct) : '');
+  const pctValue = parseAmountInput(forexPct);
+  const typed = (text) => (text == null || text.trim() === '' ? null : parseSignedAmountInput(text, isRefund));
+  const typedMarkup = typed(markupDraft);
+  const typedGst = typed(gstDraft);
+  // A refund rarely gives the fees back, so it takes none unless they are typed.
+  const fees = international ? forexFees(amountValue || 0, pctValue ?? 0, { markup: typedMarkup ?? (isRefund ? 0 : null), gst: typedGst }) : null;
+  const forexInvalid =
+    international &&
+    ((typedMarkup == null && !isRefund && pctValue == null) || (markupDraft?.trim() && typedMarkup == null) || (gstDraft?.trim() && typedGst == null));
+  const totalValue = fees && amountValue != null ? fees.total : amountValue;
+  // What is saved on top of the typed purchase. Custom amounts are typed against the purchase, so they are saved
+  // as proportions of the total, which shares the fees the same way.
+  function forexFields(splitShares) {
+    if (!fees || !amountValue) return { amount: amountValue, forex: null };
+    const customAmounts = splitType === 'custom' && splitMode === 'amount';
+    return {
+      amount: fees.total,
+      forex: { base: amountValue, pct: pctValue ?? null, markup: fees.markup, gst: fees.gst, ...(customAmounts ? { customAmounts: true } : {}) },
+      ...(customAmounts && splitShares ? { splitShares, splitMode: 'ratio' } : {}),
+    };
+  }
 
   useEffect(() => {
     if (!isEdit && categories.length && !categories.includes(category)) setCategory(categories[0]);
@@ -280,6 +327,10 @@ export function useEntryForm({
   // leave Who Paid editable (e.g. paying with the other person's card).
   function handlePaymentMethodChange(label) {
     setPaymentMethod(label);
+    // Another card has its own rate.
+    setForexPct(null);
+    setForexMarkup(null);
+    setForexGst(null);
     const owner = instruments.find((i) => i.label === label)?.owner;
     if (owner && members.includes(owner)) setPayer(owner);
   }
@@ -315,6 +366,9 @@ export function useEntryForm({
     pointsEarned, setPointsEarned, pointsRedeemed, setPointsRedeemed, earnedInvalid, redeemedInvalid, suggestedEarned,
     fifoResult, fifoBreakdownText, amountLocked, ownCashNote,
     moreOpen, setMoreToggle,
-    amountInvalid, localAmountInvalid, pointsInvalid, dateInvalid, inputInvalid,
+    amountInvalid, localAmountInvalid, pointsInvalid, dateInvalid, inputInvalid: fieldsInvalid || Boolean(forexInvalid),
+    canBeInternational, international, setInternational,
+    forexPct, setForexPct, forexMarkup: markupDraft, setForexMarkup, forexGst: gstDraft, setForexGst,
+    fees, totalValue, forexInvalid: Boolean(forexInvalid), forexFields, cardPct,
   };
 }

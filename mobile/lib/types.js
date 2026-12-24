@@ -39,6 +39,8 @@
  * @property {number} [installmentIndex] - 1-based position within its installment group
  * @property {number} [installmentCount] - how many installments are in the group
  * @property {string} [deviceName] - who/what device saved this entry
+ * @property {{base: number, pct: number|null, markup: number, gst: number, customAmounts?: boolean}|null} [forex] - foreign-card
+ *   fees (lib/forex.js). `amount` is then the total charged; `base` is the purchase before fees.
  * @property {string|null} [cardTransactionId] - set when a matching CardTransaction was created alongside this entry
  * @property {boolean} [isTripRollup] - a synthetic household-ledger line representing a trip's net settlement
  * @property {string} [rolledUpEntryId]

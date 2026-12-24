@@ -4,6 +4,7 @@ import CardTransactionRow from './CardTransactionRow';
 import CashbackCreditLine from './CashbackCreditLine';
 import { saveCardBillingCycle } from '../lib/firebase';
 import { formatCurrency, groupTransactionsByCycle, findCycleRecord, isStatementOnlyCard, cycleLastDay } from '../lib/utils';
+import { chargedOf } from '../lib/forex';
 
 function formatDate(dateStr, withYear = false) {
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-IN', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
@@ -50,7 +51,7 @@ export default function CardTransactionGroups({ card, cardTxns, shownTxns, searc
 
   return groups.map((g, index) => {
     const record = findCycleRecord(cardBillingCycles, card.id, g.cycleStart);
-    const spend = g.txns.reduce((sum, t) => sum + t.amount, 0);
+    const spend = g.txns.reduce((sum, t) => sum + chargedOf(t), 0);
     const closed = g.status === 'closed';
     const lastDay = cycleLastDay(g.cycleEnd);
     const withYear = g.cycleStart.slice(0, 4) !== thisYear || lastDay.slice(0, 4) !== thisYear;

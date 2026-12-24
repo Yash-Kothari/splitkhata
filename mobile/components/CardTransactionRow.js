@@ -6,6 +6,7 @@ import { updateCardTransaction } from '../lib/firebase';
 import { formatCurrency, CARD_REWARD_STRATEGIES, previewTransactionReward, isStatementOnlyCard, isSavableCardTxnAmount, parseAmountInput, isValidISODate, defaultCardTxnFields, describeRewardCalculation, isPointsRedemption, parseRedeemedPoints, isPointsCard } from '../lib/utils';
 import { notify } from '../lib/dialogs';
 import { reportError } from '../lib/errorReporting';
+import { forexFees } from '../lib/forex';
 
 const label = 'font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1';
 const input = 'font-mono text-base text-ink border border-ink/15 rounded-xl px-3 py-2.5 bg-paper';
@@ -123,6 +124,11 @@ export default function CardTransactionRow({ txn, card, cardTxns, cycleReward, o
     }
   }
 
+  const feesFor = (amount, pct) => {
+    const { markup, gst } = forexFees(amount, amount < 0 ? 0 : pct);
+    return { pct, markup, gst };
+  };
+
   async function handleSave() {
     const amountValue = parseAmountInput(draftAmount, { allowNegative: true });
     const overrideValue = draftRewardOverride === '' ? null : parseAmountInput(draftRewardOverride, { allowNegative: true });
@@ -154,6 +160,8 @@ export default function CardTransactionRow({ txn, card, cardTxns, cycleReward, o
         amount: amountValue,
         date: draftDate,
         description: draftDescription.trim(),
+        // A changed amount carries its foreign-card fees with it, at the line's own rate.
+        ...(txn.forex?.pct != null && amountValue !== txn.amount ? { forex: feesFor(amountValue, txn.forex.pct) } : {}),
         category: draft.category ?? null,
         channel: draft.channel ?? null,
         isBonusEligible: Boolean(draft.isBonusEligible),
@@ -328,6 +336,12 @@ export default function CardTransactionRow({ txn, card, cardTxns, cycleReward, o
           {txn.description || txn.note || 'No description'}
           {isGroceryPosting ? ` · posts ${formatShortDate(nextMonthFirst(txn.date))}` : ''}
         </Text>
+        {txn.forex ? (
+          <View className="mt-1">
+            <Text className="font-mono text-xs text-ink">+ {formatCurrency(txn.forex.markup)} markup{txn.forex.pct != null ? ` (${txn.forex.pct}%)` : ''}</Text>
+            <Text className="font-mono text-xs text-ink">+ {formatCurrency(txn.forex.gst)} GST on markup</Text>
+          </View>
+        ) : null}
         {howLines.length > 0 && (
           <>
             <Pressable onPress={() => setShowHow((v) => !v)} hitSlop={6} className="mt-1 self-start">

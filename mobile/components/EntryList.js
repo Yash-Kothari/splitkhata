@@ -10,6 +10,7 @@ import { notify, confirmAsync } from '../lib/dialogs';
 import { deleteInstallmentGroup, updateExpense } from '../lib/firebase';
 import { reportError } from '../lib/errorReporting';
 import { formatCurrency, formatMonthLabel, PERSON_COLORS, isCashExchange, isCashPaid, entryMatchesSearch, membersForEntry, formatDayMonth, comparePassbookEntries, splitScopeNote } from '../lib/utils';
+import { feesOf } from '../lib/forex';
 import { themeRgba, themeColor } from '../lib/theme';
 import { usePeople } from '../lib/PeopleContext';
 
@@ -110,6 +111,11 @@ const EntryRow = memo(function EntryRow({
                       Paid by <Text className="font-body-semibold text-ink">{label(item.payer)}</Text>
                     </Text>
                   )}
+                  {item.forex ? (
+                    <Text className="font-body-medium text-xs text-muted-text bg-ink/5 rounded px-1.5 py-0.5">
+                      incl. {formatCurrency(feesOf(item))} card fees
+                    </Text>
+                  ) : null}
                   {isExchange ? (
                     <Text className="font-body-medium text-xs text-ledger-green bg-ledger-green/15 rounded px-1.5 py-0.5">
                       ⇄ From {formatCurrency(item.exchangedFrom.amount, item.exchangedFrom.currency)}{item.amount ? '' : ' · already counted'}

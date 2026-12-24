@@ -21,7 +21,7 @@ import {
 // equivalent, so the donut is hand-drawn on react-native-svg (annular
 // sectors via SVG arc paths). Pointing at or sliding round the ring shows
 // that category in the middle; tapping a legend row opens the drill-down.
-export default function CategoryChart({ entries, selectedMonth, onMonthChange, availableMonths, ledger, budgets = {}, collapsible = false }) {
+export default function CategoryChart({ entries, selectedMonth, onMonthChange, availableMonths, ledger, budgets = {}, collapsible = false, shareOf = null }) {
   const { label } = usePeople();
   // The passbook's "All Months" choice is shared with this chart: treat it as
   // no month filter. It used to be passed through as the month 'all', which
@@ -39,6 +39,8 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
   const spentTotal = useMemo(() => data.reduce((sum, d) => sum + Math.max(d.amount, 0), 0), [data]);
   const currency = 'INR';
   const totalLabel = formatCurrency(total, currency);
+  // A trip with guests: `entries` are already cut down to these people's shares.
+  const shareLabel = shareOf ? `${shareOf.map(label).join(' + ')}'s share` : '';
 
   // On a phone the chart sits between Add Entry and the passbook, folded to a
   // one-line summary so it doesn't push the entries down a full screen.
@@ -98,9 +100,11 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
           <Text className="font-body text-xs text-muted-text" numberOfLines={1}>
             {isOpen || data.length === 0
               ? isTravel
-                ? 'Spend by category'
+                ? shareLabel
+                  ? `${shareLabel} · guests left out`
+                  : 'Spend by category'
                 : 'Monthly spend & MoM comparison'
-              : `${totalLabel}${topSummary ? ` · ${topSummary}` : ''}`}
+              : `${shareLabel ? 'Our share ' : ''}${totalLabel}${topSummary ? ` · ${topSummary}` : ''}`}
           </Text>
         </View>
         {collapsible && (
@@ -222,7 +226,7 @@ export default function CategoryChart({ entries, selectedMonth, onMonthChange, a
           period={isTravel ? 'Whole trip' : selectedMonth === 'all' ? 'All months' : formatMonthLabel(selectedMonth)}
           entries={drilldownEntries}
           currency={currency}
-          detail={(e) => `${e.date} · Paid by ${label(e.payer)}`}
+          detail={(e) => `${e.date} · Paid by ${label(e.payer)}${e.fullAmount != null ? ` · of ${formatCurrency(e.fullAmount, currency)}` : ''}`}
           budgetStatus={budgetStatus}
           emptyText="No expenses found for this category."
           onClose={() => setSelectedCategory(null)}
