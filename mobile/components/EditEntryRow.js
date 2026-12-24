@@ -105,7 +105,7 @@ export default function EditEntryRow({
           const card = creditCards.find((c) => c.id === newCardId);
           Object.assign(
             updates,
-            inferCardRewardFields(card, category, resolveStrategyParamsForDate(card?.strategyParamsHistory, date), f.effectiveTravelMultiplier, { bookings: !isTravel }),
+            inferCardRewardFields(card, category, resolveStrategyParamsForDate(card?.strategyParamsHistory, date), f.effectiveTravelMultiplier, { bookings: !isTravel, date }),
           );
         }
         return { kind: 'update', id: oldTxnId, updates };
@@ -123,7 +123,7 @@ export default function EditEntryRow({
               description: note.trim() || category,
               linkedEntryId: entry.id,
               ...(f.fees ? { forex: cardForex() } : {}),
-              ...inferCardRewardFields(newCard, category, resolveStrategyParamsForDate(newCard?.strategyParamsHistory, date), f.effectiveTravelMultiplier, { bookings: !isTravel }),
+              ...inferCardRewardFields(newCard, category, resolveStrategyParamsForDate(newCard?.strategyParamsHistory, date), f.effectiveTravelMultiplier, { bookings: !isTravel, date }),
               ...(f.cardRedeemed ? { pointsRedeemed: f.cardRedeemed } : {}),
             };
       }

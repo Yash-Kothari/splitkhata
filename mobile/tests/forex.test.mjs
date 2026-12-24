@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { forexFees, markupPctOn, withMarkupRate, chargedOf, feesOf } from '../lib/forex.js';
-import { computeCardRewardLedger, customShareAmounts } from '../lib/utils.js';
+import { computeCardRewardLedger, computeHsbcCycleReward, customShareAmounts, CARD_STRATEGY_DEFAULTS, rankCardsForEntry } from '../lib/utils.js';
 
 test('markup and 18% GST on it come on top of the purchase, and a typed statement figure wins', () => {
   assert.deepEqual(forexFees(10000, 2), { markup: 200, gst: 36, total: 10236 });
@@ -34,4 +34,28 @@ test('fees are on the card bill but earn nothing', () => {
 
 test('custom amounts typed against the purchase share the fees in proportion', () => {
   assert.deepEqual(customShareAmounts(10236, { Asha: 6000, Bela: 4000 }, ['Asha', 'Bela']), { Asha: 6141.6, Bela: 4094.4 });
+});
+
+test('Live+ pays no 1.5% on an international spend from 26 July 2026, and still pays the 10% tier', () => {
+  const params = { ...CARD_STRATEGY_DEFAULTS.hsbc_tiered_cashback_aggregate, bonusCapScope: 'statement_cycle' };
+  const forex = { pct: 1.99, markup: 199, gst: 35.82 };
+  const lines = [
+    { id: 'before', date: '2026-07-25', amount: 10000, isBonusEligible: false, forex },
+    { id: 'after', date: '2026-07-26', amount: 10000, isBonusEligible: false, forex },
+    { id: 'home', date: '2026-07-27', amount: 2000, isBonusEligible: false },
+    { id: 'dining', date: '2026-07-28', amount: 1000, isBonusEligible: true, forex },
+  ];
+  const result = computeHsbcCycleReward(params, lines);
+  assert.equal(result.baseEarned, 180);
+  assert.equal(result.bonusEarned, 100);
+  assert.deepEqual(result.perTransaction.map((p) => p.estimated), [150, 0, 30, 100]);
+  assert.equal(result.perTransaction[1].detail.kind, 'international');
+  assert.equal(computeHsbcCycleReward({ ...params, bonusCapScope: 'calendar_month' }, lines).baseEarned, 180);
+});
+
+test('the card suggestion while typing knows the spend is international', () => {
+  const card = { id: 'live', rewardStrategy: 'hsbc_tiered_cashback_aggregate', billingCycleDay: 1, strategyParamsHistory: [{ effectiveFrom: '2000-01-01', params: CARD_STRATEGY_DEFAULTS.hsbc_tiered_cashback_aggregate }] };
+  const earned = (options) => rankCardsForEntry([card], [], 10000, 'Amazon', '2026-12-24', null, options)[0].earned;
+  assert.equal(earned({}), 150);
+  assert.equal(earned({ international: true }), 0);
 });

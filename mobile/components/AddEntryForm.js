@@ -111,9 +111,9 @@ export default function AddEntryForm({
         category,
         date,
         f.effectiveTravelMultiplier ? { cardId: f.selectedCardId, multiplier: f.effectiveTravelMultiplier } : null,
-        { bookings: !isTravel },
+        { bookings: !isTravel, international: f.international },
       ),
-    [creditCards, cardTransactions, f.amountValue, f.isRefund, category, date, f.effectiveTravelMultiplier, f.selectedCardId, isTravel],
+    [creditCards, cardTransactions, f.amountValue, f.isRefund, category, date, f.effectiveTravelMultiplier, f.selectedCardId, isTravel, f.international],
   );
 
   // Real household spending repeats far more than a blank form assumes -
@@ -357,7 +357,7 @@ export default function AddEntryForm({
               inst.category,
               resolveStrategyParamsForDate(matchedCard.strategyParamsHistory, inst.date),
               effectiveTravelMultiplier,
-              { bookings: !isTravel },
+              { bookings: !isTravel, date: inst.date },
             ),
           }));
         } catch (err) {
@@ -415,7 +415,7 @@ export default function AddEntryForm({
                 date,
                 description: trimmedNote || category,
                 ...(forex ? { forex: { pct: forex.pct, markup: forex.markup, gst: forex.gst } } : {}),
-                ...inferCardRewardFields(matchedCard, category, params, effectiveTravelMultiplier, { bookings: !isTravel }),
+                ...inferCardRewardFields(matchedCard, category, params, effectiveTravelMultiplier, { bookings: !isTravel, date }),
                 // Part paid with points: the same card line also takes the points out. Points earned stay on the entry only, because
                 // the card works out its own earnings.
                 ...(f.cardRedeemed ? { pointsRedeemed: f.cardRedeemed } : {}),

@@ -248,7 +248,7 @@ export function useEntryForm({
       ? previewTransactionReward(selectedCard, cardTransactions.filter((t) => t.id !== entry?.cardTransactionId), {
           date,
           amount: amountValue,
-          ...inferCardRewardFields(selectedCard, category, resolveStrategyParamsForDate(selectedCard.strategyParamsHistory, date), null, { bookings: false }),
+          ...inferCardRewardFields(selectedCard, category, resolveStrategyParamsForDate(selectedCard.strategyParamsHistory, date), null, { bookings: false, date }),
         })
       : null;
   const suggestedEarned = Math.round(suggestion?.earned ?? suggestion?.estimated ?? 0) || null;

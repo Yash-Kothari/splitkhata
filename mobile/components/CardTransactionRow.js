@@ -86,6 +86,7 @@ export default function CardTransactionRow({ txn, card, cardTxns, cycleReward, o
         channel: draft.channel,
         isBonusEligible: Boolean(draft.isBonusEligible),
         travelMultiplier: draft.travelMultiplier ? Number(draft.travelMultiplier) : null,
+        forex: txn.forex,
       })
     : null;
   const editCalculatedReward = editPreview ? (editPreview.earned ?? editPreview.estimated ?? 0) : null;

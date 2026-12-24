@@ -4992,3 +4992,12 @@ test('the Add Entry form starts with you as the payer in the shared edition, wit
   assert.equal(defaultPayer({ lastPayer: null, deviceName: null, members, shared: true }), 'a@x.com');
   assert.equal(defaultPayer({ ...base, choice: 'old@x.com', entryPayer: 'old@x.com' }), 'old@x.com');
 });
+
+test('Diners doubles dining only on a Saturday or Sunday', () => {
+  const card = { rewardStrategy: 'hdfc_diners_slab_milestone' };
+  const on = (date) => inferCardRewardFields(card, 'Eating Out', CARD_STRATEGY_DEFAULTS.hdfc_diners_slab_milestone, null, { date }).category;
+  assert.equal(on('2026-12-04'), 'regular'); // Friday
+  assert.equal(on('2026-12-05'), 'weekend_dining'); // Saturday
+  assert.equal(on('2026-12-06'), 'weekend_dining'); // Sunday
+  assert.equal(on('2026-12-07'), 'regular'); // Monday
+});

@@ -2282,7 +2282,7 @@ export async function runRecurringGeneration(currentMonthKey) {
         if (!matchedCard) continue;
         try {
           const params = resolveStrategyParamsForDate(matchedCard.strategyParamsHistory, entry.date);
-          const fields = inferCardRewardFields(matchedCard, entry.category, params);
+          const fields = inferCardRewardFields(matchedCard, entry.category, params, undefined, { date: entry.date });
           await addCardTransactionAndLink(entry.id, {
             cardId: matchedCard.id,
             amount: entry.amount,

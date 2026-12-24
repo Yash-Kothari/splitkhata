@@ -3194,6 +3194,11 @@ export function computeSbiCycleReward(params, transactions) {
 // the cap then follows calendar months across cycles via `ctx`, shared by
 // computeCardRewardLedger like computeDinersCycleReward's - but a saved card
 // is always resolved to 'statement_cycle' (see resolveCardParams).)
+export const HSBC_LIVE_NO_INTL_BASE_FROM = '2026-07-26';
+// A line carrying foreign-card fees (lib/forex.js) is an international spend, which has earned no 1.5% from that
+// day. HSBC's notice names only the 1.5%, so the 10% tier is left as it is.
+const earnsNoLiveBase = (t) => Boolean(t.forex) && !t.isBonusEligible && t.date >= HSBC_LIVE_NO_INTL_BASE_FROM;
+
 export function computeHsbcCycleReward(params, transactions, ctx) {
   const scope = params.bonusCapScope || 'calendar_month';
   ctx = ctx || {};
@@ -3205,7 +3210,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     let eligibleAll = 0;
     let baseAll = 0;
     for (const t of transactions) {
-      if (t.channel === 'excluded') continue;
+      if (t.channel === 'excluded' || earnsNoLiveBase(t)) continue;
       if (t.isBonusEligible) eligibleAll += t.amount;
       else baseAll += t.amount;
     }
@@ -3221,6 +3226,8 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     for (const { t } of byDate) {
       if (t.channel === 'excluded') {
         detailById.set(t.id, { kind: 'excluded', amount: t.amount });
+      } else if (earnsNoLiveBase(t)) {
+        detailById.set(t.id, { kind: 'international', amount: t.amount, rate: params.baseRate });
       } else if (t.isBonusEligible) {
         const raw = (t.amount * params.bonusRate) / 100;
         const counted = raw < 0
@@ -3234,7 +3241,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     }
     const perTransaction = transactions.map((t) => ({
       id: t.id,
-      estimated: t.channel === 'excluded' ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
+      estimated: t.channel === 'excluded' || earnsNoLiveBase(t) ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
       detail: detailById.get(t.id),
     }));
     const statement = { eligibleSum: eligibleAll, baseSum: baseAll, bonusRaw, bonusEarned, baseEarned, cap: params.bonusMonthlyCap ?? null, bonusRate: params.bonusRate, baseRate: params.baseRate };
@@ -3243,7 +3250,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
 
   const byMonth = {};
   for (const t of transactions) {
-    if (t.channel === 'excluded') continue;
+    if (t.channel === 'excluded' || earnsNoLiveBase(t)) continue;
     const monthKey = getMonthKey(t.date);
     if (!byMonth[monthKey]) byMonth[monthKey] = { eligible: 0, base: 0 };
     if (t.isBonusEligible) byMonth[monthKey].eligible += t.amount;
@@ -3279,7 +3286,7 @@ export function computeHsbcCycleReward(params, transactions, ctx) {
     id: t.id,
     // Estimate only - HSBC settles on the monthly aggregate, not per
     // transaction, so this is illustrative, not what actually gets paid.
-    estimated: t.channel === 'excluded' ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
+    estimated: t.channel === 'excluded' || earnsNoLiveBase(t) ? 0 : Math.round((t.amount * (t.isBonusEligible ? params.bonusRate : params.baseRate)) / 100),
   }));
 
   return { totalReward: bonusEarned + baseEarned, bonusEarned, baseEarned, eligibleSum, baseSum, perTransaction, unit: 'inr' };
@@ -3643,6 +3650,12 @@ const HSBC_PREMIER_TRAVEL_KEYWORDS = ['travel with points'];
 const HSBC_PREMIER_FUEL_KEYWORDS = ['fuel', 'petrol', 'diesel'];
 const HSBC_PREMIER_CAPPED_KEYWORDS = ['insurance', 'utility', 'utilities', 'education', 'government', 'govt', 'wallet', 'real estate', 'jewellery', 'jewelry', 'tax', 'money transfer'];
 
+function isWeekend(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const day = new Date(y, m - 1, d).getDay();
+  return day === 0 || day === 6;
+}
+
 function categoryNameMatches(categoryName, keywords) {
   const lower = (categoryName || '').toLowerCase();
   return keywords.some((kw) => lower.includes(kw));
@@ -3660,7 +3673,14 @@ function categoryNameMatches(categoryName, keywords) {
 // SmartBuy category or multiplier, whatever its category is called or what
 // was typed - its points live in its own manual Reward Points field, separate
 // from the card's. Those bookings are entered on the Cards tab instead.
-export function inferCardRewardFields(card, householdCategory, params, travelMultiplier, { bookings = true } = {}) {
+/**
+ * @param {any} card
+ * @param {any} householdCategory
+ * @param {any} [params]
+ * @param {any} [travelMultiplier]
+ * @param {{ bookings?: boolean, date?: string }} [options]
+ */
+export function inferCardRewardFields(card, householdCategory, params, travelMultiplier, { bookings = true, date } = {}) {
   const name = householdCategory;
   // A portal booking's own multiplier (SmartBuy / Travel with Points) can't
   // come from a category name - it's typed per entry. Blank/invalid leaves it
@@ -3671,7 +3691,11 @@ export function inferCardRewardFields(card, householdCategory, params, travelMul
     case 'hdfc_diners_slab_milestone': {
       const categories = params?.categories || CARD_STRATEGY_DEFAULTS.hdfc_diners_slab_milestone.categories;
       const matchKey = Object.keys(DINERS_CATEGORY_KEYWORDS).find(
-        (key) => (bookings || key !== 'smartbuy_hotel') && categoryNameMatches(name, DINERS_CATEGORY_KEYWORDS[key]),
+        (key) =>
+          (bookings || key !== 'smartbuy_hotel') &&
+          // HDFC doubles dining on Saturdays and Sundays only.
+          (key !== 'weekend_dining' || !date || isWeekend(date)) &&
+          categoryNameMatches(name, DINERS_CATEGORY_KEYWORDS[key]),
       );
       // A multiplier typed for this entry means it was a SmartBuy booking,
       // whatever its category is called.
@@ -3723,9 +3747,10 @@ export function rankCardsForEntry(cards, cardTransactions, amount, householdCate
       // this entry is being paid with - another card in the ranking never
       // borrows it.
       const multiplier = travelBooking && travelBooking.cardId === card.id ? travelBooking.multiplier : undefined;
-      const fields = inferCardRewardFields(card, householdCategory, params, multiplier, options);
+      const fields = inferCardRewardFields(card, householdCategory, params, multiplier, { ...options, date });
       const cardTxns = cardTransactions.filter((t) => t.cardId === card.id);
-      const draft = { id: '__rank_preview__', cardId: card.id, date, amount, ...fields };
+      // Only its presence matters here: an international spend earns less on some cards.
+      const draft = { id: '__rank_preview__', cardId: card.id, date, amount, ...fields, ...(options?.international ? { forex: {} } : {}) };
       const preview = previewTransactionReward(card, cardTxns, draft);
       const earned = preview?.earned ?? preview?.estimated ?? 0;
       const unit = CARD_REWARD_STRATEGIES.find((s) => s.key === card.rewardStrategy)?.unit || 'inr';
@@ -4357,6 +4382,9 @@ export function describeRewardCalculation(perTxn, unit = 'points', statement = n
       }
       break;
     }
+    case 'international':
+      lines.push(`International spend: HSBC has paid no ${d.rate}% on these since 26 July 2026.`);
+      break;
     case 'base':
       lines.push(`Everything else earns ${d.rate}%: ${d.rate}% of ${money(d.amount)} = ${money(round2(d.raw))}, no limit.`);
       break;
