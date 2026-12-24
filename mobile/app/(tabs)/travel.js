@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import { FEATURES } from '../../lib/edition';
 import { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, ScrollView, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import {
   subscribeToExpenses,
   subscribeToTrips,
@@ -148,9 +148,15 @@ function TravelScreen() {
     [members, selectedTripObj],
   );
 
-  // With guests along, the category breakdown and budgets count only the household's own shares.
+  // With guests along, the totals and charts show the household's own shares, or with the switch on everyone's.
+  // Budgets always count the household's, and who owes whom always counts everyone.
+  const [includeGuests, setIncludeGuests] = useState(false);
   const tripGuests = selectedTripObj?.guests;
+  const hasGuests = Boolean(tripGuests?.length);
+  const ourShareOnly = hasGuests && !includeGuests;
   const ownShareEntries = useMemo(() => householdShareEntries(tripEntries, members, tripGuests), [tripEntries, members, tripGuests]);
+  const shownEntries = ourShareOnly ? ownShareEntries : tripEntries;
+  const ourShare = useMemo(() => (ourShareOnly ? { household: members, entries: ownShareEntries } : null), [ourShareOnly, members, ownShareEntries]);
 
   const tripRollup = selectedTripObj?.rolledUpEntryId
     ? {
@@ -183,8 +189,8 @@ function TravelScreen() {
   const wide = width >= 1024;
   const categoryChart = selectedTripObj && (
     <CategoryChart
-      entries={ownShareEntries}
-      shareOf={tripGuests?.length ? members : null}
+      entries={shownEntries}
+      shareOf={ourShareOnly ? members : null}
       selectedMonth={null}
       onMonthChange={() => {}}
       availableMonths={[]}
@@ -197,7 +203,7 @@ function TravelScreen() {
   const budgetAlerts = selectedTripObj && (
     <BudgetAlerts entries={ownShareEntries} ledger="travel" month={null} budgets={selectedTripObj.categoryBudgets || {}} />
   );
-  const paymentChart = selectedTripObj && <PaymentMethodChart entries={tripEntries} ledger="travel" collapsible={!wide} />;
+  const paymentChart = selectedTripObj && <PaymentMethodChart entries={shownEntries} ledger="travel" collapsible={!wide} />;
 
   return (
     <View className="flex-1 bg-paper">
@@ -226,8 +232,25 @@ function TravelScreen() {
               switch it into a wide-row layout inside a box that's nowhere
               near wide enough. Kept full-width here instead, same as
               TripPicker right above it. */}
+          {hasGuests && (
+            <View className="flex-row self-start rounded-full border border-ink/15 bg-paper-card p-1 mb-3" accessibilityRole="tablist">
+              {[[false, 'Our share'], [true, 'With guests']].map(([value, text]) => (
+                <Pressable
+                  key={text}
+                  onPress={() => setIncludeGuests(value)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: includeGuests === value }}
+                  className={`min-h-8 px-3.5 rounded-full items-center justify-center ${includeGuests === value ? 'bg-ledger-green' : ''}`}
+                >
+                  <Text className={`font-body-semibold text-xs ${includeGuests === value ? 'text-white' : 'text-muted-text'}`}>{text}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
           {selectedTripObj && allTravelEntries && (
             <BalanceStrip
+              ourShare={ourShare}
               entries={tripEntries}
               ledger="travel"
               dbMembers={activeMembersList}

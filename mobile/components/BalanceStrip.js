@@ -42,6 +42,9 @@ export default function BalanceStrip({
   tripId = '',
   tripRollup = null,
   cashByCurrency = [],
+  // A trip with guests, showing the household's part only: { household, entries: its shares }. It changes the
+  // total, the per-person line and the digest; who owes whom still counts everyone.
+  ourShare = null,
   onSaveError,
   instruments: instrumentsProp,
 }) {
@@ -91,9 +94,17 @@ export default function BalanceStrip({
     () => (hasPoints ? computeMemberTotals(entries, dbMembers, 'rewardPoints') : null),
     [entries, dbMembers, hasPoints],
   );
-  const totalSpend = useMemo(() => (isTravel ? computeTripTotalSpend(entries, dbMembers) : null), [entries, isTravel, dbMembers]);
+  const shownMembers = ourShare ? ourShare.household : dbMembers;
+  const totalSpend = useMemo(() => {
+    if (!isTravel) return null;
+    if (ourShare) return ourShare.household.reduce((sum, m) => sum + (memberTotals?.[m] || 0), 0);
+    return computeTripTotalSpend(entries, dbMembers);
+  }, [entries, isTravel, dbMembers, ourShare, memberTotals]);
   const displayCurrency = 'INR';
-  const categoryBreakdown = useMemo(() => (isTravel ? groupByCategory(entries, null, 'travel') : null), [entries, isTravel]);
+  const categoryBreakdown = useMemo(
+    () => (isTravel ? groupByCategory(ourShare ? ourShare.entries : entries, null, 'travel') : null),
+    [entries, isTravel, ourShare],
+  );
   const digestPrompt = useMemo(() => {
     if (!isTravel) return null;
     const settlementLines = hasMultipleMembers
@@ -104,6 +115,12 @@ export default function BalanceStrip({
     return buildTripDigestPrompt({ tripName, currency: displayCurrency, totalSpend, memberTotals, categoryBreakdown, settlementLines });
   }, [isTravel, hasMultipleMembers, settlements, balance, tripName, displayCurrency, totalSpend, memberTotals, categoryBreakdown, label]);
   const [digest, setDigest] = useState({ status: 'idle', text: '', error: '' });
+  const viewKey = ourShare ? 'ours' : 'all';
+  const [digestView, setDigestView] = useState(viewKey);
+  if (digestView !== viewKey) {
+    setDigestView(viewKey);
+    setDigest({ status: 'idle', text: '', error: '' });
+  }
 
   async function handleGenerateDigest() {
     setDigest({ status: 'loading', text: '', error: '' });
@@ -316,7 +333,7 @@ export default function BalanceStrip({
 
       {isTravel && totalSpend > 0 && (
         <Text className="font-body text-sm text-muted-text mt-1">
-          Total trip expense: <Text className="font-mono text-ink">{formatCurrency(totalSpend, displayCurrency)}</Text>
+          {ourShare ? 'Our share of the trip' : 'Total trip expense'}: <Text className="font-mono text-ink">{formatCurrency(totalSpend, displayCurrency)}</Text>
         </Text>
       )}
 
@@ -374,7 +391,7 @@ export default function BalanceStrip({
 
       {isTravel && dbMembers.length > 0 && (
         <View className="mt-3 pt-3 border-t border-ink/10 flex-row flex-wrap gap-x-4 gap-y-1.5">
-          {dbMembers.map((m) => (
+          {shownMembers.map((m) => (
             <View key={m} className="flex-row items-center gap-1.5">
               <View className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: PERSON_COLORS[m] || themeColor('ledgerGreen', false) }} />
               <Text className="text-xs text-muted-text">{m}</Text>
