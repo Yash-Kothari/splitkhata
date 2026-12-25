@@ -37,9 +37,9 @@ function tripShares({ travel, movements, trips, members }) {
   const entries = applyCashFunding(travel, movements, trips);
   const out = {};
   const taken = new Set();
-  const add = (list, names) => {
+  const add = (list, names, trip) => {
     const byMonth = {};
-    for (const e of excludeCashSpend(list)) {
+    for (const e of excludeCashSpend(list, trip && { household: members, trips: [trip] })) {
       if (e.splitType === 'settlement' || e.isTripRollup || normalizeLedger(e.ledger) !== 'travel') continue;
       (byMonth[getMonthKey(e.date)] ||= []).push(e);
     }
@@ -51,7 +51,7 @@ function tripShares({ travel, movements, trips, members }) {
   for (const trip of trips) {
     const list = entries.filter((e) => !taken.has(e) && belongsToTrip(e, trip.id, trip.name));
     list.forEach((e) => taken.add(e));
-    add(list, [...new Set([...members, ...(trip.guests || [])])]);
+    add(list, [...new Set([...members, ...(trip.guests || [])])], trip);
   }
   // Entries whose trip is gone are still money spent.
   add(entries.filter((e) => !taken.has(e)), members);

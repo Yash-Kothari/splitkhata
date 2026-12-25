@@ -45,12 +45,14 @@ export default function BalanceStrip({
   // A trip with guests, showing the household's part only: { household, entries: its shares }. It changes the
   // total, the per-person line and the digest; who owes whom still counts everyone.
   ourShare = null,
+  // { household, trips }: see excludeCashSpend.
+  cashPeople = null,
   onSaveError,
   instruments: instrumentsProp,
 }) {
   const isTravel = ledger === 'travel';
   const { label } = usePeople();
-  const balanceEntries = useMemo(() => (isTravel ? excludeCashSpend(entries) : entries), [entries, isTravel]);
+  const balanceEntries = useMemo(() => (isTravel ? excludeCashSpend(entries, cashPeople) : entries), [entries, isTravel, cashPeople]);
   const balance = useMemo(
     () => computeBalance(balanceEntries, ledger, dbMembers, 'amount', BALANCE_ORDER),
     [balanceEntries, ledger, dbMembers],

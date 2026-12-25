@@ -256,3 +256,34 @@ test('with guests along, the household breakdown counts only the household\'s sh
   assert.equal(ours.reduce((sum, e) => sum + e.amount, 0), totals.Asha + totals.Bela);
   assert.equal(householdShareEntries(entries, household, []), entries, 'a trip with no guests is untouched');
 });
+
+const GUEST_TRIP = { id: 'g', name: 'With guests', guests: ['Raja', 'Tanisha'] };
+const PEOPLE = { household: ['Yash', 'Kruti'], trips: [GUEST_TRIP] };
+const EVERYONE = ['Yash', 'Kruti', 'Raja', 'Tanisha'];
+const guestEntry = (id, amount, extra) => ({ id, tripId: 'g', ledger: 'travel', date: '2030-01-02', amount, localCurrency: 'VND', split: true, splitType: 'shared', payer: 'Kruti', paymentType: 'cash', ...extra });
+const guestAtm = (id, amount, extra) => guestEntry(id, amount, { paymentType: 'debit', isWithdrawal: true, splitAmong: ['Yash', 'Kruti'], ...extra });
+const nets = (entries) => Object.fromEntries(Object.entries(computeMemberTotals(excludeCashSpend(entries, PEOPLE), EVERYONE)).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+
+test('a guest outside the withdrawal owes their share of the cash to those who funded it', () => {
+  const entries = [guestAtm('w', 6000), guestEntry('ticket', 2199.83, { splitAmong: ['Yash', 'Kruti', 'Raja'] })];
+  // Yash and Kruti funded it, half each; Kruti made the withdrawal, so only the balance between them shifts.
+  const raja = computeSettlements(excludeCashSpend(entries, PEOPLE), 'travel', EVERYONE).filter((s) => s.debtor === 'Raja');
+  assert.equal(Math.round(raja.reduce((sum, s) => sum + s.amount, 0) * 100), 73328);
+});
+
+test('the guest shares move the cost without adding to the trip total', () => {
+  const entries = [guestAtm('w', 6000), guestEntry('tip', 366.64), guestEntry('coffee', 494.96, { splitAmong: ['Yash', 'Raja', 'Tanisha'] })];
+  const totals = nets(entries);
+  assert.equal(totals.Raja, 256.65);
+  assert.equal(totals.Tanisha, 256.65);
+  assert.equal(Math.round((totals.Yash + totals.Kruti) * 100), 600000 - 51330);
+  assert.equal(computeTripTotalSpend(entries, EVERYONE), 6000);
+});
+
+test('no extra guest share when the guest was in on the withdrawal, paid the cash, or no people are given', () => {
+  const shared = [guestAtm('w', 6000, { splitAmong: null }), guestEntry('tip', 400)];
+  assert.equal(excludeCashSpend(shared, PEOPLE).length, 1);
+  const theirOwn = [guestAtm('w', 6000), guestEntry('tip', 400, { payer: 'Raja' })];
+  assert.equal(excludeCashSpend(theirOwn, PEOPLE).length, 1);
+  assert.equal(excludeCashSpend([guestAtm('w', 6000), guestEntry('tip', 400)]).length, 1);
+});

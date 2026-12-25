@@ -1087,8 +1087,46 @@ export function getDefaultYear(availableYears, today = todayISO()) {
 // The one exception is cash an owner bought before the trip (starting cash with a rupee rate, see tripCash.js): nobody was
 // charged for it, so the part of a purchase it paid for counts, as paid by its owner. An exchange of two owners' cash
 // counts as each one's own part.
-export function excludeCashSpend(entries) {
-  return entries.flatMap((e) => (isCashPaid(e) || (isCashExchange(e) && e.ownCash?.length > 1) ? ownCashAsSpend(e) : [e]));
+// A second exception, when `people` ({ household, trips }) is given: a trip guest who was not in on any withdrawal of that
+// currency still owes their share of what the withdrawn cash bought (see guestCashShares).
+export function excludeCashSpend(entries, people = null) {
+  const spend = entries.flatMap((e) => (isCashPaid(e) || (isCashExchange(e) && e.ownCash?.length > 1) ? ownCashAsSpend(e) : [e]));
+  return people ? [...spend, ...guestCashShares(entries, people)] : spend;
+}
+
+// The withdrawal charged the people it was split between for the whole of the cash, so a guest outside it would never be
+// asked for a purchase made for them. Each such share is added as two entries: the guest owes it to a funder, and the
+// funder's own spend goes down by the same, so the trip total does not move. Left alone: a purchase a guest paid for (it
+// may be their own cash), and a guest who was in on any of the withdrawals (their share is already charged to them).
+function guestCashShares(entries, { household = [], trips = [] }) {
+  const out = [];
+  for (const trip of trips) {
+    const guests = trip.guests || [];
+    if (!guests.length) continue;
+    const names = [...new Set([...household, ...guests])];
+    const own = entries.filter((e) => (e.tripId ? e.tripId === trip.id : e.tripName === trip.name));
+    const withdrawals = own.filter((e) => isWithdrawalEntry(e) && !isCashExchange(e));
+    if (!withdrawals.length) continue;
+    for (const e of own) {
+      if (!isCashPaid(e) || guests.includes(resolveMemberName(e.payer, names))) continue;
+      const fundedPaise = toPaise(e.amount) - (e.ownCash || []).reduce((sum, p) => sum + toPaise(p.amount), 0);
+      if (!fundedPaise) continue;
+      const sameCurrency = withdrawals.filter((w) => (w.localCurrency || '') === (e.localCurrency || ''));
+      const funded = computeMemberTotals(sameCurrency.length ? sameCurrency : withdrawals, names);
+      const funders = names.filter((n) => funded[n] > 0);
+      const shares = computeMemberTotals([{ ...e, amount: fundedPaise / 100 }], names);
+      for (const guest of guests) {
+        if (funded[guest] > 0 || !toPaise(shares[guest])) continue;
+        const portions = customSharePortions(toPaise(shares[guest]), funded, funders);
+        for (const [funder, paise] of Object.entries(portions)) {
+          const base = { ...e, payer: funder, split: true, splitAmong: null, rewardPoints: null, paidWithPoints: null, ownCash: null };
+          out.push({ ...base, id: `${e.id}:${guest}:${funder}:owed`, amount: paise / 100, splitType: 'owed', owedBy: guest });
+          out.push({ ...base, id: `${e.id}:${guest}:${funder}:less`, amount: -paise / 100, splitType: 'custom', splitShares: { [funder]: 1 }, owedBy: null });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 // `ownCash` is [{ owner, amount }] (added by applyCashFunding). Who it was for stays as entered: a shared or custom split is
@@ -1436,6 +1474,8 @@ export function resolveAskQuery(spec, allEntries, members, trips = []) {
   }
   const tripLabel = scope === 'travel' && spec.trip ? ` (${spec.trip})` : '';
   const countable = scoped.filter((e) => isCountableSpend(e, month, scope));
+  const guestNames = new Set(trips.flatMap((t) => t.guests || []));
+  const cashPeople = { household: members.filter((m) => !guestNames.has(m)), trips };
 
   switch (spec.metric) {
     case 'total_spend': {
@@ -1455,13 +1495,13 @@ export function resolveAskQuery(spec, allEntries, members, trips = []) {
       // are already carried by the ATM withdrawal, so counting them again
       // inflated the answer (settlements/rollups are skipped inside
       // computeMemberTotals).
-      const basis = scope === 'travel' ? excludeCashSpend(scoped) : scoped;
+      const basis = scope === 'travel' ? excludeCashSpend(scoped, cashPeople) : scoped;
       const monthScoped = month ? basis.filter((e) => getMonthKey(e.date) === month) : basis;
       const totals = computeMemberTotals(monthScoped, members);
       return `${spec.member}${tripLabel} (${scopeLabel}): ${formatCurrency(totals[spec.member] || 0, currency)}.`;
     }
     case 'balance': {
-      const balanceEntries = scope === 'travel' ? excludeCashSpend(scoped) : scoped;
+      const balanceEntries = scope === 'travel' ? excludeCashSpend(scoped, cashPeople) : scoped;
       if (members.length > 2) {
         const settlements = computeSettlements(balanceEntries, scope, members);
         return settlements.length === 0

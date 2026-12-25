@@ -148,6 +148,9 @@ function TravelScreen() {
     [members, selectedTripObj],
   );
 
+  // Lets the balance charge a guest for withdrawn cash spent on them.
+  const cashPeople = useMemo(() => ({ household: members, trips: selectedTripObj ? [selectedTripObj] : [] }), [members, selectedTripObj]);
+
   // With guests along, the totals and charts show the household's own shares, or with the switch on everyone's.
   // Budgets always count the household's, and who owes whom always counts everyone.
   const [includeGuests, setIncludeGuests] = useState(false);
@@ -251,6 +254,7 @@ function TravelScreen() {
           {selectedTripObj && allTravelEntries && (
             <BalanceStrip
               ourShare={ourShare}
+              cashPeople={cashPeople}
               entries={tripEntries}
               ledger="travel"
               dbMembers={activeMembersList}
