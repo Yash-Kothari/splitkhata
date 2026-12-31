@@ -44,9 +44,11 @@ function Ends({ funds }) {
 // The yearly return (XIRR): what a steady rate would have to be for each rupee, from the day it went in, to become what
 // came out and what is held now.
 export default function PortfolioReturns({ returns, collapsible = false }) {
-  const { signed } = usePortfolioPrivacy();
+  const { money, signed } = usePortfolioPrivacy();
   const { funds, total, missing, estimated } = returns;
   const none = funds.length === 0 && !total.since;
+  const coveragePct = total.totalValue > 0 ? Math.round((total.value / total.totalValue) * 100) : null;
+  const coverageNote = missing.length && coveragePct != null ? `Covers ${money(total.value)} of ${money(total.totalValue)} (${coveragePct}%)` : null;
   return (
     <FoldCard
       title="Annual Return"
@@ -62,7 +64,7 @@ export default function PortfolioReturns({ returns, collapsible = false }) {
           <Line
             strong
             label={missing.length ? 'Funds With History' : 'All Funds'}
-            sub={total.since ? since(total.since) : null}
+            sub={[total.since ? since(total.since) : null, coverageNote].filter(Boolean).join(' · ') || null}
             value={rate(total.xirr)}
             tone={total.xirr == null ? 'text-ink' : gainClass(total.xirr)}
             valueSub={`${signed(total.gain)} gain`}

@@ -17,7 +17,7 @@ const MARKS = [5, 10, 15, 20, 25, 30];
 // default width on the web and runs out of the card).
 function Field({ label: text, value, onChange, width = '47%', secure = false }) {
   return (
-    <View style={{ width }}>
+    <View style={width === 'auto' ? { flex: 1, minWidth: 0 } : { width }}>
       <Text className={label} numberOfLines={1}>{text}</Text>
       <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" secureTextEntry={secure} aria-label={text} className={input} style={{ minWidth: 0, width: '100%' }} />
     </View>
@@ -93,9 +93,9 @@ export default function PortfolioProjection({ portfolio, sipPlan, collapsible = 
           </View>
           <Text className={`${label} mt-3`}>Yearly Return (%)</Text>
           <View className="flex-row" style={{ gap: 10 }}>
-            <Field label="Low" value={low} onChange={setLow} width="31%" />
-            <Field label="Middle" value={mid} onChange={setMid} width="31%" />
-            <Field label="High" value={high} onChange={setHigh} width="31%" />
+            <Field label="Low" value={low} onChange={setLow} width="auto" />
+            <Field label="Middle" value={mid} onChange={setMid} width="auto" />
+            <Field label="High" value={high} onChange={setHigh} width="auto" />
           </View>
 
           <View className="rounded-xl border border-ledger-green/20 bg-ledger-green/10 px-3.5 py-3 mt-4">

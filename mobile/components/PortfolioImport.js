@@ -221,13 +221,13 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
 
       {extra?.kind === 'crypto' ? (
         <PortfolioCryptoImport
-          key={text}
           parsed={extra.parsed}
           doc={cryptoDoc}
           onDone={(message) => {
             setImported(message);
             setText('');
             setChosen(null);
+            onClose?.();
           }}
         />
       ) : extra ? (
@@ -240,6 +240,7 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
             setImported(message);
             setText('');
             setChosen(null);
+            onClose?.();
           }}
         />
       ) : null}

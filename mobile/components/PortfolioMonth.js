@@ -13,7 +13,7 @@ const nameOf = (m) => `${MONTH[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 // Each recent month's change in value, split into what the market did and what you put in or took out; and whether the
 // SIP units expected between the last two imports arrived.
-export default function PortfolioMonth({ months, flows, sipChecks = [], funds = [], ledgers = {}, navByCode = {}, since = null, collapsible = false }) {
+export default function PortfolioMonth({ months, flows, sipChecks = [], funds = [], ledgers = {}, navByCode = {}, since = null, latestNavDate = null, collapsible = false }) {
   const { money, signed } = usePortfolioPrivacy();
   const [period, setPeriod] = useState(null);
   const past = usePeriodHistory(period, { funds, ledgers, navByCode });
@@ -41,6 +41,9 @@ export default function PortfolioMonth({ months, flows, sipChecks = [], funds = 
           <View key={m.month} className="mb-2">
             <Heading>{nameOf(m.month)}</Heading>
             <Line label="Value" sub={`${formatShortDate(m.from)} to ${formatShortDate(m.to)}`} value={money(m.end)} valueSub={`from ${money(m.start)}`} />
+            {!period && latestNavDate && m.to && m.to < latestNavDate ? (
+              <Note>To last equity close ({formatShortDate(m.to)}); later weekend liquid-fund move to {formatShortDate(latestNavDate)} is excluded.</Note>
+            ) : null}
             <Line label="Market Movement" value={signed(m.market)} tone={gainClass(m.market)} />
             <Line label="SIP Invested" value={money(f.sip)} />
             {f.other >= 1 ? <Line label="Other Purchases" value={money(f.other)} /> : null}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
@@ -29,11 +29,13 @@ function BarRow({ label, right, pct, sub }) {
 export default function PortfolioOverlap({ overlap, asOfDate, collapsible = false }) {
   const { money } = usePortfolioPrivacy();
   const [openState, setOpenState] = useState(false);
+  const [showAllShared, setShowAllShared] = useState(false);
+  const [showAllPairs, setShowAllPairs] = useState(false);
   const isOpen = !collapsible || openState;
   if (!overlap) return null;
   const { adani, shared, pairs } = overlap;
-  const topShared = shared.slice(0, 10);
-  const topPairs = pairs.slice(0, 8);
+  const topShared = showAllShared ? shared : shared.slice(0, 10);
+  const topPairs = showAllPairs ? pairs : pairs.slice(0, 8);
   const maxStock = adani.byStock[0]?.value || 1;
 
   return (
@@ -79,12 +81,22 @@ export default function PortfolioOverlap({ overlap, asOfDate, collapsible = fals
                 <Text className="font-body text-2xs text-muted-text">{s.funds.length} holdings: {s.funds.join(', ')}</Text>
               </View>
             ))}
+            {shared.length > 10 ? (
+              <Pressable onPress={() => setShowAllShared((v) => !v)} accessibilityRole="button" className="self-start mt-2 min-h-8 px-3 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+                <Text className="font-body-semibold text-xs text-ink">{showAllShared ? 'Show Fewer' : `Show All ${shared.length}`}</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {topPairs.length ? <Label>Funds That Overlap Most</Label> : null}
           {topPairs.map((p) => (
             <BarRow key={`${p.a}|${p.b}`} label={`${p.a} + ${p.b}`} right={`${p.pct.toFixed(0)}%`} pct={(p.pct / (topPairs[0].pct || 1)) * 100} />
           ))}
+          {pairs.length > 8 ? (
+            <Pressable onPress={() => setShowAllPairs((v) => !v)} accessibilityRole="button" className="self-start mb-2 min-h-8 px-3 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+              <Text className="font-body-semibold text-xs text-ink">{showAllPairs ? 'Show Fewer' : `Show All ${pairs.length}`}</Text>
+            </Pressable>
+          ) : null}
           <Text className="font-body text-2xs text-muted-text mt-1">Overlap is the sum of the smaller weight for each stock two funds share.</Text>
           <Text className="font-body text-2xs text-muted-text mt-1">
             Built from each fund's top 15 to 20 disclosed holdings (aggregator data), so every figure here is a floor, and futures positions are left out.

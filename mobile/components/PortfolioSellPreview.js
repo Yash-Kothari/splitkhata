@@ -23,7 +23,7 @@ const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 // "What if I redeemed this today?": which units go (oldest first), the exit load, the gain and the extra tax. Nothing is
 // recorded or sent anywhere.
 export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor, detailsFor, lockInFor, slabPct, today, startKey = '', collapsible = false }) {
-  const { money, signed, units } = usePortfolioPrivacy();
+  const { money, signed, units, hidden } = usePortfolioPrivacy();
   const [key, setKey] = useState(startKey);
   const [mode, setMode] = useState('amount');
   const [text, setText] = useState('');
@@ -72,6 +72,7 @@ export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor
               value={text}
               onChangeText={setText}
               keyboardType="decimal-pad"
+              secureTextEntry={hidden}
               placeholder={mode === 'amount' ? 'Rupees to redeem' : 'Units to redeem'}
               aria-label={mode === 'amount' ? 'Rupees to redeem' : 'Units to redeem'}
               className={input}

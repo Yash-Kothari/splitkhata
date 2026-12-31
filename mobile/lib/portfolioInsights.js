@@ -120,14 +120,21 @@ export function aimSips({ rows, funds, info, targets, plan = {} }) {
 
 // ---------- fees ----------
 
+// Whether a fund is a Regular plan (higher ongoing distributor commission than Direct).
+export const isRegularPlan = (fund) => /\bregular\b|\(reg\)/i.test(`${fund?.name || ''} ${fund?.short || ''}`);
+
 // What each fund's expense ratio costs a year on today's value. The fee is already inside the NAV; this only shows it.
 export function computeFees({ rows, info }) {
   const funds = [];
   const missing = [];
+  const regular = [];
   let covered = 0;
+  let totalValue = 0;
   let asOf = null;
   for (const r of rows || []) {
     if (isStock(r) || !(r.value > 0)) continue;
+    totalValue += r.value;
+    if (isRegularPlan(r)) regular.push({ key: r.key, short: r.short || r.name, value: r.value });
     const d = fundDetails(r, info);
     const ter = Number(d.ter);
     if (d.ter == null || !Number.isFinite(ter)) {
@@ -140,7 +147,17 @@ export function computeFees({ rows, info }) {
   }
   funds.sort((a, b) => b.yearly - a.yearly);
   const yearly = funds.reduce((a, f) => a + f.yearly, 0);
-  return { funds, missing, yearly, avgTer: covered > 0 ? (yearly / covered) * 100 : null, asOf };
+  const regularValue = regular.reduce((a, r) => a + r.value, 0);
+  return {
+    funds,
+    missing,
+    yearly,
+    avgTer: covered > 0 ? (yearly / covered) * 100 : null,
+    asOf,
+    covered,
+    totalValue,
+    regular: { count: regular.length, value: regularValue, names: regular.map((r) => r.short) },
+  };
 }
 
 // ---------- drawdown ----------
@@ -279,8 +296,17 @@ export function parseFundInfo(json, { funds }) {
   return { ok: true, asOf, funds: out, names };
 }
 
+// Per-owner slab rate when saved, else the shared slabPct fallback.
+export function slabPctForOwner(owner, targetsDoc, defaultSlab = 30) {
+  const byOwner = targetsDoc?.slabPctByOwner;
+  if (owner && byOwner && byOwner[owner] != null && Number.isFinite(Number(byOwner[owner]))) {
+    return Number(byOwner[owner]);
+  }
+  return targetsDoc?.slabPct != null && Number.isFinite(Number(targetsDoc.slabPct)) ? Number(targetsDoc.slabPct) : defaultSlab;
+}
+
 // Targets as typed in Settings: percentages that add up to 100 (blank means 0), and the slab rate used for tax estimates.
-export function checkTargets(mix, slabPct) {
+export function checkTargets(mix, slabPct, slabPctByOwner = null) {
   const clean = {};
   let sum = 0;
   for (const [k, label] of ASSETS) {
@@ -292,6 +318,21 @@ export function checkTargets(mix, slabPct) {
   }
   const slab = Number(slabPct);
   if (!Number.isFinite(slab) || slab < 0 || slab > 45) return { ok: false, error: 'Enter your slab rate, between 0 and 45.' };
+  const cleanByOwner = {};
+  if (slabPctByOwner && typeof slabPctByOwner === 'object') {
+    for (const [owner, raw] of Object.entries(slabPctByOwner)) {
+      const text = String(raw ?? '').trim();
+      if (text === '') continue;
+      const n = Number(text);
+      if (!Number.isFinite(n) || n < 0 || n > 45) return { ok: false, error: `Enter a slab rate between 0 and 45 for ${owner}.` };
+      cleanByOwner[owner] = n;
+    }
+  }
   if (sum !== 0 && Math.abs(sum - 100) > 0.01) return { ok: false, error: `The targets add up to ${Math.round(sum * 10) / 10}%, not 100%.` };
-  return { ok: true, mix: sum === 0 ? null : clean, slabPct: slab };
+  return {
+    ok: true,
+    mix: sum === 0 ? null : clean,
+    slabPct: slab,
+    ...(Object.keys(cleanByOwner).length ? { slabPctByOwner: cleanByOwner } : {}),
+  };
 }

@@ -6,6 +6,7 @@ import { getJSON, setJSON } from '../lib/deviceStore';
 import { formatShortDate, ownersOf, isStock, otherFundsLabel } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { indexFor } from '../lib/fairBenchmark';
+import { isRegularPlan } from '../lib/portfolioInsights';
 import { arrowOf, gainClass, signedPct } from './PortfolioSummary';
 
 // A fund this many points or more behind the index over a year is tagged; closer than that is within an index fund's own drag.
@@ -46,6 +47,10 @@ const FundRow = memo(function FundRow({ r, annual = null, drawdown = null, behin
               {stock ? (
                 <View className="px-1.5 py-0.5 rounded bg-mustard/20">
                   <Text className="font-mono text-2xs text-mustard">price at import</Text>
+                </View>
+              ) : isRegularPlan(r) ? (
+                <View className="px-1.5 py-0.5 rounded bg-mustard/20">
+                  <Text className="font-mono text-2xs text-mustard">Regular</Text>
                 </View>
               ) : null}
               {behind != null ? (

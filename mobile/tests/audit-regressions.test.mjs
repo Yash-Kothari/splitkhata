@@ -12,15 +12,18 @@ import {
   getCategoryMoMComparison,
   parseAmountInput,
   computeMemberTotalsForPeriod,
+  groupByCategory,
+  groupByPaymentMethod,
+  householdShareEntries,
   toCsv,
   CARD_STRATEGY_DEFAULTS,
 } from '../lib/utils.js';
 import { withMarkupRate } from '../lib/forex.js';
 import { limitResetText } from '../lib/errorReporting.js';
-import { computeTax, parseTransactions } from '../lib/portfolioLedger.js';
-import { buildNavByCode, computePortfolio, portfolioForBackup, computeBenchmarkTable, holdingsToCsv } from '../lib/portfolio.js';
-import { assetOf, parseFundInfo } from '../lib/portfolioInsights.js';
-import { monthRecord } from '../lib/netWorth.js';
+import { computeTax, parseTransactions, computeReturns } from '../lib/portfolioLedger.js';
+import { buildNavByCode, computePortfolio, computeSyncStatus, portfolioForBackup, computeBenchmarkTable, holdingsToCsv } from '../lib/portfolio.js';
+import { assetOf, computeFees, isRegularPlan, parseFundInfo, checkTargets, slabPctForOwner } from '../lib/portfolioInsights.js';
+import { changeSince, monthRecord } from '../lib/netWorth.js';
 import { spendByMonth } from '../lib/health.js';
 import { parseCrypto } from '../lib/crypto.js';
 import { goalProgress } from '../lib/goals.js';
@@ -273,4 +276,89 @@ test('periodReturn matches unpriced funds by key as well as display name', () =>
     to: '2026-09-30',
   });
   assert.ok(res);
+});
+
+test('groupByCategory and groupByPaymentMethod do not accumulate per-entry rounding on fractional guest shares', () => {
+  // 30 entries of ₹100 split 3 ways (Yash + Kruti + 1 guest) = exact ₹2,000.00 (not ₹2,000.10).
+  const entries = Array.from({ length: 30 }, (_, i) => ({
+    id: `e${i}`,
+    ledger: 'travel',
+    date: '2026-12-10',
+    amount: 100,
+    payer: 'Yash',
+    category: 'Commute',
+    paymentMethod: 'HSBC Live+',
+    split: true,
+    splitType: 'shared',
+  }));
+  const ours = householdShareEntries(entries, ['Yash', 'Kruti'], ['Guest']);
+  assert.equal(groupByCategory(ours, null, 'travel')[0].amount, 2000);
+  assert.equal(groupByPaymentMethod(ours, null, 'travel')[0].amount, 2000);
+});
+
+test('changeSince reports owners newly added since baseline log date', () => {
+  const res = changeSince({
+    log: { '2026-12-04': { Yash: 100000, Kruti: 0 } },
+    owners: ['Yash', 'Kruti'],
+    total: 150000,
+    byOwner: { Yash: 105000, Kruti: 45000 },
+    today: '2026-12-10',
+  });
+  assert.deepEqual(res.addedOwners, ['Kruti']);
+});
+
+test('computeFees returns coverage values and detects Regular-plan funds', () => {
+  assert.equal(isRegularPlan({ name: 'AB Flexi Cap (Regular)', short: 'AB Flexi' }), true);
+  assert.equal(isRegularPlan({ name: 'Parag Parikh Flexi Cap Direct', short: 'PPFAS' }), false);
+  const fees = computeFees({
+    rows: [
+      { key: 'a', name: 'AB Flexi Cap (Regular)', short: 'AB Flexi', value: 1000 },
+      { key: 'b', name: 'Direct Fund', short: 'Direct', value: 3000 },
+    ],
+    info: { b: { ter: 0.5, asOf: '2026-12-01' } },
+  });
+  assert.equal(fees.covered, 3000);
+  assert.equal(fees.totalValue, 4000);
+  assert.equal(fees.regular.count, 1);
+  assert.equal(fees.regular.value, 1000);
+});
+
+test('computeReturns reports covered and total mutual fund values', () => {
+  const res = computeReturns({
+    rows: [
+      { key: 'f1', short: 'F1', value: 2000, navDate: '2026-12-01' },
+      { key: 'f2', short: 'F2', value: 3000, navDate: '2026-12-01' },
+    ],
+    funds: [
+      { key: 'f1', group: 'zerodha' },
+      { key: 'f2', group: 'other' },
+    ],
+    ledgers: { f1: { flows: [{ date: '2025-01-01', amount: -1500 }], estimated: false } },
+    today: '2026-12-01',
+  });
+  assert.equal(res.total.value, 2000);
+  assert.equal(res.total.totalValue, 5000);
+});
+
+test('checkTargets and slabPctForOwner support per-owner tax slab rates', () => {
+  const checked = checkTargets({ equity: 100 }, 30, { Yash: '30', Kruti: '20' });
+  assert.equal(checked.ok, true);
+  assert.deepEqual(checked.slabPctByOwner, { Yash: 30, Kruti: 20 });
+  assert.equal(slabPctForOwner('Kruti', checked), 20);
+  assert.equal(slabPctForOwner('Other', checked), 30);
+});
+
+test('computeSyncStatus only counts owners who actually hold funds at a place', () => {
+  const status = computeSyncStatus({
+    funds: [
+      { key: 'y1', owner: 'Yash', group: 'zerodha' },
+      { key: 'k1', owner: 'Kruti', group: 'other' },
+    ],
+    snapshots: [{ source: 'kite', owner: 'Yash', date: '2026-12-04' }],
+    state: {},
+    view: null,
+    today: '2026-12-05',
+  });
+  assert.equal(status.kite.level, 'fresh');
+  assert.deepEqual(status.kiteByOwner.map((x) => x.owner), ['Yash']);
 });

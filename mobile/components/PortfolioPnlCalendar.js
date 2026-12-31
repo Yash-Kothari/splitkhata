@@ -38,7 +38,7 @@ function Calendar({ funds, ledgers, navByCode, since }) {
                 const gain = date ? byDate[date] : undefined;
                 const tint = gain == null || Math.abs(gain) < 0.5 ? 'bg-paper' : gain > 0 ? 'bg-ledger-green/15' : 'bg-stamp-red/15';
                 return (
-                  <View key={date || i} className="flex-1 p-0.5">
+                  <View key={date || i} className="flex-1 p-px">
                     {date ? (
                       <Pressable
                         onPress={() => setPicked(date)}

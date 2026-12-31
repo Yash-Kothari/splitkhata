@@ -118,10 +118,12 @@ export default function AskQuestion() {
     <>
       <Pressable
         onPress={() => setOpen((v) => !v)}
-        className="absolute right-4 w-14 h-14 rounded-full bg-ledger-green items-center justify-center"
-        style={{ bottom: 96 + safeBottom, ...shadowStyle({ color: '#000000', x: 0, y: 2, blur: 4, opacity: 0.2 }) }}
+        accessibilityRole="button"
+        accessibilityLabel={open ? 'Close Ask panel' : 'Ask about this data'}
+        className="absolute right-3 w-12 h-12 rounded-full bg-ledger-green items-center justify-center"
+        style={{ bottom: 80 + safeBottom, ...shadowStyle({ color: '#000000', x: 0, y: 2, blur: 4, opacity: 0.2 }) }}
       >
-        <Text style={{ fontSize: 22 }}>{open ? '✕' : '✨'}</Text>
+        <Text style={{ fontSize: 20 }}>{open ? '✕' : '✨'}</Text>
       </Pressable>
 
       {open && (

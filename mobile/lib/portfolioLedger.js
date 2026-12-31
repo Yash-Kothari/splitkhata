@@ -207,11 +207,13 @@ export function computeReturns({ rows, funds, ledgers, today }) {
   const all = [];
   const grouped = {};
   let value = 0;
+  let totalValue = 0;
   const byKey = new Map((rows || []).map((r) => [r.key, r]));
   for (const f of funds || []) {
     if (isStock(f)) continue;
     const ledger = ledgers?.[f.key];
     const r = byKey.get(f.key);
+    if (r) totalValue += r.value || 0;
     if (!ledger) {
       if (r) missing.push(r.short || r.name);
       continue;
@@ -238,7 +240,7 @@ export function computeReturns({ rows, funds, ledgers, today }) {
       return [group, daysBetween(start, today) >= XIRR_MIN_DAYS ? xirr(list) : null];
     }),
   );
-  return { byGroup, funds: out, missing, total: { xirr: total, since: first || null, gain: received - paid, value, paid, returned: received - value }, estimated: out.some((x) => x.estimated) };
+  return { byGroup, funds: out, missing, total: { xirr: total, since: first || null, gain: received - paid, value, totalValue, paid, returned: received - value }, estimated: out.some((x) => x.estimated) };
 }
 
 // ---------- tax ----------

@@ -7,6 +7,7 @@ import { formatShortDate } from '../lib/portfolio';
 export default function PortfolioFees({ fees, collapsible = false }) {
   const { money } = usePortfolioPrivacy();
   const none = fees.funds.length === 0;
+  const coveragePct = fees.totalValue > 0 ? Math.round((fees.covered / fees.totalValue) * 100) : null;
   return (
     <FoldCard
       title="Fund Fees"
@@ -18,7 +19,18 @@ export default function PortfolioFees({ fees, collapsible = false }) {
         <Note>Ask Claude for the fund details file, then paste it in Settings → Portfolio → Import & Export.</Note>
       ) : (
         <View>
-          <Line strong label={fees.missing.length ? 'Funds With a Ratio' : 'All Funds'} value={money(fees.yearly)} valueSub={`${fees.avgTer.toFixed(2)}% average`} />
+          <Line
+            strong
+            label={fees.missing.length ? 'Funds With a Ratio' : 'All Funds'}
+            sub={fees.missing.length && coveragePct != null ? `Covers ${money(fees.covered)} of ${money(fees.totalValue)} (${coveragePct}%)` : null}
+            value={money(fees.yearly)}
+            valueSub={`${fees.avgTer.toFixed(2)}% average`}
+          />
+          {fees.regular?.count > 0 ? (
+            <Note tone="text-mustard">
+              {fees.regular.count === 1 ? '1 Regular-plan fund' : `${fees.regular.count} Regular-plan funds`} ({money(fees.regular.value)}): {fees.regular.names.join(', ')}. Regular plans carry higher distributor commissions than Direct plans.
+            </Note>
+          ) : null}
           <FundLines items={fees.funds} render={(f) => <Line key={f.key} label={f.short} value={money(f.yearly)} valueSub={`${f.ter.toFixed(2)}%`} />} />
           <Note>
             Already taken out of each NAV, so you do not pay this separately. Ratios as of {formatShortDate(fees.asOf)}.

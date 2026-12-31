@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect } from 'expo-router';
 import { View, Text, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { FEATURES } from '../../lib/edition';
@@ -117,6 +117,11 @@ function PortfolioScreen() {
   const taxClassFor = useCallback((fund) => taxClassOf(fund, p.fundInfo), [p.fundInfo]);
   const detailsFor = useCallback((fund) => fundDetails(fund, p.fundInfo), [p.fundInfo]);
   const lockInFor = useCallback((fund) => lockInMonthsOf(fund, p.fundInfo), [p.fundInfo]);
+  const riskFor = useMemo(
+    () => (p.loading || !p.hasSetup ? null : fundRisk(p)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [p.loading, p.hasSetup, p.viewFunds, p.funds, p.snapshots, p.navByCode, p.sipPlan, p.sipSchedule, p.trades, p.history],
+  );
 
   const sync = (
     <PortfolioSyncCard
@@ -171,11 +176,11 @@ function PortfolioScreen() {
       </View>
     );
   } else {
-    // What the cards need to look back at an earlier month.
+    // Memoized risk figures shared between the Overview headline and Insights.
+    const today = todayISO();
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
-    const coins = computeCrypto(p.cryptoDoc, { owner: p.view, today: todayISO() });
-    // Shown in the headline and on Insights.
-    const risk = fundRisk(p);
+    const coins = section === 'overview' || section === 'insights' ? computeCrypto(p.cryptoDoc, { owner: p.view, today }) : null;
+    const risk = section === 'overview' || section === 'insights' ? riskFor : null;
     const summary = (
       <PortfolioSummary key="summary" risk={risk} portfolio={p.portfolio} view={p.view} crypto={coins} returns={p.returns} funds={p.viewFunds} ledgers={p.ledgers} benchmark={p.benchmark} />
     );
@@ -208,7 +213,7 @@ function PortfolioScreen() {
         collapsible={fold}
       />
     );
-    const month = <PortfolioMonth key={`month:${p.view || 'all'}`} months={p.months} flows={p.flows} sipChecks={p.sipChecks} {...past} collapsible={fold} />;
+    const month = <PortfolioMonth key={`month:${p.view || 'all'}`} months={p.months} flows={p.flows} sipChecks={p.sipChecks} latestNavDate={p.portfolio.navDate} {...past} collapsible={fold} />;
     const emergency = (
       <PortfolioEmergencyCover
         key="emergency"
@@ -237,59 +242,78 @@ function PortfolioScreen() {
         collapsible={fold}
       />
     );
-    const columns = {
-      // On a phone the cards run in this order; with room for two columns the charts sit beside the figures.
-      health: <PortfolioHealth p={p} today={todayISO()} wide={isWide} columns={Columns} onEdit={() => openSettings('portfolioHealth')} />,
-      overview: isWide ? (
-        <Columns wide left={[summary, attention, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
-      ) : (
-        <View>{[summary, attention, daily, value, crypto, netWorth, month, sync, emergency]}</View>
-      ),
-      funds: (
-        <Columns
-          wide={isWide}
-          left={<PortfolioFundList portfolio={p.portfolio} view={p.view} returns={p.returns.funds} drawdowns={p.drawdowns} benchmarkTable={p.benchmarkTable} fundInfo={p.fundInfo} onTrade={() => setTrading(true)} ledgers={p.ledgers} onSale={previewSaleOf} />}
-          right={<PortfolioBenchmark table={p.benchmarkTable} benchmark={p.benchmark} rows={p.portfolio.rows} navByCode={p.navByCode} collapsible={fold} />}
-        />
-      ),
-      insights: (
-        <Columns
-          wide={isWide}
-          left={
-            <>
-              <PortfolioReturns returns={p.returns} collapsible={fold} />
-              <PortfolioRisk risk={risk} collapsible={fold} />
-              <PortfolioYearReview key={`year:${p.view || 'all'}`} p={p} owners={p.view ? [p.view] : p.owners} taxClassFor={taxClassFor} today={todayISO()} collapsible={fold} />
-              <PortfolioIndexCompare key={`index:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} rows={p.portfolio.rows} benchmark={p.benchmark} collapsible={fold} />
-              <PortfolioMovers key={`movers:${p.view || 'all'}`} rows={p.portfolio.rows} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
-              <PortfolioPnlCalendar key={`calendar:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
-            </>
-          }
-          right={
-            <>
-              <PortfolioAllocation key={p.view || 'all'} rows={p.portfolio.rows} byPerson={p.owners.length > 1 && !p.view} hasStocks={p.portfolio.byKind.stocks.count > 0} collapsible={fold} defaultOpen />
-              <PortfolioAssetMix mix={p.assetMix} aim={aim} collapsible={fold} onEdit={() => openSettings('portfolioTargets')} />
-              <PortfolioLimits evaluated={p.evaluatedLimits} saved={p.limitsSaved} collapsible={fold} defaultOpen onEdit={() => openSettings('portfolioLimits')} />
-              <PortfolioOverlap overlap={p.overlap} asOfDate={p.overlapData?.asOfDate} collapsible={fold} />
-              <PortfolioFees fees={p.fees} collapsible={fold} />
-            </>
-          }
-        />
-      ),
-      plan: (
+    const renderSection = () => {
+      if (section === 'health') {
+        return <PortfolioHealth p={p} today={today} wide={isWide} columns={Columns} onEdit={() => openSettings('portfolioHealth')} />;
+      }
+      if (section === 'overview') {
+        return isWide ? (
+          <Columns wide left={[summary, attention, crypto, netWorth, sync]} right={[daily, value, month, emergency]} />
+        ) : (
+          <View>{[summary, attention, daily, value, crypto, netWorth, month, sync, emergency]}</View>
+        );
+      }
+      if (section === 'funds') {
+        return (
+          <Columns
+            wide={isWide}
+            left={<PortfolioFundList portfolio={p.portfolio} view={p.view} returns={p.returns.funds} drawdowns={p.drawdowns} benchmarkTable={p.benchmarkTable} fundInfo={p.fundInfo} onTrade={() => setTrading(true)} ledgers={p.ledgers} onSale={previewSaleOf} />}
+            right={<PortfolioBenchmark table={p.benchmarkTable} benchmark={p.benchmark} rows={p.portfolio.rows} navByCode={p.navByCode} collapsible={fold} />}
+          />
+        );
+      }
+      if (section === 'insights') {
+        return (
+          <Columns
+            wide={isWide}
+            left={
+              <>
+                <PortfolioReturns returns={p.returns} collapsible={fold} />
+                <PortfolioRisk risk={risk} collapsible={fold} />
+                <PortfolioYearReview key={`year:${p.view || 'all'}`} p={p} owners={p.view ? [p.view] : p.owners} taxClassFor={taxClassFor} today={today} collapsible={fold} />
+                <PortfolioIndexCompare key={`index:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} rows={p.portfolio.rows} benchmark={p.benchmark} collapsible={fold} />
+                <PortfolioMovers key={`movers:${p.view || 'all'}`} rows={p.portfolio.rows} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
+                <PortfolioPnlCalendar key={`calendar:${p.view || 'all'}`} funds={p.viewFunds} ledgers={p.ledgers} navByCode={p.navByCode} since={p.since} collapsible={fold} />
+              </>
+            }
+            right={
+              <>
+                <PortfolioAllocation key={p.view || 'all'} rows={p.portfolio.rows} byPerson={p.owners.length > 1 && !p.view} hasStocks={p.portfolio.byKind.stocks.count > 0} collapsible={fold} defaultOpen />
+                <PortfolioAssetMix
+                  mix={p.assetMix}
+                  aim={aim}
+                  rows={p.portfolio.rows}
+                  crypto={cryptoByOwner(p.cryptoDoc)}
+                  netWorthDoc={p.netWorthDoc}
+                  fundInfo={p.fundInfo}
+                  view={p.view}
+                  today={today}
+                  collapsible={fold}
+                  onEdit={() => openSettings('portfolioTargets')}
+                />
+                <PortfolioLimits evaluated={p.evaluatedLimits} saved={p.limitsSaved} collapsible={fold} defaultOpen onEdit={() => openSettings('portfolioLimits')} />
+                <PortfolioOverlap overlap={p.overlap} asOfDate={p.overlapData?.asOfDate} collapsible={fold} />
+                <PortfolioFees fees={p.fees} collapsible={fold} />
+              </>
+            }
+          />
+        );
+      }
+      return (
         <Columns
           wide={isWide}
           left={
             <>
               {saleFor ? sell : null}
-              <PortfolioCalendar p={p} today={todayISO()} taxClassFor={taxClassFor} detailsFor={detailsFor} lockInFor={lockInFor} collapsible={fold} />
+              <PortfolioCalendar p={p} today={today} taxClassFor={taxClassFor} detailsFor={detailsFor} lockInFor={lockInFor} collapsible={fold} />
               <PortfolioGains
                 funds={p.viewFunds}
                 owners={p.view ? [p.view] : p.owners}
                 ledgers={p.ledgers}
                 taxClassFor={taxClassFor}
                 slabPct={p.slabPct}
-                today={todayISO()}
+                slabPctFor={p.slabPctFor}
+                today={today}
                 collapsible={fold}
               />
               <PortfolioHarvest
@@ -300,7 +324,7 @@ function PortfolioScreen() {
                 taxClassFor={taxClassFor}
                 detailsFor={detailsFor}
                 lockInFor={lockInFor}
-                today={todayISO()}
+                today={today}
                 collapsible={fold}
               />
               <PortfolioDates
@@ -310,7 +334,7 @@ function PortfolioScreen() {
                 detailsFor={detailsFor}
                 lockInFor={lockInFor}
                 multi={p.owners.length > 1 && !p.view}
-                today={todayISO()}
+                today={today}
                 collapsible={fold}
               />
               {saleFor ? null : sell}
@@ -318,9 +342,9 @@ function PortfolioScreen() {
           }
           right={
             <>
-              <PortfolioLoanPlanner doc={p.netWorthDoc} view={p.view} today={todayISO()} onEdit={() => openSettings('portfolioNetWorth')} collapsible={fold} />
-              <PortfolioGoals p={p} today={todayISO()} onEdit={() => openSettings('portfolioGoals')} collapsible={fold} />
-              <PortfolioInsurance doc={p.insuranceDoc} view={p.view} today={todayISO()} onEdit={() => openSettings('portfolioInsurance')} collapsible={fold} />
+              <PortfolioLoanPlanner doc={p.netWorthDoc} view={p.view} today={today} onEdit={() => openSettings('portfolioNetWorth')} collapsible={fold} />
+              <PortfolioGoals p={p} today={today} onEdit={() => openSettings('portfolioGoals')} collapsible={fold} />
+              <PortfolioInsurance doc={p.insuranceDoc} view={p.view} today={today} onEdit={() => openSettings('portfolioInsurance')} collapsible={fold} />
               <PortfolioWhatIf
                 key={`whatif:${JSON.stringify(p.viewSipPlan)}`}
                 portfolio={p.portfolio}
@@ -335,7 +359,7 @@ function PortfolioScreen() {
             </>
           }
         />
-      ),
+      );
     };
     blocks = [
       <View key="people" className={p.owners.length > 1 ? 'mb-3' : ''}>
@@ -344,7 +368,7 @@ function PortfolioScreen() {
       <View key="nav" className="bg-paper pt-1">
         <PortfolioSectionNav sections={SECTIONS} active={section} onChange={showSection} />
       </View>,
-      <View key="section">{columns[section]}</View>,
+      <View key="section">{renderSection()}</View>,
     ];
     sticky = [1];
   }

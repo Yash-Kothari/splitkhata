@@ -20,15 +20,18 @@ function Row({ label, value, onChange }) {
 }
 
 // Settings page: the asset mix you are aiming for, and the slab rate the tax estimates use.
-export default function PortfolioTargets({ targets, slabPct }) {
+export default function PortfolioTargets({ targets, slabPct, slabPctByOwner = {}, owners = [] }) {
   const [mix, setMix] = useState(() => Object.fromEntries(ASSETS.map(([k]) => [k, targets?.[k] != null ? String(targets[k]) : ''])));
   const [slab, setSlab] = useState(String(slabPct));
+  const [ownerSlabs, setOwnerSlabs] = useState(() =>
+    Object.fromEntries(owners.map((o) => [o, slabPctByOwner?.[o] != null ? String(slabPctByOwner[o]) : ''])),
+  );
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const sum = ASSETS.reduce((a, [k]) => a + (Number(mix[k]) || 0), 0);
 
   async function handleSave() {
-    const checked = checkTargets(mix, slab);
+    const checked = checkTargets(mix, slab, owners.length > 1 ? ownerSlabs : null);
     if (!checked.ok) {
       notify('Check the numbers', checked.error);
       return;
@@ -49,7 +52,20 @@ export default function PortfolioTargets({ targets, slabPct }) {
         <Row key={k} label={label} value={mix[k]} onChange={(t) => { setMix((m) => ({ ...m, [k]: t })); setDone(false); }} />
       ))}
       <Text className={`font-body text-xs ${sum === 0 || Math.abs(sum - 100) < 0.01 ? 'text-muted-text' : 'text-stamp-red'}`}>Total {Math.round(sum * 10) / 10}%</Text>
-      <Row label="Tax Slab Rate" value={slab} onChange={(t) => { setSlab(t); setDone(false); }} />
+      <Row label={owners.length > 1 ? 'Default Tax Slab Rate' : 'Tax Slab Rate'} value={slab} onChange={(t) => { setSlab(t); setDone(false); }} />
+      {owners.length > 1
+        ? owners.map((o) => (
+            <Row
+              key={o}
+              label={`${o} Tax Slab Rate (Optional)`}
+              value={ownerSlabs[o] ?? ''}
+              onChange={(t) => {
+                setOwnerSlabs((m) => ({ ...m, [o]: t }));
+                setDone(false);
+              }}
+            />
+          ))
+        : null}
       <View className="flex-row items-center gap-2">
         <Pressable onPress={handleSave} disabled={saving} className="min-h-10 px-3.5 rounded-lg bg-ledger-green items-center justify-center disabled:opacity-50">
           {saving ? <ActivityIndicator color="white" /> : <Text className="font-body-semibold text-xs text-white">Save Targets</Text>}

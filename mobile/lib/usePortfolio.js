@@ -143,6 +143,11 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
   const fundInfo = useMemo(() => docs?.fundinfo?.funds || {}, [docs]);
   const targets = docs?.targets?.mix || null;
   const slabPct = docs?.targets?.slabPct ?? TAX.slabDefault;
+  const slabPctByOwner = useMemo(() => docs?.targets?.slabPctByOwner || {}, [docs]);
+  const slabPctFor = useCallback(
+    (owner) => (owner && slabPctByOwner[owner] != null ? Number(slabPctByOwner[owner]) : slabPct),
+    [slabPctByOwner, slabPct],
+  );
 
   const portfolio = useMemo(
     () => computePortfolio({ funds: viewFunds, snapshots, navByCode, sipPlan, sipSchedule, trades }),
@@ -331,6 +336,8 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     fundInfo,
     targets,
     slabPct,
+    slabPctByOwner,
+    slabPctFor,
     netWorthDoc: docs?.networth || null,
     cryptoDoc: docs?.crypto || null,
     goalsDoc: docs?.goals || null,

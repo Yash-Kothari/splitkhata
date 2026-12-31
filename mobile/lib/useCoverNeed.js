@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import useHealthData from './useHealthData';
+import { subscribeHealthDataCache, getHealthDataSnapshot } from './useHealthData';
 import { getJSON } from './deviceStore';
 import { DEFAULT_OWNER } from './portfolio';
 import { settingsOf, spendByMonth, loansOf, coverCheck, healthOwner } from './health';
 
-// The Health section's cover check, for Needs Attention: the same person and so the same figures as there. Null until
-// the records have loaded; with no full month of spending, only the health policy can be judged.
+// The Health section's cover check, for Needs Attention: reads the Health cache
+// without eagerly opening 8 Firestore subscriptions on Overview mount. Null until
+// Health has been opened once in this session.
 export default function useCoverNeed(p, today) {
-  const data = /** @type {{ ready: boolean, [key: string]: any }} */ (useHealthData());
+  const [data, setData] = useState(getHealthDataSnapshot);
   const [choice, setChoice] = useState(null);
+  useEffect(() => subscribeHealthDataCache(setData), []);
   useEffect(() => {
     let live = true;
     getJSON('portfolio_health_person', DEFAULT_OWNER).then((stored) => live && setChoice(stored));

@@ -281,4 +281,12 @@ test('audit guards: HTML, service worker, PIN gate, error reporting, privacy mas
     const src = readFileSync(file, 'utf8');
     assert.ok(!/subscribeToCategories\(\s*['"]/.test(src), `${file.slice(root.length + 1)}: subscribeToCategories takes (onData, onError), not a ledger string`);
   }
+
+  assert.ok(html.includes('name="mobile-web-app-capable"'), 'public/index.html should include mobile-web-app-capable');
+  const groups = readFileSync(join(root, 'components', 'CardTransactionGroups.js'), 'utf8');
+  assert.ok(groups.includes('g.txns.every((t) => t.paidAt != null)'), 'statement-only cycle headers must reflect per-statement paidAt');
+  for (const name of ['PortfolioTradeForm.js', 'PortfolioSellPreview.js']) {
+    const src = readFileSync(join(root, 'components', name), 'utf8');
+    assert.ok(src.includes('secureTextEntry={hidden}'), `${name} must mask typed inputs when Hide Amounts is on`);
+  }
 });

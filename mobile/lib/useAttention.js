@@ -31,7 +31,13 @@ export default function useAttention(p, today, money) {
       mix: p.assetMix,
       harvest: withHistory.map((owner) => ({ owner, h: harvestPlan({ ...tax, funds: p.viewFunds, owner }) })),
       // Each person's tax is their own.
-      gainsTax: withHistory.map((owner) => ({ owner, tax: computeTax(realisedGains({ funds: p.viewFunds, ledgers: p.ledgers, taxClassOf: tax.taxClassOf, owner, today }).buckets, p.slabPct) })),
+      gainsTax: withHistory.map((owner) => ({
+        owner,
+        tax: computeTax(
+          realisedGains({ funds: p.viewFunds, ledgers: p.ledgers, taxClassOf: tax.taxClassOf, owner, today }).buckets,
+          p.slabPctFor ? p.slabPctFor(owner) : p.slabPct,
+        ),
+      })),
       cover,
       today,
       money,

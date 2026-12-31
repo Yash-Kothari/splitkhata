@@ -98,6 +98,7 @@ export function HealthScorecard({ scores, months, who, onEdit, collapsible }) {
 
 export function SavingsRate({ savings, income, sips, settings, onEdit, collapsible }) {
   const { money, signed } = usePortfolioPrivacy();
+  const [showAll, setShowAll] = useState(false);
   const rate = savings.average;
   return (
     <FoldCard title="Savings Rate" subtitle="How much of your pay you keep" summary={rate == null ? null : `${pct(rate)} kept`} collapsible={collapsible}>
@@ -112,7 +113,7 @@ export function SavingsRate({ savings, income, sips, settings, onEdit, collapsib
           {sips > 0 ? <Line label="Current SIPs" sub={sips <= savings.averageKept ? 'Part of what is kept' : 'More than what is kept'} value={`${money(sips)} a month`} /> : null}
           {sips > savings.averageKept ? <Note tone="text-mustard">The SIPs come to more than this shows as kept. Check the pay entered, or whether spending is counted twice.</Note> : null}
           <Heading>By Month</Heading>
-          {savings.rows.slice(0, 6).map((r) => (
+          {(showAll ? savings.rows : savings.rows.slice(0, 6)).map((r) => (
             <Line
               key={r.month}
               label={monthName(r.month)}
@@ -122,6 +123,11 @@ export function SavingsRate({ savings, income, sips, settings, onEdit, collapsib
               tone={r.rate < 0 ? 'text-stamp-red' : 'text-ink'}
             />
           ))}
+          {savings.rows.length > 6 ? (
+            <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" className="self-start mt-1.5 min-h-8 px-3 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+              <Text className="font-body-semibold text-xs text-ink">{showAll ? 'Show Fewer' : `Show All ${savings.rows.length}`}</Text>
+            </Pressable>
+          ) : null}
           <Note>
             Today&apos;s pay and installments are used for every month. Spending is what is recorded in Household{settings.includeTrips ? ' and Travel' : ''}, so anything not entered counts as saved. {settings.addEmi ? 'Loan installments are added on top.' : 'Loan installments are taken to be in spending already.'}
           </Note>

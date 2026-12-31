@@ -61,7 +61,7 @@ export default function CardTransactionGroups({ card, cardTxns, shownTxns, searc
     const credits = (ledger.cashbackCredits || []).filter((c) => c.cycleStart === g.cycleStart);
     const billShown = closed && record?.billConfirmedAt != null && record.actualBillAmount != null ? record.actualBillAmount : bill;
     const result = ledger.cycleRewards[g.cycleStart];
-    const paid = record?.paidAt != null;
+    const paid = statementOnly ? g.txns.length > 0 && g.txns.every((t) => t.paidAt != null) : record?.paidAt != null;
     const defaultOpen = !closed || g.cycleStart === latestClosed;
     const open = searching ? true : (toggled[g.cycleStart] ?? defaultOpen);
     const rows = shownByCycle.get(g.cycleStart) || [];

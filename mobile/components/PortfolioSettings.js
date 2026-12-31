@@ -69,7 +69,7 @@ export function PortfolioSettingsTargets() {
   const p = usePortfolio({ autoBackfill: false });
   return (
     <Needs loading={p.loading} hasSetup={p.hasSetup}>
-      <PortfolioTargets targets={p.targets} slabPct={p.slabPct} />
+      <PortfolioTargets targets={p.targets} slabPct={p.slabPct} slabPctByOwner={p.slabPctByOwner} owners={p.owners} />
     </Needs>
   );
 }

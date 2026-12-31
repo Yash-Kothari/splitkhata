@@ -18,7 +18,8 @@ const num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 3 
 // A purchase or sale made outside the SIPs (a lump sum, a redemption). It is counted from the day after the latest
 // snapshot, so the next Kite sync or CAS, which already contains it, never double-counts it.
 export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = [], trades, onClose }) {
-  const { money, units: maskUnits } = usePortfolioPrivacy();
+  const { money, units: maskUnits, hidden } = usePortfolioPrivacy();
+  const [showAllTrades, setShowAllTrades] = useState(false);
   const [fundKey, setFundKey] = useState('');
   // Buying is the usual reason to open this (a lump sum); a sale is the exception.
   const [kind, setKind] = useState('buy');
@@ -125,11 +126,11 @@ export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = 
         </View>
         <View style={{ width: '47%' }}>
           <Text className={label}>Amount (₹)</Text>
-          <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="125000" className={input} />
+          <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" secureTextEntry={hidden} placeholder="125000" className={input} />
         </View>
         <View style={{ width: '47%' }}>
           <Text className={label}>{stock ? 'Shares' : 'Units (Optional)'}</Text>
-          <TextInput value={units} onChangeText={setUnits} keyboardType="decimal-pad" placeholder={stock ? 'number of shares' : 'exact units'} className={input} />
+          <TextInput value={units} onChangeText={setUnits} keyboardType="decimal-pad" secureTextEntry={hidden} placeholder={stock ? 'number of shares' : 'exact units'} className={input} />
         </View>
       </View>
 
@@ -157,7 +158,7 @@ export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = 
       {trades.length ? (
         <View className="mt-4 pt-3 border-t border-ink/10">
           <Text className={label}>Recorded Trades</Text>
-          {trades.slice(0, 8).map((t) => (
+          {(showAllTrades ? trades : trades.slice(0, 8)).map((t) => (
             <View key={t.id} className="flex-row items-center justify-between gap-3 py-1.5">
               <View className="flex-1 min-w-0">
                 <Text className="font-body text-sm text-ink" numberOfLines={1}>
@@ -172,6 +173,11 @@ export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = 
               </Pressable>
             </View>
           ))}
+          {trades.length > 8 ? (
+            <Pressable onPress={() => setShowAllTrades((v) => !v)} accessibilityRole="button" className="self-start mt-1.5 min-h-8 px-3 rounded-lg border border-ink/15 bg-paper items-center justify-center">
+              <Text className="font-body-semibold text-xs text-ink">{showAllTrades ? 'Show Fewer' : `Show All ${trades.length}`}</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </PortfolioShell>

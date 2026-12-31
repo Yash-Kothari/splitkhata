@@ -162,13 +162,16 @@ export function partsByOwner({ rows = [], crypto = [], entries = [], assetOfRow 
 }
 
 // The change since the last update before today that recorded everyone being looked at. `log` is { date: { owner: total } }.
-export function changeSince({ log = {}, owners, total, today }) {
+export function changeSince({ log = {}, owners, total, byOwner = null, today }) {
   const date = Object.keys(log)
     .filter((d) => d < today && owners.every((o) => log[d][o] != null))
     .sort()
     .pop();
   if (!date) return null;
-  return { date, change: total - owners.reduce((a, o) => a + log[date][o], 0) };
+  const addedOwners = byOwner
+    ? owners.filter((o) => Math.abs(Number(log[date][o]) || 0) < 1 && (Number(byOwner[o]) || 0) > 100)
+    : [];
+  return { date, change: total - owners.reduce((a, o) => a + log[date][o], 0), ...(addedOwners.length ? { addedOwners } : {}) };
 }
 
 // ---------- net worth over time ----------

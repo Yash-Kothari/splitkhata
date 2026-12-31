@@ -17,7 +17,7 @@ export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view
   const prices = useAssetPrices({ gold: items.some((i) => i.kind === 'gold'), nps: items.some((i) => i.holdings?.length) });
   const n = computeNetWorth({ items, rows, crypto, owner: view, prices, today });
   const people = view ? [view] : [...new Set([...owners, ...items.map((i) => i.owner), ...crypto.map((c) => c.owner)])];
-  const since = changeSince({ log: doc?.log, owners: people, total: n.total, today });
+  const since = changeSince({ log: doc?.log, owners: people, total: n.total, byOwner: n.byOwner, today });
   // A month's figure is saved only from complete prices: every holding valued, and today's gold and NPS prices in hand.
   const priced = (!items.some((i) => i.kind === 'gold') || prices.gold) && (!items.some((i) => i.holdings?.length) || prices.nps);
   // What the figure is made of is kept with the month, for the history by type.
@@ -27,9 +27,16 @@ export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view
     <FoldCard title="Net Worth" subtitle="Everything you own, less what you owe" summary={money(n.total)} collapsible={collapsible}>
       <Text className="font-mono-bold text-2xl text-ink">{money(n.total)}</Text>
       {since ? (
-        <Text className={`font-mono text-xs ${gainClass(since.change)}`}>
-          {signed(since.change)} since {date(since.date)}
-        </Text>
+        <View>
+          <Text className={`font-mono text-xs ${gainClass(since.change)}`}>
+            {signed(since.change)} since {date(since.date)}
+          </Text>
+          {since.addedOwners?.length ? (
+            <Text className="font-body text-2xs text-mustard mt-0.5">
+              Includes newly added holdings for {since.addedOwners.join(', ')}.
+            </Text>
+          ) : null}
+        </View>
       ) : null}
       <View className="mt-2">
         {n.parts.map((part) => (

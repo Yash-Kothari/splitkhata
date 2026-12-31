@@ -159,9 +159,9 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
               <Text className="font-body text-sm text-ink flex-1">{label}</Text>
               <Text className="font-mono text-sm text-ink">{money(g.value)}</Text>
               {annual != null ? (
-                <Text className={`font-mono text-xs w-28 text-right ${gainClass(annual)}`}>{signedPct(annual)} a yr</Text>
+                <Text className={`font-mono text-xs shrink-0 text-right ${gainClass(annual)}`}>{signedPct(annual)} a yr</Text>
               ) : (
-                <Text className={`font-mono text-xs w-16 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
+                <Text className={`font-mono text-xs shrink-0 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
               )}
             </View>
           ))}

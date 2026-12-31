@@ -2005,9 +2005,11 @@ export function groupByCategory(entries = [], monthKey, ledger, customCategories
   const filtered = entries.filter((e) => isCountableSpend(e, monthKey, targetLedger));
 
   const groups = {};
+  // Accumulate in micro-rupees (1e6 per rupee) so whole-paisa bills never drift
+  // and fractional guest-split shares (e.g. 2/3) don't round up on every row.
   for (const entry of filtered) {
     if (entry.category) {
-      groups[entry.category] = (groups[entry.category] || 0) + toPaise(entry.amount || 0);
+      groups[entry.category] = (groups[entry.category] || 0) + Math.round((Number(entry.amount) || 0) * 1e6);
     }
   }
 
@@ -2022,7 +2024,7 @@ export function groupByCategory(entries = [], monthKey, ledger, customCategories
 
   return allCategoryNames
     .filter((c) => groups[c])
-    .map((category) => ({ category, amount: groups[category] / 100 }));
+    .map((category) => ({ category, amount: Math.round(groups[category] / 1e4) / 100 }));
 }
 
 // How an entry was paid, as the payment-method chart names it (entries with none are grouped together).
@@ -2047,13 +2049,13 @@ export function groupByPaymentMethod(entries = [], monthKey, ledger) {
     const amount = Number(entry.amount || 0);
     if (!amount) continue;
     const method = paymentMethodLabel(entry);
-    const group = groups.get(method) || { method, paise: 0, count: 0 };
-    group.paise += toPaise(amount);
+    const group = groups.get(method) || { method, micro: 0, count: 0 };
+    group.micro += Math.round(amount * 1e6);
     group.count += 1;
     groups.set(method, group);
   }
   return [...groups.values()]
-    .map(({ paise, ...rest }) => ({ ...rest, amount: paise / 100 }))
+    .map(({ micro, ...rest }) => ({ ...rest, amount: Math.round(micro / 1e4) / 100 }))
     .sort((a, b) => b.amount - a.amount || a.method.localeCompare(b.method));
 }
 
