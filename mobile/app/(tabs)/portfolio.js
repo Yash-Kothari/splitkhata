@@ -193,7 +193,7 @@ function PortfolioScreen() {
         onSettings={openSettings}
       />
     );
-    const crypto = coins.rows.length ? (
+    const crypto = coins?.rows?.length ? (
       <PortfolioCrypto key="crypto" crypto={coins} multi={coins.rates.length > 1} onEdit={() => openSettings('portfolioCrypto')} collapsible={fold} />
     ) : null;
     const daily = <DailyPnlChart key="daily" history={p.history} {...past} collapsible={fold} />;

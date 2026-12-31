@@ -33,7 +33,7 @@ export default function PortfolioMonth({ months, flows, sipChecks = [], funds = 
       <PortfolioPeriod period={period} onChange={setPeriod} since={since} />
       {period ? <PeriodStatus result={past} /> : null}
       {period && past.history && !shown.length ? <Note>Nothing to show for this month.</Note> : null}
-      {shown.map((m) => {
+      {shown.map((m, i) => {
         const f = flows.byMonth[m.month] || { sip: 0, other: 0, out: 0 };
         // Before this date, what went into funds without a history is not known.
         const gap = flows.knownFrom && flows.knownFrom.slice(0, 7) >= m.month;
@@ -41,7 +41,7 @@ export default function PortfolioMonth({ months, flows, sipChecks = [], funds = 
           <View key={m.month} className="mb-2">
             <Heading>{nameOf(m.month)}</Heading>
             <Line label="Value" sub={`${formatShortDate(m.from)} to ${formatShortDate(m.to)}`} value={money(m.end)} valueSub={`from ${money(m.start)}`} />
-            {!period && latestNavDate && m.to && m.to < latestNavDate ? (
+            {!period && i === 0 && latestNavDate && m.to && m.to < latestNavDate && m.to.slice(0, 7) === latestNavDate.slice(0, 7) ? (
               <Note>To last equity close ({formatShortDate(m.to)}); later weekend liquid-fund move to {formatShortDate(latestNavDate)} is excluded.</Note>
             ) : null}
             <Line label="Market Movement" value={signed(m.market)} tone={gainClass(m.market)} />

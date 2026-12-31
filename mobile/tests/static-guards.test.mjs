@@ -283,10 +283,34 @@ test('audit guards: HTML, service worker, PIN gate, error reporting, privacy mas
   }
 
   assert.ok(html.includes('name="mobile-web-app-capable"'), 'public/index.html should include mobile-web-app-capable');
+  assert.ok(!html.includes('name="apple-mobile-web-app-capable"'), 'public/index.html must not keep deprecated apple-mobile-web-app-capable');
   const groups = readFileSync(join(root, 'components', 'CardTransactionGroups.js'), 'utf8');
   assert.ok(groups.includes('g.txns.every((t) => t.paidAt != null)'), 'statement-only cycle headers must reflect per-statement paidAt');
   for (const name of ['PortfolioTradeForm.js', 'PortfolioSellPreview.js']) {
     const src = readFileSync(join(root, 'components', name), 'utf8');
     assert.ok(src.includes('secureTextEntry={hidden}'), `${name} must mask typed inputs when Hide Amounts is on`);
   }
+  assert.ok(readFileSync(join(root, 'app', '(tabs)', 'portfolio.js'), 'utf8').includes('coins?.rows?.length'), 'portfolio.js must guard nullable coins across sections');
+});
+
+test('portfolio UI named imports from pure lib modules all exist', async () => {
+  const checkedLibs = ['health', 'netWorth', 'portfolioInsights', 'portfolioLedger', 'crypto', 'portfolio'];
+  const modules = Object.fromEntries(await Promise.all(checkedLibs.map(async (name) => [name, await import(`../lib/${name}.js`)])));
+  const targets = [
+    join(root, 'app', '(tabs)', 'portfolio.js'),
+    ...readdirSync(join(root, 'components')).filter((n) => n.startsWith('Portfolio') && n.endsWith('.js')).map((n) => join(root, 'components', n)),
+  ];
+  const missing = [];
+  for (const file of targets) {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\.?\/(?:\.\.\/)?lib\/([A-Za-z]+)'/g)) {
+      const mod = modules[m[2]];
+      if (!mod) continue;
+      for (const part of m[1].split(',')) {
+        const raw = part.trim().split(/\s+as\s+/)[0].trim();
+        if (raw && !(raw in mod)) missing.push(`${file.slice(root.length + 1)}: ${m[2]}.${raw}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
 });

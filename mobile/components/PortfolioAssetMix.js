@@ -4,7 +4,7 @@ import { FoldCard, Note, Line, Heading } from './PortfolioRows';
 import PortfolioPills from './PortfolioPills';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import useAssetPrices from '../lib/useAssetPrices';
-import { everythingYouOwn } from '../lib/health';
+import { wholeMix } from '../lib/health';
 
 const SCOPES = [
   ['funds', 'Funds Only'],
@@ -20,7 +20,7 @@ export default function PortfolioAssetMix({ mix, aim = null, rows = [], crypto =
   const hasExtra = items.some((i) => i.kind !== 'loan') || crypto.length > 0;
   const prices = useAssetPrices({ gold: scope === 'all' && items.some((i) => i.kind === 'gold'), nps: scope === 'all' && items.some((i) => i.holdings?.length) });
   const whole = scope === 'all' && today
-    ? everythingYouOwn({ rows, crypto, items, info: fundInfo, prices, owner: view, today })
+    ? wholeMix({ rows, crypto, items, info: fundInfo, prices, owner: view, today })
     : null;
   const lead = mix.classes[0];
   return (
