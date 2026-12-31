@@ -18,7 +18,7 @@ const num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 3 
 // A purchase or sale made outside the SIPs (a lump sum, a redemption). It is counted from the day after the latest
 // snapshot, so the next Kite sync or CAS, which already contains it, never double-counts it.
 export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = [], trades, onClose }) {
-  const { money } = usePortfolioPrivacy();
+  const { money, units: maskUnits } = usePortfolioPrivacy();
   const [fundKey, setFundKey] = useState('');
   // Buying is the usual reason to open this (a lump sum); a sale is the exception.
   const [kind, setKind] = useState('buy');
@@ -136,7 +136,7 @@ export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = 
       {built ? (
         <Text className={`font-body text-xs mt-2 ${built.ok ? 'text-muted-text' : 'text-stamp-red'}`}>
           {built.ok
-            ? `${sale ? 'Sells' : 'Buys'} ${num(built.trade.units)} units for ${money(built.trade.amount)}${built.nav ? ` (NAV ${built.nav.value} on ${formatShortDate(built.nav.date)})` : ''}. Type the units from your statement for an exact figure.`
+            ? `${sale ? 'Sells' : 'Buys'} ${maskUnits(num(built.trade.units))} units for ${money(built.trade.amount)}${built.nav ? ` (NAV ${built.nav.value} on ${formatShortDate(built.nav.date)})` : ''}. Type the units from your statement for an exact figure.`
             : built.error}
         </Text>
       ) : null}
@@ -164,7 +164,7 @@ export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = 
                   {t.kind === 'sell' ? 'Sold' : 'Bought'} · {shortOf(t.fundKey)}
                 </Text>
                 <Text className="font-body text-2xs text-muted-text">
-                  {formatShortDate(t.date)} · {num(t.units)} units · {money(t.amount)}
+                  {formatShortDate(t.date)} · {maskUnits(num(t.units))} units · {money(t.amount)}
                 </Text>
               </View>
               <Pressable onPress={() => handleRemove(t)} accessibilityRole="button" accessibilityLabel="Remove trade" className="px-2 py-1">

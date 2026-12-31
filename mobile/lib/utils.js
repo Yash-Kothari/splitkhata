@@ -317,15 +317,21 @@ export function parseCustomShares(shares) {
 }
 
 export function customSharePortions(valuePaise, shares, members) {
-  const included = members.filter((m) => Number(shares?.[m]) > 0);
-  const weightSum = included.reduce((sum, m) => sum + Number(shares[m]), 0);
-  if (!included.length || !weightSum) return {};
-  const exact = included.map((m) => (valuePaise * Number(shares[m])) / weightSum);
+  const resolveWeight = (m) => {
+    if (shares?.[m] != null && Number(shares[m]) > 0) return Number(shares[m]);
+    const matchKey = Object.keys(shares || {}).find((k) => resolveMemberName(k, members) === m);
+    const w = matchKey != null ? Number(shares[matchKey]) : 0;
+    return w > 0 ? w : 0;
+  };
+  const weights = members.map((m) => [m, resolveWeight(m)]).filter(([, w]) => w > 0);
+  const weightSum = weights.reduce((sum, [, w]) => sum + w, 0);
+  if (!weights.length || !weightSum) return {};
+  const exact = weights.map(([, w]) => (valuePaise * w) / weightSum);
   const floors = exact.map(Math.floor);
   let leftover = valuePaise - floors.reduce((a, b) => a + b, 0);
   const order = exact.map((v, i) => ({ i, frac: v - floors[i] })).sort((a, b) => b.frac - a.frac || a.i - b.i);
   for (let k = 0; leftover > 0 && k < order.length; k += 1, leftover -= 1) floors[order[k].i] += 1;
-  return Object.fromEntries(included.map((m, i) => [m, floors[i]]));
+  return Object.fromEntries(weights.map(([m], i) => [m, floors[i]]));
 }
 
 // Whether a custom split is usable. In 'amount' mode the amounts must add up to
@@ -532,7 +538,7 @@ export function computePersonalBalances(groupsData, myEmail) {
         if (line.debtor === me && line.creditor === otherEmail) return sum - toPaise(line.amount);
         return sum;
       }, 0);
-      if (!paise && g.memberEmails && !g.memberEmails.includes(otherEmail)) continue;
+      if (!paise && g.memberEmails && !g.memberEmails.some((e) => String(e).toLowerCase() === otherEmail)) continue;
       const entry = byEmail.get(otherEmail) || { email: otherEmail, name: other.name, paise: 0, perGroup: [] };
       entry.paise += paise;
       entry.perGroup.push({ groupId: g.id, groupName: g.name || '', kind: g.kind || 'group', net: paise / 100 });
@@ -1038,7 +1044,8 @@ export function householdShareEntries(entries = [], household = [], guests = [])
 // everywhere else in the app, not a second, possibly-inconsistent rule.
 export function computeMemberTotalsForPeriod(entries, members, { monthKey = null, year = null, ledger = 'household' } = {}) {
   const targetLedger = ledger ? normalizeLedger(ledger) : null;
-  const filtered = (entries || []).filter((e) => {
+  const scoped = targetLedger === 'travel' ? excludeCashSpend(entries || []) : entries || [];
+  const filtered = scoped.filter((e) => {
     if (!isCountableSpend(e, monthKey, targetLedger)) return false;
     if (year && e.date?.slice(0, 4) !== String(year)) return false;
     return true;
@@ -1683,7 +1690,8 @@ export function parseAmountInput(text, { allowNegative = false } = {}) {
   if (!/^-?(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(cleaned)) return null;
   const value = Number(cleaned);
   if (!Number.isFinite(value) || (value < 0 && !allowNegative)) return null;
-  return Math.round(value * 100) / 100;
+  const rounded = Math.round(value * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
 }
 
 // Flips a typed amount between a plain figure and a negative one. A phone's decimal keypad has no minus key, so
@@ -1730,7 +1738,7 @@ export function isPointsCard(card) {
 // The one place a points redemption's card record is built, so the Cards tab and a Travel entry paid
 // with points save exactly the same thing (a ₹0 line: no spend, no earning, no bill - only points out).
 export function buildPointsRedemptionTxn(card, { points, date, description, category = null }) {
-  const params = resolveStrategyParamsForDate(card?.strategyParamsHistory, date);
+  const params = resolveCardParams(card, date);
   return {
     cardId: card.id,
     amount: 0,
@@ -1859,12 +1867,13 @@ export function getLast6MonthsData(entries = [], ledger) {
   const targetLedger = ledger ? normalizeLedger(ledger) : null;
   const filtered = entries.filter((e) => isCountableSpend(e, null, targetLedger));
 
-  const monthTotals = {};
+  const monthTotalsPaise = {};
   for (const entry of filtered) {
     const key = getMonthKey(entry.date);
     if (!key) continue;
-    monthTotals[key] = (monthTotals[key] || 0) + Number(entry.amount || 0);
+    monthTotalsPaise[key] = (monthTotalsPaise[key] || 0) + toPaise(entry.amount || 0);
   }
+  const monthTotals = Object.fromEntries(Object.entries(monthTotalsPaise).map(([k, v]) => [k, v / 100]));
 
   const now = new Date();
   const [latestYear, latestMonth] = [now.getFullYear(), now.getMonth() + 1];
@@ -1908,25 +1917,31 @@ export function getCategoryMoMComparison(entries = [], monthKey, ledger, customC
   for (const item of prevData) {
     prevMap[item.category] = item.amount;
   }
+  const currentMap = {};
+  for (const item of currentData) {
+    currentMap[item.category] = item.amount;
+  }
+  const allCategories = [...new Set([...currentData.map((i) => i.category), ...prevData.map((i) => i.category)])];
 
-  return currentData.map((item) => {
-    const prevAmount = prevMap[item.category] || 0;
-    const diff = item.amount - prevAmount;
+  return allCategories.map((category) => {
+    const amount = currentMap[category] || 0;
+    const prevAmount = prevMap[category] || 0;
+    const diff = (toPaise(amount) - toPaise(prevAmount)) / 100;
     let pctChange = 0;
 
     if (prevAmount > 0) {
-      pctChange = ((item.amount - prevAmount) / prevAmount) * 100;
-    } else if (item.amount > 0 && prevAmount === 0) {
+      pctChange = ((amount - prevAmount) / prevAmount) * 100;
+    } else if (amount > 0 && prevAmount === 0) {
       pctChange = 100;
     }
 
     return {
-      category: item.category,
-      amount: item.amount,
+      category,
+      amount,
       prevAmount,
       diff,
       pctChange: Math.round(pctChange * 10) / 10,
-      isNew: prevAmount === 0 && item.amount > 0,
+      isNew: prevAmount === 0 && amount > 0,
     };
   });
 }
@@ -1946,14 +1961,18 @@ export function groupByMonth(entries = [], dynamicMembers = DEFAULT_PERSONS) {
       });
     }
 
-    const payerKey = members.includes(entry.payer) ? entry.payer : members[0];
-    groups[key][payerKey] = (groups[key][payerKey] || 0) + Number(entry.amount || 0);
-    groups[key].total += Number(entry.amount || 0);
+    const payerKey = members.includes(entry.payer) ? entry.payer : null;
+    if (!payerKey) continue;
+    groups[key][payerKey] = (groups[key][payerKey] || 0) + toPaise(entry.amount || 0);
+    groups[key].total += toPaise(entry.amount || 0);
   }
 
   return Object.entries(groups)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, data]) => ({ month, ...data }));
+    .map(([month, data]) => ({
+      month,
+      ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v / 100])),
+    }));
 }
 
 // Shared by anything that totals up "real spend" (Category Breakdown, the
@@ -1988,7 +2007,7 @@ export function groupByCategory(entries = [], monthKey, ledger, customCategories
   const groups = {};
   for (const entry of filtered) {
     if (entry.category) {
-      groups[entry.category] = (groups[entry.category] || 0) + Number(entry.amount || 0);
+      groups[entry.category] = (groups[entry.category] || 0) + toPaise(entry.amount || 0);
     }
   }
 
@@ -2003,7 +2022,7 @@ export function groupByCategory(entries = [], monthKey, ledger, customCategories
 
   return allCategoryNames
     .filter((c) => groups[c])
-    .map((category) => ({ category, amount: groups[category] }));
+    .map((category) => ({ category, amount: groups[category] / 100 }));
 }
 
 // How an entry was paid, as the payment-method chart names it (entries with none are grouped together).
@@ -2028,12 +2047,14 @@ export function groupByPaymentMethod(entries = [], monthKey, ledger) {
     const amount = Number(entry.amount || 0);
     if (!amount) continue;
     const method = paymentMethodLabel(entry);
-    const group = groups.get(method) || { method, amount: 0, count: 0 };
-    group.amount += amount;
+    const group = groups.get(method) || { method, paise: 0, count: 0 };
+    group.paise += toPaise(amount);
     group.count += 1;
     groups.set(method, group);
   }
-  return [...groups.values()].sort((a, b) => b.amount - a.amount || a.method.localeCompare(b.method));
+  return [...groups.values()]
+    .map(({ paise, ...rest }) => ({ ...rest, amount: paise / 100 }))
+    .sort((a, b) => b.amount - a.amount || a.method.localeCompare(b.method));
 }
 
 // A category never appears here unless it has an explicit limit set (the
@@ -2060,10 +2081,6 @@ export function computeBudgetStatus(categoryTotals, budgets) {
   return status.sort((a, b) => b.pctUsed - a.pctUsed);
 }
 
-// A category never appears here unless it has an explicit limit set (the
-// default is "no limit", not zero) and spend has actually reached the
-// warning threshold - most categories, most months, produce nothing to
-// show at all.
 // Same computeBudgetStatus, but enriched with each category's status from
 // the previous period too - "were we also over on this last month, or did
 // it just creep up now?" prevCategoryTotals is groupByCategory's output for
@@ -2382,8 +2399,18 @@ export function computeMonthForecast(entries, recurringRules, budgets, today, ov
   const daysRemaining = Math.max(totalDays - daysElapsed, 0);
 
   const remainingCommitted = (recurringRules || [])
-    .filter((r) => r?.active && (!r.lastGeneratedMonth || r.lastGeneratedMonth < monthKey))
-    .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    .filter((r) => {
+      if (!r?.active) return false;
+      if (r.lastGeneratedMonth && r.lastGeneratedMonth >= monthKey) return false;
+      if (r.endDate && r.endDate.slice(0, 7) < monthKey) return false;
+      const step = recurringStepMonths(r.frequency);
+      if (step > 1) {
+        const anchorMonth = (r.createdAt || monthKey).slice(0, 7);
+        if (monthsBetweenKeys(anchorMonth, monthKey) % step !== 0) return false;
+      }
+      return true;
+    })
+    .reduce((sum, r) => sum + toPaise(r.amount || 0), 0) / 100;
 
   const isKnownCommitment = (e) => Boolean(e.isRecurring) || (e.date && e.date > today);
   const project = (spent, committed) => {
@@ -2756,9 +2783,14 @@ export function cycleLastDay(cycleEnd) {
 
 // Adds `days` calendar days to an ISO date string.
 export function addDaysToDateISO(dateStr, days) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const date = new Date(y, m - 1, d + days);
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return addDaysISO(dateStr, days);
+}
+
+function dueDateOffsetOf(card) {
+  const raw = card?.dueDateOffsetDays;
+  if (raw == null || raw === '') return 20;
+  const offset = Number(raw);
+  return Number.isFinite(offset) ? offset : 20;
 }
 
 // A card's most recently CLOSED billing cycle - the one whose statement has
@@ -2769,8 +2801,7 @@ export function addDaysToDateISO(dateStr, days) {
 export function getCardDueCycle(card, today = todayISO()) {
   const [, lastClosed] = listRecentCardCycles(card?.billingCycleDay ?? 1, today, 2);
   if (!lastClosed) return null;
-  const offsetDays = Number(card?.dueDateOffsetDays);
-  const dueDate = addDaysToDateISO(lastClosed.cycleEnd, Number.isFinite(offsetDays) ? offsetDays : 20);
+  const dueDate = addDaysToDateISO(lastClosed.cycleEnd, dueDateOffsetOf(card));
   return { ...lastClosed, dueDate };
 }
 
@@ -2785,10 +2816,10 @@ export function computeCardDueReminders(cards, cardTransactions, cardBillingCycl
     // A statement-only card has no cycle to look at: each statement you typed
     // in is a bill, due its statement date + the due-date offset, until marked paid.
     if (isStatementOnlyCard(card)) {
-      const offset = Number(card.dueDateOffsetDays);
+      const offset = dueDateOffsetOf(card);
       for (const t of cardTransactions || []) {
         if (t.cardId !== card.id || t.paidAt || !(Number(t.amount) > 0)) continue;
-        const dueDate = addDaysToDateISO(t.date, Number.isFinite(offset) ? offset : 20);
+        const dueDate = addDaysToDateISO(t.date, offset);
         const daysUntilDue = daysBetweenISO(today, dueDate);
         if (daysUntilDue > daysAhead) continue;
         reminders.push({
@@ -2813,6 +2844,7 @@ export function computeCardDueReminders(cards, cardTransactions, cardBillingCycl
     if (amountDue <= 0) continue;
     const cycleRecord = findCycleRecord(cardBillingCycles, card.id, dueCycle.cycleStart);
     if (cycleRecord?.paidAt) continue;
+    if (cycleRecord?.billConfirmedAt != null && cycleRecord.actualBillAmount != null && Number(cycleRecord.actualBillAmount) <= 0) continue;
     reminders.push({
       cardId: card.id,
       cardName: card.name,
@@ -2849,12 +2881,12 @@ export function computeCardBillSummary(cards, cardTransactions, cardBillingCycle
     let entry = null;
 
     if (isStatementOnlyCard(card)) {
-      const offset = Number(card.dueDateOffsetDays);
+      const offset = dueDateOffsetOf(card);
       const statements = cardTxns
         .filter((t) => !t.paidAt && Number(t.amount) > 0)
         .sort((a, b) => a.date.localeCompare(b.date))
         .map((t) => {
-          const dueDate = addDaysToDateISO(t.date, Number.isFinite(offset) ? offset : 20);
+          const dueDate = addDaysToDateISO(t.date, offset);
           const daysUntilDue = daysBetweenISO(today, dueDate);
           return { txnId: t.id, date: t.date, amount: Number(t.amount), dueDate, daysUntilDue, overdue: daysUntilDue < 0 };
         });
@@ -3011,7 +3043,7 @@ export function computeCardAnnualValue(card, cardTxns, today = todayISO(), cardB
   // A statement-only card tracks no rewards, so "earned vs fee" would always read "earned 0, net -fee".
   if (isStatementOnlyCard(card)) return null;
   const { periodStart, periodEnd } = getCardYearWindow(card, today);
-  const ledger = computeCardRewardLedger(card, cardTxns, today);
+  const ledger = computeCardRewardLedger(card, cardTxns, today, cardBillingCycles);
   const earned = applyConfirmedRewards(card, ledger, cardBillingCycles, today)
     .credits.filter((l) => rewardIsInYear(l, periodStart, periodEnd))
     .reduce((sum, l) => sum + l.amount, 0);
@@ -3428,10 +3460,13 @@ export function computeHsbcPremierCycleReward(params, transactions, ctx) {
   // The leftover carries on into the NEXT statement too (confirmed against HSBC): `ctx` is shared across
   // statements in date order, so a statement starts with whatever the previous one ended on. Without a
   // shared ctx (a lone call) it simply starts from 0.
-  let carry = ctx.premierCarry || 0;
+  // Keep the sub-₹100 carry pool in integer paise so ₹100.10×3 + ₹99.70 sums
+  // to exactly 40000 paise (4 units), never 99.99999999999999 (0 units).
+  let carryPaise = toPaise(ctx.premierCarry || 0);
   const perTransaction = [];
+  const ordered = transactions.map((t, i) => ({ t, i })).sort((a, b) => String(a.t.date || '').localeCompare(String(b.t.date || '')) || a.i - b.i);
 
-  for (const txn of [...transactions].sort((a, b) => a.date.localeCompare(b.date))) {
+  for (const { t: txn } of ordered) {
     const month = getMonthKey(txn.date);
     let points = 0;
     // Only Travel with Points has an accelerated part: the 18,000/month limit
@@ -3442,7 +3477,7 @@ export function computeHsbcPremierCycleReward(params, transactions, ctx) {
     // What went into this line's points, for the "How was this worked out" view: the leftover rupees
     // carried in, what the line itself added, what is left for the next line, and any limit used.
     /** @type {Record<string, any>} */
-    let detail = { kind: 'regular', amount: txn.amount, carryIn: carry, baseRate: params.baseRate };
+    let detail = { kind: 'regular', amount: txn.amount, carryIn: carryPaise / 100, baseRate: params.baseRate };
     if (txn.category === 'fuel_excluded') {
       points = 0;
       detail = { kind: 'fuel', amount: txn.amount };
@@ -3461,27 +3496,27 @@ export function computeHsbcPremierCycleReward(params, transactions, ctx) {
       } else {
         points = baseRaw;
       }
-      if (txn.category === 'capped_category') setCapped(month, getCapped(month) + txn.amount);
+      if (txn.category === 'capped_category') setCapped(month, Math.max(0, getCapped(month) + txn.amount));
       detail = { kind: 'refund', amount: txn.amount, baseRate: params.baseRate, basePoints: baseRaw, acceleratedBack: txn.category === 'travel_bonus' ? capCounted : 0 };
     } else if (txn.category === 'travel_bonus') {
       const multiplier = txn.travelMultiplier || 1;
       // The 1X base rides the shared sub-₹100 carry pool like any other
       // spend (carried-forward rupees can tip a booking into one more unit)...
-      const carryInTravel = carry;
+      const carryInTravel = carryPaise / 100;
       const travelUsedBefore = getTravel(month);
-      const total = carry + txn.amount;
-      const wholeUnits = Math.floor(total / 100);
-      carry = total - wholeUnits * 100;
+      const totalPaise = carryPaise + toPaise(txn.amount);
+      const wholeUnits = Math.floor(totalPaise / 10000);
+      carryPaise = totalPaise - wholeUnits * 10000;
       const baseTravelPoints = wholeUnits * params.baseRate;
       // ...but carried-forward rupees only ever earn base points: the
       // accelerated part is worked out on this booking's own amount alone.
-      const acceleratedRaw = Math.floor(txn.amount / 100) * params.baseRate * Math.max(0, multiplier - 1);
+      const acceleratedRaw = Math.floor(toPaise(txn.amount) / 10000) * params.baseRate * Math.max(0, multiplier - 1);
       capCounted = applyCycleCap(acceleratedRaw, getTravel(month), params.travelBonusMonthlyCap);
       setTravel(month, getTravel(month) + capCounted);
       points = baseTravelPoints + capCounted;
       detail = {
-        kind: 'travel', amount: txn.amount, carryIn: carryInTravel, total, units: wholeUnits, baseRate: params.baseRate,
-        basePoints: baseTravelPoints, carryOut: carry, multiplier, acceleratedRaw, acceleratedCounted: capCounted,
+        kind: 'travel', amount: txn.amount, carryIn: carryInTravel, total: totalPaise / 100, units: wholeUnits, baseRate: params.baseRate,
+        basePoints: baseTravelPoints, carryOut: carryPaise / 100, multiplier, acceleratedRaw, acceleratedCounted: capCounted,
         travelUsedBefore, travelLimit: params.travelBonusMonthlyCap ?? null,
       };
     } else {
@@ -3500,14 +3535,14 @@ export function computeHsbcPremierCycleReward(params, transactions, ctx) {
         eligibleAmount = Math.min(txn.amount, allowedSpend);
         setCapped(month, spentSoFar + txn.amount);
       }
-      const total = carry + eligibleAmount;
-      const wholeUnits = Math.floor(total / 100);
-      const carryIn = carry;
-      carry = total - wholeUnits * 100;
+      const totalPaise = carryPaise + toPaise(eligibleAmount);
+      const wholeUnits = Math.floor(totalPaise / 10000);
+      const carryIn = carryPaise / 100;
+      carryPaise = totalPaise - wholeUnits * 10000;
       points = wholeUnits * params.baseRate;
       detail = {
         kind: txn.category === 'capped_category' ? 'capped' : 'regular', amount: txn.amount, carryIn, eligibleAmount,
-        total, units: wholeUnits, baseRate: params.baseRate, basePoints: points, carryOut: carry,
+        total: totalPaise / 100, units: wholeUnits, baseRate: params.baseRate, basePoints: points, carryOut: carryPaise / 100,
         cappedUsedBefore, cappedLimit: params.categoryMonthlyCap ?? null,
       };
     }
@@ -3516,6 +3551,7 @@ export function computeHsbcPremierCycleReward(params, transactions, ctx) {
   }
 
   // `carryOut`: rupees left over after the last line (under ₹100); the next statement starts with them.
+  const carry = carryPaise / 100;
   ctx.premierCarry = carry;
   return { totalReward: totalPoints, perTransaction, unit: 'points', carryOut: carry };
 }
@@ -3772,7 +3808,7 @@ export function inferCardRewardFields(card, householdCategory, params, travelMul
 }
 
 // Ranks tracked cards by what each would actually earn for a hypothetical
-// entry, worst to best - the app already models every card's real terms
+// entry, best to worst (highest reward first) - the app already models every card's real terms
 // (see computeCardCycleReward), this was just never surfaced at the moment
 // it's actually useful: while typing an entry, not buried in the Cards tab
 // afterward. Pure preview - never touches saved data, never picks a card
@@ -4579,21 +4615,17 @@ export function computeCardRewardLedger(card, cardTxns, today = todayISO(), card
 
   // Quarterly milestone bonuses (e.g. Diners' 10,000 pts at ₹4L/quarter)
   // aren't tied to any one billing cycle's earn math, so they're swept in as
-  // their own lumps here rather than inside the cycle loop above - see
-  // computeQuarterlyMilestoneLumps for how their credit date is worked out.
-  const milestoneParams = resolveCardParams(card, today);
-  if (milestoneParams.quarterlyMilestoneTarget && milestoneParams.quarterlyMilestoneBonus) {
-    const starting = {
-      spend: card?.quarterlyMilestoneStartingSpend || 0,
-      quarterStart: card?.quarterlyMilestoneStartingQuarter || null,
-    };
-    const milestoneLumps = computeQuarterlyMilestoneLumps(
-      card, cardTxns, milestoneParams.quarterlyMilestoneTarget, milestoneParams.quarterlyMilestoneBonus, today, starting,
-    );
-    for (const m of milestoneLumps) {
-      lumps.push({ date: m.date, amount: m.amount, kind: 'milestone', label: 'Quarterly milestone bonus' });
-      total += m.amount;
-    }
+  // their own lumps here rather than inside the cycle loop above - evaluated
+  // per quarter using the rules in effect for each quarter, so a later rule
+  // change never erases an earlier quarter's bonus.
+  const starting = {
+    spend: card?.quarterlyMilestoneStartingSpend || 0,
+    quarterStart: card?.quarterlyMilestoneStartingQuarter || null,
+  };
+  const milestoneLumps = computeQuarterlyMilestoneLumps(card, cardTxns, null, null, today, starting);
+  for (const m of milestoneLumps) {
+    lumps.push({ date: m.date, amount: m.amount, kind: 'milestone', label: 'Quarterly milestone bonus' });
+    total += m.amount;
   }
 
   // The bank's cashback comes off a later statement: put each statement's reward
@@ -4744,7 +4776,7 @@ export function computeStatementSummaries(card, cardTxns, today = todayISO(), ca
   return closed.map((g) => {
     const txns = [...g.txns]
       .sort((a, b) => String(a.id).localeCompare(String(b.id)))
-      .map((t) => [t.id, t.amount, t.date, t.channel ?? null, t.category ?? null, t.isBonusEligible ?? null, t.rewardOverride ?? null, t.travelMultiplier ?? null, t.pointsRedeemed ?? null, ...(feesOf(t) ? [feesOf(t)] : [])]);
+      .map((t) => [t.id, t.amount, t.date, t.channel ?? null, t.category ?? null, t.isBonusEligible ?? null, t.rewardOverride ?? null, t.travelMultiplier ?? null, t.pointsRedeemed ?? null, Boolean(t.forex), ...(feesOf(t) ? [feesOf(t)] : [])]);
     const record = findCycleRecord(cardBillingCycles, card.id, g.cycleStart);
     const confirmed = record ? [record.actualRewardCredited ?? null, record.pointsConfirmedAt != null] : null;
     chain = hashString(`${chain}|${g.cycleStart}|${JSON.stringify(txns)}|${JSON.stringify(confirmed)}`);
@@ -4792,7 +4824,7 @@ export function diffStatementSummaries(live, stored) {
 function csvCell(value) {
   if (value == null) return '';
   const str = Array.isArray(value) ? value.join(';') : typeof value === 'object' ? JSON.stringify(value) : String(value);
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 export function toCsv(rows, preferredColumns = []) {

@@ -442,7 +442,7 @@ export default function EntryList({
             );
           }
 
-          if (editingGroupId === item.installmentGroupId) {
+          if (editingGroupId && editingGroupId === item.installmentGroupId) {
             return (
               <Fragment key={item.id}>
                 {divider}

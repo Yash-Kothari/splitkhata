@@ -51,12 +51,13 @@ export default function useAssetPrices({ gold = false, nps = false, schemes = fa
   );
   useEffect(() => {
     let live = true;
-    const wanted = /** @type {[string, () => Promise<unknown>][]} */ ([]);
-    if (gold) wanted.push(['gold', loadGold]);
-    if (nps) wanted.push(['nps', loadNps]);
-    if (schemes) wanted.push(['schemes', loadSchemes]);
-    wanted.forEach(([key, load]) => {
-      once(key, load).then((value) => {
+    const today = todayISO();
+    const wanted = /** @type {[string, string, () => Promise<unknown>][]} */ ([]);
+    if (gold) wanted.push(['gold', `gold:${today}`, loadGold]);
+    if (nps) wanted.push(['nps', `nps:${today}`, loadNps]);
+    if (schemes) wanted.push(['schemes', `schemes:${today}`, loadSchemes]);
+    wanted.forEach(([key, cacheKey, load]) => {
+      once(cacheKey, load).then((value) => {
         if (!live) return;
         setPrices((p) => ({ ...p, [key]: value, failed: value ? p.failed.filter((k) => k !== key) : [...new Set([...p.failed, key])] }));
       });

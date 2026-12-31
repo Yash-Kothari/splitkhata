@@ -5,9 +5,11 @@ import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, Keyboa
 import { notify } from '../../lib/dialogs';
 import {
   subscribeToExpenses,
+  subscribeToCategories,
   subscribeToMembers,
   subscribeToPaymentReminderConfig,
   subscribeToCreditCards,
+  subscribeToCardTransactions,
   addExpense,
   deleteExpense,
   deleteCardTransaction,
@@ -31,7 +33,8 @@ import UndoToast from '../../components/UndoToast';
 // crashed the whole tab ("Rendered more/fewer hooks") whenever the first
 // points entry arrived or the last one was deleted.
 function RewardPointsCard(props) {
-  const hasPoints = props.travelEntries.some((e) => Number(e.rewardPoints || 0) !== 0);
+  const hasPoints = props.travelEntries.some((e) => Number(e.rewardPoints || 0) !== 0)
+    || props.entries.some((e) => Number(e.rewardPoints || 0) !== 0);
   if (!hasPoints) return null;
   return <RewardPointsCardBody {...props} />;
 }
@@ -227,8 +230,10 @@ function PaymentsScreen() {
   const [entries, setEntries] = useState(null);
   const [travelEntries, setTravelEntries] = useState([]);
   const [members, setMembers] = useState(DEFAULT_PERSONS);
+  const [categories, setCategories] = useState([]);
   const [reminderConfig, setReminderConfig] = useState({ enabled: true, amountThreshold: 2000 });
   const [creditCards, setCreditCards] = useState([]);
+  const [cardTransactions, setCardTransactions] = useState([]);
   const instruments = usePaymentInstruments(creditCards);
 
   // Mirrors household.js/travel.js - deleting a linked entry also deletes
@@ -262,8 +267,17 @@ function PaymentsScreen() {
       ),
     [],
   );
+  useEffect(
+    () =>
+      subscribeToCategories(
+        (data) => setCategories(data.household || []),
+        (err) => reportError(err, 'Could not load categories'),
+      ),
+    [],
+  );
   useEffect(() => subscribeToPaymentReminderConfig(setReminderConfig), []);
   useEffect(() => subscribeToCreditCards(setCreditCards, (err) => reportError(err, 'Could not load credit cards')), []);
+  useEffect(() => subscribeToCardTransactions(setCardTransactions, (err) => reportError(err, 'Could not load card transactions')), []);
 
   const paymentEntries = useMemo(
     () => (entries || []).filter((e) => e.splitType === 'settlement' || e.isTripRollup),
@@ -295,8 +309,13 @@ function PaymentsScreen() {
           entries={paymentEntries}
           ledger="household"
           members={members}
+          categories={categories}
+          instruments={instruments}
+          creditCards={creditCards}
+          cardTransactions={cardTransactions}
           pendingDeletes={pendingDeletes}
           onDelete={handleDelete}
+          onSaveError={(err) => reportError(err, 'Could not save changes')}
         />
       </ScrollView>
       </KeyboardAvoidingView>

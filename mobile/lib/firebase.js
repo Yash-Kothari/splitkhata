@@ -296,6 +296,8 @@ export function setTenant(id) {
     // Per-household "already seeded" memory (below) must not carry over to another household.
     categoriesSeededFlag = false;
     membersSeededFlag = false;
+    paymentMethodsSeededFlag = false;
+    currenciesSeededFlag = false;
   }
   tenantId = id || null;
 }
@@ -621,10 +623,12 @@ export function createGroup({ name, kind = 'group', owner, others = [], id }) {
 
 // Adds someone to the open group (any member may). They see the group as soon as they sign in.
 export async function addGroupMember({ email }) {
+  if (!tenantId) throw new Error('No group selected yet');
   const clean = cleanEmail(email);
   const ref = doc(dbInstance, 'groups', tenantId);
   await runTransaction(dbInstance, async (tx) => {
     const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Group no longer exists.');
     const emails = snap.data().memberEmails || [];
     if (emails.includes(clean)) return;
     if (emails.length >= MAX_GROUP_MEMBERS) throw new Error(`A group can have at most ${MAX_GROUP_MEMBERS} people.`);
@@ -675,12 +679,14 @@ async function requireSettled(email) {
 // The owner removes someone who is settled up. Their record stays if any expense counts them, so past
 // balances still add up; someone added by mistake leaves no trace.
 export async function removeGroupMember(email) {
+  if (!tenantId) throw new Error('No group selected yet');
   const clean = cleanEmail(email);
   const check = await requireSettled(clean);
   const ref = doc(dbInstance, 'groups', tenantId);
   const record = doc(col('members'), clean);
   await runTransaction(dbInstance, async (tx) => {
     const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Group no longer exists.');
     tx.update(ref, { memberEmails: (snap.data().memberEmails || []).filter((e) => e !== clean) });
     if (!check.onEntries) tx.delete(record);
   });
@@ -776,7 +782,10 @@ export async function deleteMyAccount(user, groups) {
   const current = auth.currentUser;
   if (!current || String(current.email || '').toLowerCase() !== email) throw new Error('Sign in again first.');
   await confirmItIsYou(current);
-  const plan = await checkAccountDeletion(user, groups);
+  // Re-read the user's groups from the server so a group joined on another device is never orphaned.
+  const freshSnap = await getDocsFromServer(query(collection(dbInstance, 'groups'), where('memberEmails', 'array-contains', email)));
+  const freshGroups = freshSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const plan = await checkAccountDeletion(user, freshGroups.length ? freshGroups : groups);
   if (plan.blockers.length) throw new Error(plan.blockers.map((b) => b.text).join('\n\n'));
   setTenant(null);
   for (const id of plan.toDelete) await deleteGroup(id, email);
@@ -784,6 +793,7 @@ export async function deleteMyAccount(user, groups) {
     const ref = doc(dbInstance, 'groups', id);
     await runTransaction(dbInstance, async (tx) => {
       const snap = await tx.get(ref);
+      if (!snap.exists()) return;
       tx.update(ref, { memberEmails: (snap.data().memberEmails || []).filter((e) => e !== email) });
     });
   }
@@ -801,6 +811,7 @@ export async function deleteMyAccount(user, groups) {
 }
 
 export async function renameGroup(name) {
+  if (!tenantId) throw new Error('No group selected yet');
   await updateDoc(doc(dbInstance, 'groups', tenantId), { name: String(name).trim() });
 }
 
@@ -1143,12 +1154,12 @@ export function subscribeToExpenses(ledger, onData, onError) {
 // the defaults back on the next launch.
 async function seedOnce(key, writeDefaults) {
   const seedStateRef = docAt('settings', 'seed_state');
-  const state = await getDoc(seedStateRef);
-  if (state.exists() && state.data()[key]) return;
-  const batch = writeBatch(dbInstance);
-  writeDefaults(batch);
-  batch.set(seedStateRef, { [key]: true }, { merge: true });
-  await batch.commit();
+  await runTransaction(dbInstance, async (tx) => {
+    const state = await tx.get(seedStateRef);
+    if (state.exists() && state.data()[key]) return;
+    writeDefaults(tx);
+    tx.set(seedStateRef, { [key]: true }, { merge: true });
+  });
 }
 
 async function seedDefaultCategories() {
@@ -1337,8 +1348,8 @@ export async function updateExpenseWithCard(entryId, updates, cardChange = { kin
     // the Cards tab): updating it fails the whole commit. Save the entry
     // itself as it was before this change, and say so.
     if (err?.code === 'not-found' && cardChange.kind === 'update') {
-      reportError(err, 'Saved the entry, but its linked card transaction no longer exists');
-      await updateExpense(entryId, { ...updates, cardTransactionId });
+      await updateExpense(entryId, { ...updates, cardTransactionId: null });
+      reportError(err, 'Saved the entry, but its linked card transaction no longer exists (link cleared)');
       return;
     }
     throw err;
@@ -1356,27 +1367,21 @@ export async function deleteExpense(id) {
 export async function updateInstallmentGroup(installmentGroupId, updates) {
   const snap = await getDocs(query(expensesRef(), where('installmentGroupId', '==', installmentGroupId)));
   if (snap.empty) return;
-  const batch = writeBatch(dbInstance);
-  snap.docs.forEach((d) => batch.update(d.ref, updates));
-  await track(batch.commit(), 'Could not update the installment set');
+  await inBatches(snap.docs, (batch, d) => batch.update(d.ref, updates), 'Could not update the installment set');
 }
 
-// Also cleans up each installment's own linked CardTransaction (best-effort,
-// same as a single entry's delete path in household.js/travel.js) - done
-// here rather than by the caller since this function already has every
-// sibling's cardTransactionId from the query it has to run anyway.
+// Also cleans up each installment's own linked CardTransaction in the same
+// chunked batches so a partial failure never leaves orphaned card rows.
 export async function deleteInstallmentGroup(installmentGroupId) {
   const snap = await getDocs(query(expensesRef(), where('installmentGroupId', '==', installmentGroupId)));
   if (snap.empty) return;
-  const linkedCardTransactionIds = snap.docs.map((d) => d.data().cardTransactionId).filter(Boolean);
-  const batch = writeBatch(dbInstance);
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await track(batch.commit(), 'Could not delete the installment set');
-  await Promise.all(
-    linkedCardTransactionIds.map((id) =>
-      deleteCardTransaction(id).catch((err) => reportError(err, 'Deleted the installment set, but could not remove a linked card transaction')),
-    ),
-  );
+  const refs = [];
+  snap.docs.forEach((d) => {
+    refs.push(d.ref);
+    const cardTxnId = d.data().cardTransactionId;
+    if (cardTxnId) refs.push(docAt('cardTransactions', cardTxnId));
+  });
+  await inBatches(refs, (batch, ref) => batch.delete(ref), 'Could not delete the installment set');
 }
 
 export function subscribeToHouseholdBudgets(callback) {
@@ -2579,24 +2584,29 @@ export async function renameCategoryInDb(ledger, oldName, newName, existingRawDo
     await batchUpdateDocs(tripsRef(), (trip) => {
       const cb = trip.categoryBudgets;
       if (!cb || !Object.prototype.hasOwnProperty.call(cb, trimmedOld)) return null;
-      return { [`categoryBudgets.${trimmedOld}`]: deleteField(), [`categoryBudgets.${trimmedNew}`]: cb[trimmedOld] };
+      const nextBudgets = { ...cb };
+      nextBudgets[trimmedNew] = nextBudgets[trimmedOld];
+      delete nextBudgets[trimmedOld];
+      return { categoryBudgets: nextBudgets };
     });
   }
 
-  const rulesRef = docAt('settings', 'recurring_rules');
-  await track(
-    runTransaction(dbInstance, async (tx) => {
-      const snap = await tx.get(rulesRef);
-      const rules = snap.exists() && Array.isArray(snap.data().rules) ? snap.data().rules : [];
-      if (!rules.some((r) => r.category === trimmedOld)) return;
-      tx.set(
-        rulesRef,
-        { rules: rules.map((r) => (r.category === trimmedOld ? { ...r, category: trimmedNew } : r)), updatedAt: serverTimestamp() },
-        { merge: true },
-      );
-    }),
-    'Could not rename category on recurring rules',
-  );
+  if (targetKey === 'household') {
+    const rulesRef = docAt('settings', 'recurring_rules');
+    await track(
+      runTransaction(dbInstance, async (tx) => {
+        const snap = await tx.get(rulesRef);
+        const rules = snap.exists() && Array.isArray(snap.data().rules) ? snap.data().rules : [];
+        if (!rules.some((r) => r.category === trimmedOld)) return;
+        tx.set(
+          rulesRef,
+          { rules: rules.map((r) => (r.category === trimmedOld ? { ...r, category: trimmedNew } : r)), updatedAt: serverTimestamp() },
+          { merge: true },
+        );
+      }),
+      'Could not rename category on recurring rules',
+    );
+  }
 
   return entriesUpdated;
 }

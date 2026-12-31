@@ -65,10 +65,10 @@ export function spendByMonth({ household = [], travel = [], movements = [], trip
   return monthsBefore(today, count)
     .map((month) => {
       const mine = household.filter((e) => isCountableSpend(e, month, 'household'));
-      if (!mine.length) return null;
+      const tripSpend = owner ? away[month]?.[owner] || 0 : sum(members, (m) => away[month]?.[m]);
+      if (!mine.length && !tripSpend) return null;
       const totals = computeMemberTotals(mine, members);
       const home = owner ? totals[owner] || 0 : sum(mine, (e) => e.amount);
-      const tripSpend = owner ? away[month]?.[owner] || 0 : sum(members, (m) => away[month]?.[m]);
       return { month, home, trips: tripSpend, total: home + tripSpend };
     })
     .filter(Boolean);

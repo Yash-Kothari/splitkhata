@@ -87,7 +87,7 @@ function GroupList() {
   // The hidden one-to-one ledgers (what Personal > Add Expense opens), listed here too, with who and how much.
   const me = String(user?.email || '').toLowerCase();
   const direct = useMemo(() => (groups || []).filter((g) => g.kind === 'direct'), [groups]);
-  const { people, groupData } = usePersonalBalances(groups === null ? null : direct, me);
+  const { people, groupData, loading: directLoading } = usePersonalBalances(groups === null ? null : direct, me);
 
   async function handleCreate() {
     if (!name.trim()) return;
@@ -179,8 +179,8 @@ function GroupList() {
                     >
                       <View className="flex-1 min-w-0">
                         <Text className="font-body-semibold text-sm text-ink" numberOfLines={1}>You & {name}</Text>
-                        <Text className={`font-mono-medium text-2xs mt-0.5 ${g.unsaved || net === 0 ? 'text-muted-text' : net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
-                          {g.unsaved ? 'Waiting to sync' : net === 0 ? 'settled up' : net > 0 ? `${name} owes you ${formatCurrency(net)}` : `you owe ${name} ${formatCurrency(-net)}`}
+                        <Text className={`font-mono-medium text-2xs mt-0.5 ${g.unsaved || directLoading || net === 0 ? 'text-muted-text' : net > 0 ? 'text-ledger-green' : 'text-stamp-red'}`}>
+                          {g.unsaved ? 'Waiting to sync' : directLoading ? 'Loading…' : net === 0 ? 'settled up' : net > 0 ? `${name} owes you ${formatCurrency(net)}` : `you owe ${name} ${formatCurrency(-net)}`}
                         </Text>
                       </View>
                       <Text className="font-body-semibold text-ledger-green">›</Text>

@@ -11,7 +11,7 @@ export const DUST_RUPEES = 1;
 const number = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
   const t = String(v ?? '').replace(/[\s,₹]/g, '');
-  return /^(\d+(\.\d+)?|\.\d+)(e-?\d+)?$/i.test(t) ? Number(t) : null;
+  return /^(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?$/i.test(t) ? Number(t) : null;
 };
 
 /** The rupee rate typed for one USDT, or null when it is not a usable one. */
@@ -24,8 +24,9 @@ export const parseRate = (v) => {
 // The same coin in two wallets becomes one line. `owner` is the person picked on the screen, if any.
 export function parseCrypto(json, { owner = null, people = [DEFAULT_OWNER], today }) {
   const fail = (error) => ({ ok: false, error });
-  const who = json?.owner || owner || DEFAULT_OWNER;
-  if (owner && json?.owner && json.owner !== owner) return fail(`This file is ${json.owner}'s, but ${owner} is selected.`);
+  const fileOwner = json?.owner != null && String(json.owner).trim() ? String(json.owner).trim() : null;
+  const who = fileOwner || owner || DEFAULT_OWNER;
+  if (owner && fileOwner && fileOwner !== owner) return fail(`This file is ${fileOwner}'s, but ${owner} is selected.`);
   if (!people.includes(who)) return fail(`${who} is not one of the people.`);
   if (!isIsoDate(json?.asOf) || json.asOf > today) return fail('The file needs an "asOf" date that is not in the future.');
   if (!Array.isArray(json.holdings) || !json.holdings.length) return fail('The file lists no coins under "holdings".');

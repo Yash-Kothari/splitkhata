@@ -1,6 +1,6 @@
 // Asset mix against targets, fund fees, how far each fund is below its peak, what changed in a month, and whether the SIPs
 // went through. Pure; tested in tests/portfolioLedger.test.mjs.
-import { daysBetween, isIsoDate, isStock, ownerOf, projectRows, sipAmountFn, sipBoughtOn, latestPositions, SIP_DAYS_A_YEAR } from './portfolio.js';
+import { daysBetween, isIsoDate, isStock, navOnOrBefore, ownerOf, projectRows, sipAmountFn, sipBoughtOn, latestPositions, SIP_DAYS_A_YEAR } from './portfolio.js';
 
 // ---------- facts about a fund ----------
 
@@ -11,7 +11,7 @@ export const ASSETS = [
   ['gold', 'Gold & Silver'],
 ];
 
-const INTERNATIONAL = /\b(global|international|overseas|world|nasdaq|s&p 500|us |u\.s\.|china|japan|emerging)/i;
+const INTERNATIONAL = /\b(global|international|overseas|world|nasdaq|s&p 500|us |u\.s\.|china|japan|emerging market)/i;
 const METAL = /\b(gold|silver)\b/i;
 
 // Facts about a fund that come from an imported fund-details file, keyed by holdingsKey (or key).
@@ -216,7 +216,7 @@ export function checkSips({ funds, snapshots, navByCode, sipPlan = {}, sipSchedu
     if (days < 3) continue;
     for (const t of trades) if (t.fundKey === f.key && t.date > a.date && t.date <= b.date) expected += t.kind === 'sell' ? -t.units : t.units;
     const actual = b.units - Number(a.positions[f.key].units);
-    const nav = series[series.length - 1]?.[1] || 0;
+    const nav = navOnOrBefore(series, b.date)?.[1] ?? series[series.length - 1]?.[1] ?? 0;
     const missingRupees = (expected - actual) * nav;
     const daily = amountOn(b.date) || Number(sipPlan[f.key]);
     out.push({ key: f.key, short: f.short || f.name, owner: ownerOf(f), from: a.date, to: b.date, days, expected, actual, missingRupees, isShort: missingRupees > 2.5 * daily });
@@ -237,6 +237,10 @@ export function parseFundInfo(json, { funds }) {
   const problems = [];
   const names = [];
   for (const [id, d] of entries) {
+    if (!d || typeof d !== 'object') {
+      problems.push(`Invalid fund details for ${id}`);
+      continue;
+    }
     const fund = (funds || []).find((f) => f.key === id || f.holdingsKey === id) || (funds || []).find((f) => f.isin === id);
     if (!fund) {
       problems.push(`Unknown fund ${id}`);

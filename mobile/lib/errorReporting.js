@@ -22,9 +22,26 @@ function notifyListeners() {
 
 // The database's free allowance resets at midnight US Pacific time; this says when that is on this device's clock.
 export function limitResetText(now = new Date()) {
-  const pacific = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(now);
-  const part = (type) => Number(pacific.find((p) => p.type === type).value);
-  const reset = new Date(Math.floor(now.getTime() / 60000) * 60000 + (24 * 60 - part('hour') * 60 - part('minute')) * 60000);
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hourCycle: 'h23',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const parts = fmt.formatToParts(now);
+  const part = (type) => Number(parts.find((p) => p.type === type).value);
+  // Step forward in whole hours/minutes using the actual Pacific wall clock so DST transition days stay exact.
+  const y = part('year');
+  const m = part('month');
+  const d = part('day');
+  const nextMidnightUtcGuess = Date.UTC(y, m - 1, d + 1, 8, 0, 0);
+  const guessParts = fmt.formatToParts(new Date(nextMidnightUtcGuess));
+  const gp = (type) => Number(guessParts.find((p) => p.type === type).value);
+  const offsetHours = gp('hour') >= 12 ? gp('hour') - 24 : gp('hour');
+  const reset = new Date(nextMidnightUtcGuess - (offsetHours * 60 + gp('minute')) * 60000);
   const time = reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return reset.toDateString() === now.toDateString() ? time : `${time} tomorrow`;
 }

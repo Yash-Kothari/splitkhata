@@ -55,11 +55,17 @@ export async function fetchScheme(code, from, to) {
     const timer = setTimeout(() => controller.abort(), 25000);
     try {
       const res = await fetch(`${NAV_API}/${code}?startDate=${from}&endDate=${to}`, { signal: controller.signal });
-      if (!res.ok) throw new Error(`NAV service answered ${res.status} for scheme ${code}`);
+      if (!res.ok) {
+        const err = Object.assign(new Error(`NAV service answered ${res.status} for scheme ${code}`), {
+          noRetry: res.status >= 400 && res.status < 500 && res.status !== 429,
+        });
+        throw err;
+      }
       const json = await res.json();
       return parseMfapiHistory(json?.data);
     } catch (err) {
       lastError = err;
+      if (err?.noRetry) throw err;
     } finally {
       clearTimeout(timer);
     }
@@ -97,7 +103,8 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
   const navByCode = useMemo(() => buildNavByCode(docs), [docs]);
   // The SIP plan is a dated schedule; `sipPlan` is the one in force today.
   const sipSchedule = useMemo(() => normalizeSipSchedule(docs?.sip), [docs]);
-  const sipPlan = useMemo(() => sipPlanAt(sipSchedule, todayISO()), [sipSchedule]);
+  const today = todayISO();
+  const sipPlan = useMemo(() => sipPlanAt(sipSchedule, today), [sipSchedule, today]);
   const benchmark = docs?.catalog?.benchmark || null;
   const limitsSaved = docs?.limits?.items || null;
   const overlapData = docs?.overlap || null;
@@ -151,11 +158,10 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     return viewFunds.every((f) => !(Number(held[f.key]?.units) > 0) || navByCode[String(f.schemeCode)]?.length);
   }, [viewFunds, snapshots, navByCode]);
   const benchmarkTable = useMemo(
-    () => computeBenchmarkTable({ rows: portfolio.rows, navByCode, benchmarkCode: benchmark?.schemeCode, indexOf: (r) => indexFor(r, fundInfo) }),
+    () => computeBenchmarkTable({ rows: portfolio.rows, navByCode, benchmarkCode: benchmark?.schemeCode, benchmarkName: benchmark?.name || 'Nifty 50', indexOf: (r) => indexFor(r, fundInfo) }),
     [portfolio.rows, navByCode, benchmark, fundInfo],
   );
 
-  const today = todayISO();
   // Purchase lots per fund, for the funds whose transaction history has been imported.
   const ledgers = useMemo(
     () => buildLedgers({ funds, histories, snapshots, trades, navByCode, sipPlan, sipSchedule, today }),
@@ -216,11 +222,14 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
     return benchmark ? [...mf, { key: '__benchmark', schemeCode: benchmark.schemeCode }, ...indexes] : mf;
   }, [funds, benchmark, fundInfo]);
 
+  const backfillRunningRef = useRef(false);
   const runBackfill = useCallback(
     async (force = false) => {
-      if (!docs || funds.length === 0) return;
+      if (!docs || funds.length === 0 || backfillRunningRef.current) return;
       const lastFetch = docs.state?.lastNavFetchAt?.toMillis?.() ?? 0;
       if (!force && Date.now() - lastFetch < MIN_RECHECK_MS) return;
+      backfillRunningRef.current = true;
+      try {
       const today = todayISO();
       // A manual check asks for anything newer than what is stored; the automatic one only for what should be out by now.
       const plan = planNavFetch(navTargets, navByCode, today, 400, force ? today : undefined);
@@ -269,6 +278,9 @@ export default function usePortfolio({ autoBackfill = true, view = null } = {}) 
       // A failed run is not marked as checked, so the next open tries again.
       if (failed === 0) await markPortfolioNavFetched().catch((err) => reportError(err, 'Could not save the NAV check time'));
       setBackfill({ running: false, done, total: plan.length, failed, updated, manual: force, lastRunAt: Date.now() });
+      } finally {
+        backfillRunningRef.current = false;
+      }
     },
     [docs, funds, navTargets, navByCode],
   );

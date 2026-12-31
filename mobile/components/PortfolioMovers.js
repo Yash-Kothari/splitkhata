@@ -37,13 +37,13 @@ function Movers({ rows, funds, ledgers, navByCode, since }) {
           {up.length ? (
             <View>
               <Heading>Made the Most</Heading>
-              <FundLines key={`up:${mode}`} items={up} first={5} render={render} />
+              <FundLines key={`up:${mode}:${period || 'latest'}`} items={up} first={5} render={render} />
             </View>
           ) : null}
           {down.length ? (
             <View>
               <Heading>Lost the Most</Heading>
-              <FundLines key={`down:${mode}`} items={down} first={5} render={render} />
+              <FundLines key={`down:${mode}:${period || 'latest'}`} items={down} first={5} render={render} />
             </View>
           ) : null}
           {!moved.length ? <Note>Nothing moved.</Note> : null}

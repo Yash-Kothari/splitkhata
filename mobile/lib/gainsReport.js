@@ -40,8 +40,8 @@ const HEADINGS = ['Owner', 'Fund', 'ISIN', 'Tax Class', 'Bought', 'Sold', 'Units
 // A cell starting like a formula would run when the file is opened in a spreadsheet, so it is quoted as text.
 const cell = (v) => {
   const t = String(v ?? '');
-  const safe = typeof v === 'string' && /^[=+\-@]/.test(t) ? `'${t}` : t;
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  const safe = typeof v === 'string' && /^[\t\r\s]*[=+\-@]/.test(t) ? `'${t}` : t;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 export const gainsCsv = (lines) =>
@@ -59,8 +59,8 @@ export function periodReturn({ history, funds, ledgers, to }) {
   const unpriced = new Set(history.unpriced || []);
   const flows = [];
   for (const f of funds || []) {
-    if (isStock(f) || unpriced.has(f.short || f.name || f.key)) continue;
-    for (const x of ledgers[f.key]?.flows || []) if (x.date > from && x.date <= to) flows.push(x);
+    if (isStock(f) || unpriced.has(f.key) || unpriced.has(f.short || f.name || f.key)) continue;
+    for (const x of ledgers[f.key]?.flows || []) if (x.date > from && x.date <= end) flows.push(x);
   }
   const start = value[0];
   const last = value[value.length - 1];

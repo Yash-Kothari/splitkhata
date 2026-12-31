@@ -48,7 +48,7 @@ function Calendar({ funds, ledgers, navByCode, since }) {
                         className={`h-11 rounded-md items-center justify-center border ${picked === date ? 'border-ink' : 'border-ink/10'} ${tint}`}
                       >
                         <Text className="font-body text-2xs text-muted-text">{Number(date.slice(8))}</Text>
-                        {gain != null && !hidden ? <Text className={`font-mono text-[9px] ${gainClass(gain)}`} numberOfLines={1}>{shortAmount(gain)}</Text> : null}
+                        {gain != null && !hidden ? <Text className={`font-mono text-2xs ${gainClass(gain)}`} numberOfLines={1}>{shortAmount(gain)}</Text> : null}
                       </Pressable>
                     ) : null}
                   </View>

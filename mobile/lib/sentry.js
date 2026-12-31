@@ -48,16 +48,20 @@ export const SENTRY_ENABLED = Boolean(dsn) && !isDevBuild && !isLocalTest;
 // complexity of a synchronous alternative.
 let sentryModule = null;
 if (SENTRY_ENABLED) {
-  import('@sentry/react-native').then((Sentry) => {
-    Sentry.init({
-      dsn,
-      tracesSampleRate: 0,
-      replaysSessionSampleRate: 0.1,
-      replaysOnErrorSampleRate: 1.0,
-      integrations: [Sentry.mobileReplayIntegration()],
+  import('@sentry/react-native')
+    .then((Sentry) => {
+      Sentry.init({
+        dsn,
+        tracesSampleRate: 0,
+        replaysSessionSampleRate: 0.1,
+        replaysOnErrorSampleRate: 1.0,
+        integrations: [Sentry.mobileReplayIntegration()],
+      });
+      sentryModule = Sentry;
+    })
+    .catch(() => {
+      // Leave sentryModule null so reporting safely no-ops if Sentry fails to load.
     });
-    sentryModule = Sentry;
-  });
 }
 
 export function captureException(error, context) {

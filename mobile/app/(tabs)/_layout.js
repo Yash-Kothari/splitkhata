@@ -71,7 +71,7 @@ function PinGate({ children }) {
 
 function PinGateInner({ children }) {
   const { isLocked, setIsLocked } = useLock();
-  const [pinConfig, setPinConfig] = useState(null);
+  const [pinConfig, setPinConfig] = useState(undefined);
   const [ready, setReady] = useState(false);
   const lastKnownRef = useRef(null);
   const bootstrapped = useRef(false);

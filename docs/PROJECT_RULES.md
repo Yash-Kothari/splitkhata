@@ -1,7 +1,7 @@
 # Splitkhata: how we build and ship
 
 The working rules for this project, written from what the repo and our history
-actually do. Versions are those in `mobile/package.json` at **v3.44.1**. When a
+actually do. Versions are those in `mobile/package.json` at **v3.63.4**. When a
 rule here and the code disagree, the code is right: fix this page.
 
 ---
@@ -35,16 +35,16 @@ no `src/` or `/legacy` tree. Never recreate one or mirror changes into one.
 
 | Area | Choice |
 |---|---|
-| Framework | Expo `~58.0.14` (SDK 58), React Native `0.88.0`, React `19.3.0` |
-| Web target | `react-native-web ^0.21.2`, Metro bundler, `output: "single"` (SPA), `experiments.baseUrl: "/splitkhata"` |
-| Routing | `expo-router ~58.0.23` (real client routes: `/household`, `/travel`, ...) |
-| Styling | NativeWind `^4.2.6` on **Tailwind v3** (`tailwindcss ^3.4.19`) |
+| Framework | Expo `~58.0.26` (SDK 58), React Native `0.88.1`, React `19.3.0` |
+| Web target | `react-native-web ^0.21.4`, Metro bundler, `output: "single"` (SPA), `experiments.baseUrl: "/splitkhata"` |
+| Routing | `expo-router ~58.0.33` (real client routes: `/household`, `/travel`, ...) |
+| Styling | NativeWind `^4.2.7` on **Tailwind v3** (`tailwindcss ^3.4.19`) |
 | Fonts | Fraunces (display), Inter (body), IBM Plex Mono (numbers) via `@expo-google-fonts/*` |
-| Backend | Firebase `^12.18.0`: Firestore + Auth (Google sign-in only) |
+| Backend | Firebase `^12.19.0`: Firestore + Auth (Google sign-in only) |
 | Animation | `react-native-reanimated 4.7.1` |
 | Types | TypeScript `^6.0.3`, **checking JS** (`checkJs`) on `lib/**/*.js` only, `strict: false` |
 | Lint | ESLint `^9` + `eslint-config-expo ~58.0.4` |
-| Errors | `@sentry/react-native ^8.28.0` |
+| Errors | `@sentry/react-native ^8.37.0` |
 | Tests | Node's built-in `node --test` (no Jest/Vitest) |
 | CI node | Node 24 (GitHub Actions) |
 | Firebase project | `splitkhata-96cbd` |
@@ -52,7 +52,7 @@ no `src/` or `/legacy` tree. Never recreate one or mirror changes into one.
 Rules:
 - **Tailwind is v3 here.** v4-only utilities do not exist (`shadow-2xs` and `text-2xs`
   are defined by hand in `tailwind.config.js`). Do not copy v4 snippets.
-- Keep Expo, React Native and React on the versions Expo 57 expects. Upgrade them
+- Keep Expo, React Native and React on the versions Expo 58 expects. Upgrade them
   together with `npx expo install`, never one at a time.
 - No new dependency without a reason: the engine in `lib/utils.js` stays dependency-free.
 

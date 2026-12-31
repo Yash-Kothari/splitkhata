@@ -1,6 +1,6 @@
 import { View, Pressable, Text } from 'react-native';
 
-// The Portfolio tab's own sections, in the same segmented style as the app's tab bar (TopNavBar), so the page is four short
+// The Portfolio tab's own sections, in the same segmented style as the app's tab bar (TopNavBar), so the page is five short
 // screens instead of one long scroll.
 export default function PortfolioSectionNav({ sections, active, onChange }) {
   return (

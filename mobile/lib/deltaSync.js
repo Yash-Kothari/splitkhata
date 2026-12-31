@@ -75,7 +75,7 @@ export function createDeltaSync({ io, storage, now = Date.now, wait = (ms) => ne
     const live = () => feed.run === run;
     let stop = null;
     let done = false;
-    later(() => live() && markReady(feed), GIVE_UP_WAITING_MS);
+    const timer = later(() => live() && markReady(feed), GIVE_UP_WAITING_MS);
     stop = io.listenAll(
       coll,
       (snap) => {
@@ -85,13 +85,17 @@ export function createDeltaSync({ io, storage, now = Date.now, wait = (ms) => ne
           return;
         }
         done = true;
+        clearTimeout(timer);
         const state = { fullAt: now(), since: snap.maxChanged || 0, deletedSince: now() - DAY_MS, count: snap.size };
         save(coll, state);
         markReady(feed);
         teardown(feed);
         topUp(coll, feed, state);
       },
-      (err) => live() && fail(feed, err),
+      (err) => {
+        clearTimeout(timer);
+        if (live()) fail(feed, err);
+      },
     );
     if (done) stop?.();
     else feed.stops.push(stop);
@@ -157,6 +161,7 @@ export function createDeltaSync({ io, storage, now = Date.now, wait = (ms) => ne
         async (snap) => {
           if (!live() || snap.fromCache) return;
           try {
+            await io.settled();
             await Promise.all(snap.items.filter((i) => i.coll === lastPart(coll)).map((i) => io.dropIfGone(coll, i.id)));
           } catch {
             return; // not advanced, so these are looked at again next time

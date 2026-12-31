@@ -126,12 +126,12 @@ async function refreshShell() {
   }
 }
 
-async function handleNavigation(request) {
+async function handleNavigation(request, event) {
   try {
     // GitHub Pages answers a deep link (/travel) with the shell as a 404; it is
     // still the app, so any response counts - only a failure falls back.
     const res = await fetchWithTimeout(request, NAVIGATION_TIMEOUT_MS);
-    refreshShell();
+    event.waitUntil(refreshShell());
     return res;
   } catch (_) {
     const cached = await (await caches.open(CACHE)).match(SCOPE);
@@ -139,25 +139,29 @@ async function handleNavigation(request) {
   }
 }
 
-async function cacheFirst(request) {
+async function cacheFirst(request, event) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok) cache.put(request, res.clone());
+  if (res.ok) event.waitUntil(cache.put(request, res.clone()));
   return res;
 }
 
-async function staleWhileRevalidate(request) {
+async function staleWhileRevalidate(request, event) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(request);
   const network = fetch(request)
     .then((res) => {
-      if (res.ok) cache.put(request, res.clone());
+      if (res.ok) return cache.put(request, res.clone()).then(() => res);
       return res;
     })
     .catch(() => null);
-  return hit || (await network) || Response.error();
+  if (hit) {
+    event.waitUntil(network);
+    return hit;
+  }
+  return (await network) || Response.error();
 }
 
 self.addEventListener('fetch', (event) => {
@@ -168,11 +172,11 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('/sw.js')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request));
+    event.respondWith(handleNavigation(request, event));
   } else if (isHashedBuildFile(url)) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(cacheFirst(request, event));
   } else {
-    event.respondWith(staleWhileRevalidate(request));
+    event.respondWith(staleWhileRevalidate(request, event));
   }
 });
 

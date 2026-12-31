@@ -8,8 +8,8 @@ import useAssetPrices from './useAssetPrices';
 export default function useGoalResults(p, today) {
   const { funds, snapshots, navByCode, sipPlan, sipSchedule, trades } = p;
   const rows = useMemo(
-    () => computePortfolio({ funds, snapshots, navByCode, sipPlan, sipSchedule, trades }).rows,
-    [funds, snapshots, navByCode, sipPlan, sipSchedule, trades],
+    () => (p.view === null && p.portfolio?.rows ? p.portfolio.rows : computePortfolio({ funds, snapshots, navByCode, sipPlan, sipSchedule, trades }).rows),
+    [p.view, p.portfolio?.rows, funds, snapshots, navByCode, sipPlan, sipSchedule, trades],
   );
   const items = p.netWorthDoc?.items || [];
   const prices = useAssetPrices({ nps: items.some((i) => i.holdings?.length) });

@@ -104,8 +104,8 @@ export default function LineChart({ series, xLabels, formatY, selected, onSelect
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
       {width > 0 && (
         <Svg width={width} height={height}>
-          {ticks.map((t) => (
-            <SvgText key={t} x={AXIS_LEFT - 6} y={Math.min(Math.max(y(t) + 3, 9), plotH)} fontSize={9} fill={c.axis} textAnchor="end">{formatY(t)}</SvgText>
+          {ticks.map((t, i) => (
+            <SvgText key={`${i}:${t}`} x={AXIS_LEFT - 6} y={Math.min(Math.max(y(t) + 3, 9), plotH)} fontSize={9} fill={c.axis} textAnchor="end">{formatY(t)}</SvgText>
           ))}
           <Line x1={AXIS_LEFT} y1={plotH} x2={width - RIGHT_PAD} y2={plotH} stroke={c.base} strokeOpacity={0.125} strokeWidth={1} />
           {zeroLine && lo < 0 && hi > 0 ? <Line x1={AXIS_LEFT} y1={y(0)} x2={width - RIGHT_PAD} y2={y(0)} stroke={c.base} strokeOpacity={0.25} strokeWidth={1} /> : null}

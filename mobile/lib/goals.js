@@ -59,7 +59,7 @@ export function goalProgress(goal, { investments = 0, sipMonthly = 0, retirement
   const projected = start * growth + monthly * perMonth;
   const short = Math.max(0, goal.target - projected);
   const needed = perMonth > 0 ? Math.max(0, (goal.target - start * growth) / perMonth) : null;
-  return { months, start, monthly, locked, projected, short, needed, onTrack: short < 1, pct: Math.min(100, (projected / goal.target) * 100) };
+  return { months, start, monthly, locked, projected, short, needed, onTrack: short < 1, pct: goal.target > 0 ? Math.min(100, (projected / goal.target) * 100) : 0 };
 }
 
 const number = (v) => {

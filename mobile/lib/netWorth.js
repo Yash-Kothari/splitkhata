@@ -182,7 +182,13 @@ export function monthRecord({ months = {}, totals = {}, parts = null, today }) {
   for (const [owner, v] of Object.entries(totals)) {
     const old = stored[owner];
     // A device whose date is behind never overwrites a later figure.
-    if (old && (old.d > today || (Math.abs(old.v - v) < 1 && (old.p || !parts?.[owner])))) continue;
+    const sameParts = (a, b) => {
+      if (!b) return true;
+      if (!a) return false;
+      const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+      return keys.every((k) => Math.abs((Number(a[k]) || 0) - (Number(b[k]) || 0)) < 1);
+    };
+    if (old && (old.d > today || (Math.abs(old.v - v) < 1 && sameParts(old.p, parts?.[owner])))) continue;
     values[owner] = { d: today, v: Math.round(v * 100) / 100, ...(parts?.[owner] ? { p: parts[owner] } : {}) };
   }
   return Object.keys(values).length ? { month, values } : null;

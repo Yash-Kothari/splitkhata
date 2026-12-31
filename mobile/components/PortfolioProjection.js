@@ -65,8 +65,7 @@ export default function PortfolioProjection({ portfolio, sipPlan, collapsible = 
   const middle = scenarios[1];
   const head = summariseProjection(middle.path, horizon, infl);
   // The chart is always in future rupees (what the account would show); the table below can switch to today's money.
-  const HIGH_COLOR = '#457B9D';
-  const lineColors = [c.mustard, c.gain, HIGH_COLOR];
+  const lineColors = [c.mustard, c.gain, c.axis];
   const yearList = middle.path.map((p) => p.year);
   const yearIdx = pickedYear != null && pickedYear < yearList.length ? pickedYear : yearList.length - 1;
   const shown = (path, year) => {
@@ -147,7 +146,7 @@ export default function PortfolioProjection({ portfolio, sipPlan, collapsible = 
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: lineColors[i] }} />
                     <Text className="font-body text-xs text-muted-text">{sc.name} {sc.r}%</Text>
                   </View>
-                  <Text className={`font-mono${i === 1 ? '-bold' : ''} text-xs text-ink`}>{compact(sc.path[yearIdx]?.value ?? 0)}</Text>
+                  <Text className={`${i === 1 ? 'font-mono-bold' : 'font-mono'} text-xs text-ink`}>{compact(sc.path[yearIdx]?.value ?? 0)}</Text>
                 </View>
               ))}
               <View className="flex-row items-center justify-between mt-0.5">

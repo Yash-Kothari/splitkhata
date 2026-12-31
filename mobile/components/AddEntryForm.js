@@ -17,6 +17,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_TRAVEL_CATEGORIES,
   todayISO,
+  isValidISODate,
   addMonthsToDateISO,
   splitAmountEvenly,
   generateGroupId,
@@ -135,7 +136,7 @@ export default function AddEntryForm({
   function applyRecentCombination(combo) {
     f.setCategory(combo.category);
     f.setPayer(combo.payer);
-    if (combo.paymentMethod) f.setPaymentMethod(combo.paymentMethod);
+    if (combo.paymentMethod) f.handlePaymentMethodChange(combo.paymentMethod);
     // Same people as that combination's last shared entry (a subset, or everyone).
     if (combo.splitAmong !== undefined) f.setSplitAmong(combo.splitAmong || membersList);
   }
@@ -175,9 +176,9 @@ export default function AddEntryForm({
         f.setOwedBy(parsed.owedBy);
       }
       if (parsed.note) f.setNote(parsed.note);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.date || '')) f.setDate(parsed.date);
-      if (isTravel && parsed.paymentMethod && f.paymentMethodOptions.includes(parsed.paymentMethod)) {
-        f.setPaymentMethod(parsed.paymentMethod);
+      if (parsed.date && isValidISODate(parsed.date)) f.setDate(parsed.date);
+      if (parsed.paymentMethod && f.paymentMethodOptions.includes(parsed.paymentMethod)) {
+        f.handlePaymentMethodChange(parsed.paymentMethod);
       }
 
       setQuickAddStatus({ state: 'done', error: '' });
@@ -215,7 +216,7 @@ export default function AddEntryForm({
 
       if (parsed.amount) f.setAmount(String(parsed.amount));
       if (parsed.category && categories.includes(parsed.category)) f.setCategory(parsed.category);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.date || '')) f.setDate(parsed.date);
+      if (parsed.date && isValidISODate(parsed.date)) f.setDate(parsed.date);
       if (parsed.note) f.setNote(parsed.note);
 
       setReceiptStatus({ state: 'done', error: '' });

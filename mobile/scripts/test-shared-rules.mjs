@@ -126,6 +126,9 @@ await denied('a group cannot grow past 20 people', () => updateDoc(doc(A.db, 'gr
 await allowed('the owner renames the group', () => updateDoc(doc(A.db, 'groups', 'trip'), { name: 'Goa 2026' }));
 await denied('the owner cannot remove herself', () => updateDoc(doc(A.db, 'groups', 'trip'), { memberEmails: [B.email, C.email] }));
 await denied('a member cannot delete the group', () => deleteDoc(doc(B.db, 'groups', 'trip')));
+await denied('the owner cannot delete a group while others are still in it', () => deleteDoc(doc(A.db, 'groups', 'trip')));
+await denied('the owner cannot rename the group to empty text', () => updateDoc(doc(A.db, 'groups', 'trip'), { name: '' }));
+await denied('someone cannot create a direct ledger with themselves', () => setDoc(doc(A.db, 'groups', directId(A.email, A.email)), { ...group(A, 'Self', [A.email, A.email]), kind: 'direct' }));
 await denied('someone outside cannot delete the group', () => deleteDoc(doc(D.db, 'groups', 'trip')));
 await denied('nobody can delete a one-to-one ledger', () => deleteDoc(doc(A.db, 'groups', directId(A.email, C.email))));
 

@@ -114,7 +114,7 @@ function RelativeChart({ rows, navByCode, benchmark }) {
 function Cell({ ret, vs, bold = false }) {
   return (
     <View style={{ width: COL, alignItems: 'flex-end' }}>
-      <Text className={`font-mono${bold ? '-bold' : ''} text-xs text-ink`}>{fmt(ret)}</Text>
+      <Text className={`${bold ? 'font-mono-bold' : 'font-mono'} text-xs text-ink`}>{fmt(ret)}</Text>
       {vs !== undefined ? <Text className={`font-mono text-2xs ${vs == null ? 'text-muted-text' : gainClass(vs)}`}>{vs == null ? '' : `${vs > 0 ? '+' : ''}${vs.toFixed(1)} vs`}</Text> : null}
     </View>
   );

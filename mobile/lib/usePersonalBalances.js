@@ -20,8 +20,19 @@ export function usePersonalBalances(allGroups, myEmail) {
   const key = (groups || []).map((g) => g.id).sort().join('|');
 
   useEffect(() => {
-    if (!key) return undefined;
-    const unsubs = key.split('|').flatMap((id) => [
+    const ids = key ? key.split('|') : [];
+    setData((prev) => {
+      const allowed = new Set(ids);
+      const next = {};
+      let changed = false;
+      for (const [id, value] of Object.entries(prev)) {
+        if (allowed.has(id)) next[id] = value;
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+    if (!ids.length) return undefined;
+    const unsubs = ids.flatMap((id) => [
       subscribeToGroupExpenses(
         id,
         (entries) => setData((prev) => ({ ...prev, [id]: { ...prev[id], entries } })),

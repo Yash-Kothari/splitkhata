@@ -16,7 +16,11 @@ export async function hashPin(pin) {
 // saved before hashing existed) plaintext. Never rejects.
 export async function verifyPin(typedPin, config) {
   if (!config) return false;
-  if (config.pinHash) return (await hashPin(typedPin)) === config.pinHash;
-  if (config.legacyPin) return typedPin === config.legacyPin;
+  try {
+    if (config.pinHash) return (await hashPin(typedPin)) === config.pinHash;
+    if (config.legacyPin) return typedPin === config.legacyPin;
+  } catch {
+    return false;
+  }
   return false;
 }

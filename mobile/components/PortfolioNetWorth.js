@@ -12,7 +12,7 @@ const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
 // Everything owned less everything owed: funds, stocks and crypto from the Portfolio, the rest from Settings → Portfolio → Net Worth.
 export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view, today, ready = false, fundInfo = null, onEdit, collapsible = false }) {
-  const { money, signed } = usePortfolioPrivacy();
+  const { money, signed, units } = usePortfolioPrivacy();
   const items = doc?.items || [];
   const prices = useAssetPrices({ gold: items.some((i) => i.kind === 'gold'), nps: items.some((i) => i.holdings?.length) });
   const n = computeNetWorth({ items, rows, crypto, owner: view, prices, today });
@@ -55,7 +55,7 @@ export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view
               sub={[
                 e.name === kindLabel(e.kind) ? null : kindLabel(e.kind),
                 !view && people.length > 1 ? e.owner : null,
-                e.kind === 'gold' ? `${e.grams} g` : null,
+                e.kind === 'gold' ? `${units(String(e.grams))} g` : null,
                 e.live ? "At today's price" : `As of ${date(e.asOf)}`,
               ].filter(Boolean).join(' · ')}
               value={money(e.value)}

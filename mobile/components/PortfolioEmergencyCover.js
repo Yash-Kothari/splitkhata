@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { FoldCard, Line, Note, Heading } from './PortfolioRows';
 import PortfolioPills from './PortfolioPills';
@@ -19,6 +19,7 @@ export default function PortfolioEmergencyCover({ doc, rows, view, today, onEdit
   const [entries, setEntries] = useState(null);
   const [members, setMembers] = useState(DEFAULT_PERSONS);
   const [choice, setChoice] = useState({ count: 3, withEmi: true });
+  const choicePickedRef = useRef(false);
   useEffect(() => subscribeToExpenses('household', setEntries, (err) => reportError(err, 'Could not load household entries')), []);
   useEffect(
     () =>
@@ -30,12 +31,13 @@ export default function PortfolioEmergencyCover({ doc, rows, view, today, onEdit
   );
   useEffect(() => {
     let live = true;
-    getJSON(CHOICE_KEY, null).then((stored) => live && stored && setChoice((c) => ({ ...c, ...stored })));
+    getJSON(CHOICE_KEY, null).then((stored) => live && stored && !choicePickedRef.current && setChoice((c) => ({ ...c, ...stored })));
     return () => {
       live = false;
     };
   }, []);
   const change = (part) => {
+    choicePickedRef.current = true;
     const next = { ...choice, ...part };
     setChoice(next);
     setJSON(CHOICE_KEY, next);

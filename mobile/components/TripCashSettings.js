@@ -241,7 +241,7 @@ export default function TripCashSettings({ trip, trips = [], entries = [], movem
                 <DateField value={exchange.date} onChange={(v) => setExchange((x) => ({ ...x, date: v }))} className={dateBox} />
                 {priced ? (
                   <>
-                    <Text className={`${hint} mt-1`}>{received >= given ? `1 ${from} = ${quantity(received / given)} ${to}` : `1 ${to} = ${quantity(given / received)} ${from}`}</Text>
+                    <Text className={`${hint} mt-1`}>{given > 0 && received > 0 ? (received >= given ? `1 ${from} = ${quantity(received / given)} ${to}` : `1 ${to} = ${quantity(given / received)} ${from}`) : ''}</Text>
                     <Text className={`font-body-semibold text-2xs mt-1 ${priced.covered ? 'text-ledger-green' : 'text-stamp-red'}`}>{exchangeEffect}</Text>
                   </>
                 ) : null}

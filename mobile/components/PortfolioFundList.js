@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import PortfolioPills from './PortfolioPills';
@@ -157,14 +157,16 @@ function Group({ title, rows, total, sort, returns, drawdowns, behindOf, canSell
 export default function PortfolioFundList({ portfolio, view = null, returns = [], drawdowns = {}, benchmarkTable = null, fundInfo = null, onTrade, ledgers = {}, onSale = null }) {
   const { rows } = portfolio;
   const [sort, setSort] = useState('value');
+  const sortPickedRef = useRef(false);
   useEffect(() => {
     let live = true;
-    getJSON(SORT_KEY, 'value').then((stored) => live && setSort(stored));
+    getJSON(SORT_KEY, 'value').then((stored) => live && !sortPickedRef.current && setSort(stored));
     return () => {
       live = false;
     };
   }, []);
   const changeSort = (next) => {
+    sortPickedRef.current = true;
     setSort(next);
     setJSON(SORT_KEY, next);
   };

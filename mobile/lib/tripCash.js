@@ -45,11 +45,12 @@ export function runTripCash({ entries = [], movements = [], primaryCurrency = ''
       const want = p.waiting[0];
       const lot = p.lots[0];
       const local = Math.min(want.left, lot.left);
-      const inr = (lot.inr * local) / lot.left;
+      const drainLot = lot.left - local <= NEARLY_NOTHING;
+      const inr = drainLot ? lot.inr : (lot.inr * local) / lot.left;
       lot.left -= local;
       lot.inr -= inr;
       want.left -= local;
-      if (lot.left <= NEARLY_NOTHING) p.lots.shift();
+      if (drainLot) p.lots.shift();
       if (want.left <= NEARLY_NOTHING) p.waiting.shift();
       want.take({ local, inr, owner: lot.owner, source: lot.source, date: lot.date });
     }

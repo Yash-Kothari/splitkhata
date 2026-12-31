@@ -118,7 +118,10 @@ export function PortfolioLimitsEditor({ limits, saved, metrics, variant = 'setti
           <Text className="font-body text-sm text-ink flex-1" numberOfLines={1}>{limitLabel(l)}</Text>
           <TextInput
             value={l.text}
-            onChangeText={(t) => setDraft((d) => d.map((x) => (x.id === l.id ? { ...x, text: t } : x)))}
+            onChangeText={(t) => {
+              setDone(false);
+              setDraft((d) => d.map((x) => (x.id === l.id ? { ...x, text: t } : x)));
+            }}
             keyboardType="decimal-pad"
             aria-label={`Limit for ${limitLabel(l)} in percent`}
             className={input}
@@ -126,7 +129,10 @@ export function PortfolioLimitsEditor({ limits, saved, metrics, variant = 'setti
           />
           <Text className="font-body text-xs text-muted-text">%</Text>
           <Pressable
-            onPress={() => setDraft((d) => d.filter((x) => x.id !== l.id))}
+            onPress={() => {
+              setDone(false);
+              setDraft((d) => d.filter((x) => x.id !== l.id));
+            }}
             accessibilityRole="button"
             accessibilityLabel={`Remove ${limitLabel(l)}`}
             className="px-2 py-1"
@@ -143,7 +149,10 @@ export function PortfolioLimitsEditor({ limits, saved, metrics, variant = 'setti
           options={addOptions.map(({ value, label }) => ({ value, label }))}
           onChange={(id) => {
             const hit = addOptions.find((o) => o.value === id);
-            if (hit) setDraft((d) => [...d, { ...hit.def, text: '' }]);
+            if (hit) {
+              setDone(false);
+              setDraft((d) => [...d, { ...hit.def, text: '' }]);
+            }
           }}
         />
       ) : null}

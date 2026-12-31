@@ -750,7 +750,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
 
   useEffect(() => {
     if (visible) setReminderDraft({ ...reminderConfig });
-  }, [visible]);
+  }, [visible, reminderConfig]);
 
   async function handleReminderToggle(enabled) {
     setReminderDraft((prev) => ({ ...prev, enabled }));
@@ -762,7 +762,8 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
     }
   }
   async function handleReminderThresholdBlur() {
-    const amountThreshold = Math.max(1, Math.round(Number(reminderDraft.amountThreshold)) || DEFAULT_PAYMENT_REMINDER_THRESHOLD);
+    const parsed = parseAmountInput(String(reminderDraft.amountThreshold ?? ''));
+    const amountThreshold = Math.max(1, Math.round(parsed || 0) || DEFAULT_PAYMENT_REMINDER_THRESHOLD);
     setReminderDraft((prev) => ({ ...prev, amountThreshold }));
     setReminderMessage('');
     try {
@@ -1058,12 +1059,18 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
         active: true,
       });
       setNewCardMethodName('');
+      setNewCardAnnualStartingSpend('0');
       setNewCardQuarterlyStartingSpend('0');
+      setNewCardStartingPoints('0');
+      setNewCardBillingDay('1');
+      setNewCardDueOffset('20');
       setNewCardAnnualFee('');
       setNewCardRenewalDate('');
+      setNewCardParams({ ...CARD_STRATEGY_DEFAULTS[newCardStrategy] });
       setCardMessage(`${trimmed} added.`);
       setShowAddCardForm(false);
     } catch (err) {
+      reportError(err, 'Could not add card');
       setCardMessage(`Failed to save: ${err?.message || err}`);
     } finally {
       setAddingCard(false);
@@ -1122,6 +1129,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
       });
       setEditingCardId(null);
     } catch (err) {
+      reportError(err, 'Could not save card');
       setCardMessage(`Failed to save: ${err?.message || err}`);
     }
   }
@@ -1131,7 +1139,10 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
       message: "Its transactions and billing cycle history will stay in storage but won't be reachable from the app anymore.",
       confirmLabel: 'Delete',
     }).then((ok) => {
-      if (ok) deleteCreditCardFromDb(card.id).catch((err) => setCardMessage(`Failed to delete: ${err?.message || err}`));
+      if (ok) deleteCreditCardFromDb(card.id).catch((err) => {
+        reportError(err, 'Could not delete card');
+        setCardMessage(`Failed to delete: ${err?.message || err}`);
+      });
     });
   }
 
@@ -1176,6 +1187,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
       await updateCreditCardInDb(card.id, { strategyParamsHistory: updatedHistory });
       setEditingRulesCardId(null);
     } catch (err) {
+      reportError(err, 'Could not save rule version');
       setCardMessage(`Failed to save rule version: ${err?.message || err}`);
     } finally {
       setSavingRuleVersion(false);
@@ -2014,6 +2026,7 @@ export default function SettingsModal({ visible, onClose, initialTab = null }) {
                     {cardMessage ? <Text className="font-body text-xs text-muted-text mt-2">{cardMessage}</Text> : null}
                   </View>
                 )}
+                {!showAddCardForm && cardMessage ? <Text className="font-body text-xs text-muted-text mt-2">{cardMessage}</Text> : null}
               </View>
 
               {creditCards.length === 0 ? (

@@ -217,6 +217,7 @@ export function HouseholdScreen({ topSlot = null }) {
               highlightId={highlightEntryId}
               pendingDeletes={pendingDeletes}
               onDelete={handleDelete}
+              onSaveError={(err) => reportError(err, 'Could not save changes')}
               excludePaymentEntries={!FEATURES.groups}
             />
           </View>

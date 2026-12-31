@@ -24,7 +24,11 @@ function randomText(win) {
 export function startHomeScreenSignIn(win, clientId, now = Date.now()) {
   const state = randomText(win);
   const nonce = randomText(win);
-  win.localStorage.setItem(PENDING_KEY, JSON.stringify({ state, nonce, at: now }));
+  try {
+    win.localStorage.setItem(PENDING_KEY, JSON.stringify({ state, nonce, at: now }));
+  } catch (_) {
+    throw new Error('Could not start sign-in on this browser. Please allow site storage and try again.');
+  }
   const query = new URLSearchParams({
     client_id: clientId,
     redirect_uri: appRootAddress(win),
@@ -39,7 +43,9 @@ export function startHomeScreenSignIn(win, clientId, now = Date.now()) {
 
 function tokenNonce(idToken) {
   try {
-    return JSON.parse(atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).nonce;
+    const raw = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = raw.padEnd(raw.length + ((4 - (raw.length % 4)) % 4), '=');
+    return JSON.parse(atob(padded)).nonce;
   } catch (_) {
     return null;
   }
@@ -60,7 +66,8 @@ export function finishHomeScreenSignIn(win, now = Date.now()) {
   }
   if (!pending || params.get('state') !== pending.state) return { error: RETRY };
   win.localStorage.removeItem(PENDING_KEY);
-  if (now - pending.at > MAX_AGE_MS) return { error: 'That sign-in took too long. Please try again.' };
+  const elapsed = now - pending.at;
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > MAX_AGE_MS) return { error: 'That sign-in took too long. Please try again.' };
   const failure = params.get('error');
   if (failure) return { error: failure === 'access_denied' ? 'Google sign-in was cancelled.' : `Google sign-in failed (${failure}).` };
   const idToken = params.get('id_token');

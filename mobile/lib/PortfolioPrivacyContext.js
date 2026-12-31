@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { formatRupeesCompact, formatRupeesRounded } from './portfolio';
 import { getJSON, setJSON } from './deviceStore';
 
@@ -21,11 +21,15 @@ const PrivacyContext = createContext({
 
 export function PortfolioPrivacyProvider({ children }) {
   const [hidden, setHidden] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const toggledRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([getJSON(KEY, false), getJSON(START_HIDDEN_KEY, false)]).then(([stored, startHidden]) => {
-      if (!cancelled) setHidden(Boolean(stored || startHidden));
+      if (cancelled) return;
+      if (!toggledRef.current) setHidden(Boolean(stored || startHidden));
+      setLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -33,10 +37,13 @@ export function PortfolioPrivacyProvider({ children }) {
   }, []);
 
   const toggle = useCallback(() => {
-    const next = !hidden;
-    setHidden(next);
-    setJSON(KEY, next);
-  }, [hidden]);
+    toggledRef.current = true;
+    setHidden((prev) => {
+      const next = !prev;
+      setJSON(KEY, next);
+      return next;
+    });
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -50,6 +57,8 @@ export function PortfolioPrivacyProvider({ children }) {
     [hidden, toggle],
   );
 
+  // Hold rendering until the stored preference loads so "Start hidden" never flashes real amounts.
+  if (!loaded) return null;
   return <PrivacyContext.Provider value={value}>{children}</PrivacyContext.Provider>;
 }
 

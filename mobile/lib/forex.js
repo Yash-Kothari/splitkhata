@@ -18,7 +18,8 @@ export function markupPctOn(history, date) {
 
 // The history with this rate added; a rate from the same day replaces the one there.
 export function withMarkupRate(history, from, pct) {
-  return [...(history || []).filter((r) => (r.from || '') !== from), { from, pct }].sort((a, b) => (a.from || '').localeCompare(b.from || ''));
+  const normalized = from || '';
+  return [...(history || []).filter((r) => (r.from || '') !== normalized), { from: normalized, pct }].sort((a, b) => (a.from || '').localeCompare(b.from || ''));
 }
 
 // The fees on a purchase. `markup` / `gst` are figures typed off the statement, used instead of the worked-out ones.

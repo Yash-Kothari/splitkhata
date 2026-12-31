@@ -234,7 +234,7 @@ export function buildNavByCode(docs) {
   const maps = {};
   for (const [id, data] of Object.entries(docs || {})) {
     if (!id.startsWith('nav_') || !data?.series) continue;
-    const code = String(data.schemeCode ?? id.split('_')[1]);
+    const code = String(data.schemeCode ?? (id.startsWith('nav_STK_') ? id.slice(4).replace(/_\d{4}$/, '') : id.split('_')[1]));
     const map = (maps[code] = maps[code] || {});
     for (const [date, nav] of Object.entries(data.series)) map[date] = Number(nav);
   }
@@ -458,6 +458,7 @@ export function computePortfolio({ funds, snapshots, navByCode, sipPlan = {}, si
       continue;
     }
     const value = h.units * nav;
+    const prevValue = isStock(f) ? 0 : before.units * prev[1];
     const day = isStock(f) ? 0 : before.units * (nav - prev[1]);
     rows.push({
       ...f,
@@ -468,6 +469,7 @@ export function computePortfolio({ funds, snapshots, navByCode, sipPlan = {}, si
       nav,
       navDate,
       prevNav: prev[1],
+      prevValue,
       value,
       pnl: value - h.cost,
       pnlPct: h.cost > 0 ? (value / h.cost - 1) * 100 : 0,
@@ -484,13 +486,14 @@ export function computePortfolio({ funds, snapshots, navByCode, sipPlan = {}, si
     const value = sum(list, 'value');
     const cost = sum(list, 'cost');
     const day = sum(list, 'day');
+    const prevBase = sum(list, 'prevValue');
     return {
       value,
       cost,
       pnl: value - cost,
       pnlPct: cost > 0 ? (value / cost - 1) * 100 : 0,
       day,
-      dayPct: value - day > 0 ? (day / (value - day)) * 100 : 0,
+      dayPct: prevBase > 0 ? (day / prevBase) * 100 : 0,
       count: list.length,
     };
   };
@@ -601,7 +604,7 @@ export function computeHistory({ funds, snapshots, navByCode, sipPlan = {}, sipS
       navsNow.push(nav);
       if (nav != null) v += units * nav;
       // A stock has no price before its first import, so before then it is left out of the put-in as well as the value.
-      if (nav != null || !isStock(pf.f)) c += costAt(pf, date);
+      if (nav != null) c += costAt(pf, date);
       // A stock's price only changes at an import, so its jump would show as one day's profit: it has no daily P&L.
       if (!isStock(pf.f) && prevUnits && nav != null && prevNavs[i] != null) d += prevUnits[i] * (nav - prevNavs[i]);
     });
@@ -620,7 +623,12 @@ function positionsToMap(positions, funds, source, owner = DEFAULT_OWNER, extraPr
   // Accepts { key: {units, avgCost, price?} } or [ { key | isin | symbol, units, avgCost, price? } ]. A bare isin (or, for a stock,
   // symbol) means that person's fund or stock at the place the source is about. A stock position needs a price.
   const byKey = new Map((funds || []).map((f) => [f.key, f]));
-  const placeOk = (f) => (source === 'kite' ? f.group === 'zerodha' && !isStock(f) : source === 'kite_stocks' ? f.group === 'zerodha' && isStock(f) : true);
+  const placeOk = (f) => {
+    if (source === 'kite') return f.group === 'zerodha' && !isStock(f);
+    if (source === 'kite_stocks') return f.group === 'zerodha' && isStock(f);
+    if (source === 'cas') return f.group === 'other' && !isStock(f);
+    return true;
+  };
   const out = {};
   const prices = {};
   const problems = [];
@@ -1283,7 +1291,7 @@ export function periodReturnPct(series, days) {
 }
 
 // One row per distinct scheme, with the return over each period and how far it is from the benchmark's.
-export function computeBenchmarkTable({ rows, navByCode, benchmarkCode, indexOf = null }) {
+export function computeBenchmarkTable({ rows, navByCode, benchmarkCode, benchmarkName = 'Nifty 50', indexOf = null }) {
   const bench = navByCode?.[String(benchmarkCode)] || null;
   const benchReturns = {};
   for (const [label, days] of BENCHMARK_PERIODS) benchReturns[label] = bench ? periodReturnPct(bench, days) : null;
@@ -1305,7 +1313,7 @@ export function computeBenchmarkTable({ rows, navByCode, benchmarkCode, indexOf 
       const against = ownSeries ? periodReturnPct(ownSeries, days) : benchReturns[label];
       vs[label] = v != null && against != null ? v - against : null;
     }
-    table.push({ key: r.key, schemeCode: code, short: r.short || r.name, category: r.category, returns, vs, index: ownSeries ? own.name : 'Nifty 50' });
+    table.push({ key: r.key, schemeCode: code, short: r.short || r.name, category: r.category, returns, vs, index: ownSeries ? own.name : benchmarkName });
   }
   table.sort((a, b) => (b.vs['1Y'] ?? -Infinity) - (a.vs['1Y'] ?? -Infinity));
   return { benchmark: benchReturns, hasBenchmark: Boolean(bench), table };
@@ -1386,7 +1394,8 @@ export function summariseProjection(path, year, inflationPct) {
 
 function csvCell(v) {
   const t = v == null ? '' : String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  const safe = typeof v === 'string' && /^[\t\r\s]*[=+\-@]/.test(t) ? `'${t}` : t;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 // The holdings table as CSV (rupees and units unrounded enough to re-add), for a spreadsheet.
@@ -1441,9 +1450,10 @@ export function portfolioForBackup(docs) {
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
     return v;
   };
+  const stockCodes = new Set((docs?.catalog?.funds || []).filter(isStock).map((f) => String(f.schemeCode)));
   return Object.fromEntries(
     Object.keys(docs || {})
-      .filter((id) => !id.startsWith('nav_') || id.startsWith('nav_STK_'))
+      .filter((id) => !id.startsWith('nav_') || id.startsWith('nav_STK_') || stockCodes.has(String(docs[id]?.schemeCode ?? '')))
       .sort()
       .map((id) => [id, plain(docs[id])]),
   );

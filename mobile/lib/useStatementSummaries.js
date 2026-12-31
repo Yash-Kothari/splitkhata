@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { subscribeToStatementSummaries, saveStatementSummaries } from './firebase';
 import { computeStatementSummaries, diffStatementSummaries } from './utils';
 import { captureException } from './sentry';
+import { reportError } from './errorReporting';
 
 // Shadow phase of "load old statements on demand": keeps one saved summary per closed
 // statement in step with the live maths, and checks that the same inputs always give the same
@@ -13,7 +14,7 @@ export function useStatementSummaries({ ready, creditCards, cardTransactions, ca
   const saved = useRef(new Set());
   const reported = useRef(new Set());
 
-  useEffect(() => subscribeToStatementSummaries(setStored, () => {}), []);
+  useEffect(() => subscribeToStatementSummaries(setStored, (err) => reportError(err, 'Could not load statement summaries')), []);
 
   useEffect(() => {
     if (!ready || stored === null) return undefined;

@@ -236,3 +236,49 @@ test('recording this device never shows as a pending change: it happens by itsel
   assert.ok(start > 0 && body.includes('updateDoc('), 'recordDevice should still write the record');
   assert.ok(!body.includes('track(updateDoc') && !body.includes('track(setDoc'), 'recordDevice must not count towards the Syncing banner');
 });
+
+test('audit guards: HTML, service worker, PIN gate, error reporting, privacy masking, and seed data', () => {
+  const html = readFileSync(join(root, 'public', 'index.html'), 'utf8');
+  assert.ok(!html.includes('httpEquiv='), 'public/index.html must use HTML http-equiv, not JSX httpEquiv');
+
+  const sw = readFileSync(join(root, 'public', 'sw.js'), 'utf8');
+  for (const fn of ['handleNavigation', 'cacheFirst', 'staleWhileRevalidate']) {
+    const start = sw.indexOf(`async function ${fn}(`);
+    const body = sw.slice(start, sw.indexOf('\n}\n', start));
+    assert.ok(body.includes('event.waitUntil('), `${fn} must register background cache work with event.waitUntil`);
+  }
+
+  const layout = readFileSync(join(root, 'app', '(tabs)', '_layout.js'), 'utf8');
+  assert.ok(layout.includes('useState(undefined)'), 'PinGate must initialize pinConfig to undefined so unlocked UI never flashes');
+
+  for (const screen of ['household.js', 'travel.js', 'payments.js']) {
+    const src = readFileSync(join(root, 'app', '(tabs)', screen), 'utf8');
+    assert.ok(src.includes('onSaveError='), `${screen} must pass onSaveError to EntryList`);
+  }
+
+  const seed = readFileSync(join(root, 'scripts', 'seed-emulator.mjs'), 'utf8');
+  assert.ok(seed.includes("tripId: 'seed_trip_1'") && !seed.includes("tripName: 'Goa'"), 'seed-emulator.mjs must join travel entries by tripId');
+
+  const sharedRules = readFileSync(join(repoRoot, 'firestore.shared.rules'), 'utf8');
+  assert.ok(sharedRules.includes('request.resource.data.memberEmails[0] != request.resource.data.memberEmails[1]'), 'direct groups cannot pair someone with themselves');
+  assert.ok(sharedRules.includes('resource.data.memberEmails.size() == 1'), 'deleting a group requires removing other members first');
+
+  const portfolioDisplay = readdirSync(join(root, 'components'))
+    .filter((name) => name.startsWith('Portfolio') && name.endsWith('.js') && !/Editor|Import|Settings/.test(name));
+  for (const name of portfolioDisplay) {
+    const src = readFileSync(join(root, 'components', name), 'utf8');
+    assert.ok(!src.includes('formatCurrency('), `${name} must use usePortfolioPrivacy().money() instead of formatCurrency`);
+    assert.ok(!src.includes('`font-mono${'), `${name} must use explicit Tailwind font-mono classes, not dynamic interpolation`);
+    assert.ok(!src.includes('#457B9D'), `${name} must use theme colors instead of hardcoded hex`);
+  }
+
+  const tradeForm = readFileSync(join(root, 'components', 'PortfolioTradeForm.js'), 'utf8');
+  assert.ok(tradeForm.includes('maskUnits(num('), 'PortfolioTradeForm must mask unit counts when Hide Amounts is on');
+  const netWorth = readFileSync(join(root, 'components', 'PortfolioNetWorth.js'), 'utf8');
+  assert.ok(netWorth.includes('units(String(e.grams))'), 'PortfolioNetWorth must mask gold grams when Hide Amounts is on');
+
+  for (const file of files) {
+    const src = readFileSync(file, 'utf8');
+    assert.ok(!/subscribeToCategories\(\s*['"]/.test(src), `${file.slice(root.length + 1)}: subscribeToCategories takes (onData, onError), not a ledger string`);
+  }
+});

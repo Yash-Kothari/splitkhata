@@ -17,7 +17,7 @@ export default function CardStrategyFields({ card, draft, onChange, gap = 14 }) 
   const halfWidth = gap === 14 ? 'w-full sm:w-[calc(50%-7px)]' : 'w-full sm:w-[calc(50%-6px)]';
 
   if (strategy === 'hdfc_diners_slab_milestone') {
-    const dinersCategories = resolveStrategyParamsForDate(card.strategyParamsHistory, todayISO()).categories || [];
+    const dinersCategories = resolveStrategyParamsForDate(card.strategyParamsHistory, draft.date || todayISO()).categories || [];
     const smartbuyCategory = dinersCategories.find((c) => c.key === 'smartbuy_hotel');
     return (
       <>

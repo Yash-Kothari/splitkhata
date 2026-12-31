@@ -15,39 +15,66 @@ const UNDO_WINDOW_MS = 6000;
 export function useUndoDelete(deleteFn, onError) {
   const [pendingDeletes, setPendingDeletes] = useState({});
   const isMountedRef = useRef(true);
+  const timersRef = useRef({});
+  const deleteFnRef = useRef(deleteFn);
+  const onErrorRef = useRef(onError);
+  deleteFnRef.current = deleteFn;
+  onErrorRef.current = onError;
+
   useEffect(() => {
     isMountedRef.current = true;
+    const timers = timersRef.current;
     return () => {
       isMountedRef.current = false;
+      // Flush pending deletes with the function captured when they were queued
+      // so switching groups or leaving the screen neither loses nor misroutes them.
+      Object.values(timers).forEach(({ timeoutId, run }) => {
+        clearTimeout(timeoutId);
+        run();
+      });
+      timersRef.current = {};
     };
   }, []);
 
   function handleDelete(item) {
     const id = item.id;
-    const timeoutId = setTimeout(() => {
-      // Issue the delete and immediately drop the pending-delete entry - the
-      // row is gone from the list either way, and while offline this promise
-      // can stay unresolved for a long time (queued by Firestore until
-      // reconnect), which used to leave the entry "pending" forever instead
-      // of just letting go once the delete has been handed off. A real
-      // failure still surfaces via onError -> the shared ConnectionBanner.
-      deleteFn(id).catch((err) => onError?.(err));
+    const prevTimer = timersRef.current[id];
+    if (prevTimer) clearTimeout(prevTimer.timeoutId);
+    // Capture deleteFn/onError at queue time so switching groups/tenants before
+    // the undo timer fires never deletes inside the wrong group.
+    const capturedDelete = deleteFnRef.current;
+    const capturedError = onErrorRef.current;
+    let ran = false;
+    const run = () => {
+      if (ran) return;
+      ran = true;
+      delete timersRef.current[id];
+      Promise.resolve()
+        .then(() => capturedDelete(id))
+        .catch((err) => capturedError?.(err));
       if (isMountedRef.current) {
         setPendingDeletes((prev) => {
+          if (!prev[id]) return prev;
           const next = { ...prev };
           delete next[id];
           return next;
         });
       }
-    }, UNDO_WINDOW_MS);
+    };
+    const timeoutId = setTimeout(run, UNDO_WINDOW_MS);
+    timersRef.current[id] = { timeoutId, run };
     setPendingDeletes((prev) => ({ ...prev, [id]: { item, timeoutId } }));
   }
 
   function handleUndo(id) {
+    const entry = timersRef.current[id];
+    if (entry) {
+      clearTimeout(entry.timeoutId);
+      delete timersRef.current[id];
+    }
     setPendingDeletes((prev) => {
       const pending = prev[id];
       if (!pending) return prev;
-      clearTimeout(pending.timeoutId);
       const next = { ...prev };
       delete next[id];
       return next;

@@ -179,7 +179,11 @@ function TravelScreen() {
         setSelectedTripId(pendingJump.tripId);
       } else if (pendingJump.tripName) {
         const match = trips.find((t) => t.name === pendingJump.tripName);
-        if (match) setSelectedTripId(match.id);
+        if (!match) {
+          if (trips.length > 0) setPendingJump(null);
+          return;
+        }
+        setSelectedTripId(match.id);
       }
       setHighlightEntryId(pendingJump.entryId || null);
       setPendingJump(null);
@@ -316,6 +320,7 @@ function TravelScreen() {
                 cashMovements={tripCashRecords}
                 pendingDeletes={pendingDeletes}
                 onDelete={handleDelete}
+                onSaveError={(err) => reportError(err, 'Could not save changes')}
               />
             </View>
 

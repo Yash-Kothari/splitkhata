@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { notify, confirmAsync } from '../lib/dialogs';
 import PickerField from './PickerField';
@@ -118,11 +118,9 @@ export default function BalanceStrip({
   }, [isTravel, hasMultipleMembers, settlements, balance, tripName, displayCurrency, totalSpend, memberTotals, categoryBreakdown, label]);
   const [digest, setDigest] = useState({ status: 'idle', text: '', error: '' });
   const viewKey = ourShare ? 'ours' : 'all';
-  const [digestView, setDigestView] = useState(viewKey);
-  if (digestView !== viewKey) {
-    setDigestView(viewKey);
+  useEffect(() => {
     setDigest({ status: 'idle', text: '', error: '' });
-  }
+  }, [viewKey]);
 
   async function handleGenerateDigest() {
     setDigest({ status: 'loading', text: '', error: '' });
@@ -333,7 +331,7 @@ export default function BalanceStrip({
         </Text>
       )}
 
-      {isTravel && totalSpend > 0 && (
+      {isTravel && FEATURES.ai && totalSpend > 0 && (
         <Text className="font-body text-sm text-muted-text mt-1">
           {ourShare ? 'Our share of the trip' : 'Total trip expense'}: <Text className="font-mono text-ink">{formatCurrency(totalSpend, displayCurrency)}</Text>
         </Text>
@@ -417,7 +415,7 @@ export default function BalanceStrip({
         </View>
       )}
 
-      {isTravel && totalSpend > 0 && (
+      {isTravel && FEATURES.ai && totalSpend > 0 && (
         <View className="mt-3 pt-3 border-t border-ink/10">
           {digest.status === 'idle' || digest.status === 'error' ? (
             <Pressable

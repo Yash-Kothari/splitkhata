@@ -14,7 +14,7 @@ export function usePaymentInstruments(creditCards) {
     () =>
       subscribeToPaymentMethods(
         (data) => {
-          if (data.rawDocs?.length) setMethodDocs(data.rawDocs);
+          setMethodDocs(data.rawDocs || []);
         },
         (err) => reportError(err, 'Could not load payment methods'),
       ),

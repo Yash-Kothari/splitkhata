@@ -109,7 +109,7 @@ async function main() {
   });
   await upsertDoc('expenses/seed_travel_1', {
     ledger: 'travel',
-    tripName: 'Goa',
+    tripId: 'seed_trip_1',
     amount: 2500,
     category: DEFAULT_TRAVEL_CATEGORIES[0],
     payer: DEFAULT_PERSONS[0],

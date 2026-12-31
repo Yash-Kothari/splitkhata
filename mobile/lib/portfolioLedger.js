@@ -178,10 +178,12 @@ export function xirr(flows) {
   const list = (flows || []).filter((f) => f.amount !== 0);
   if (!list.some((f) => f.amount < 0) || !list.some((f) => f.amount > 0)) return null;
   const t0 = list.reduce((d, f) => (f.date < d ? f.date : d), list[0].date);
+  if (list.every((f) => f.date === t0)) return null;
   let lo = -0.999;
   let hi = 100;
   let atLo = npv(lo, list, t0);
-  if (atLo * npv(hi, list, t0) > 0) return null;
+  const atHi = npv(hi, list, t0);
+  if (!Number.isFinite(atLo) || !Number.isFinite(atHi) || atLo * atHi > 0) return null;
   for (let i = 0; i < 200 && hi - lo > 1e-9; i += 1) {
     const mid = (lo + hi) / 2;
     const atMid = npv(mid, list, t0);
@@ -279,7 +281,11 @@ export function computeTax(buckets, slabPct = TAX.slabDefault) {
   g.slab = Math.max(0, g.slab);
   g.equityLT = Math.max(0, g.equityLT);
   g.otherLT = Math.max(0, g.otherLT);
-  const order = slabPct >= TAX.equityShort ? ['slab', 'equityST', 'otherLT', 'equityLT'] : ['equityST', 'otherLT', 'equityLT', 'slab'];
+  const order = slabPct >= TAX.equityShort
+    ? ['slab', 'equityST', 'otherLT', 'equityLT']
+    : slabPct > TAX.long
+      ? ['equityST', 'slab', 'otherLT', 'equityLT']
+      : ['equityST', 'otherLT', 'equityLT', 'slab'];
   for (const k of order) {
     // exempt long-term equity gain needs no loss set against it
     const taxable = k === 'equityLT' ? Math.max(0, g[k] - TAX.exemption) : g[k];
@@ -615,7 +621,8 @@ export function parseTransactions(json, { funds, owner = null, people = null, to
       continue;
     }
     const units = Number(t.units);
-    const amount = Math.abs(Number(t.amount));
+    const hasAmount = t.amount != null && String(t.amount).trim() !== '';
+    const amount = hasAmount ? Math.abs(Number(t.amount)) : NaN;
     const sell = t.type === 'sell' || units < 0;
     if (!isIsoDate(t.date) || t.date > asOf || !Number.isFinite(units) || units === 0 || !Number.isFinite(amount)) {
       problems.push(`Bad row for ${hits[0].short || hits[0].key} dated ${t.date}`);

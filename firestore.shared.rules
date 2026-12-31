@@ -132,6 +132,7 @@ service cloud.firestore {
           || (
             request.resource.data.kind == 'direct'
             && request.resource.data.memberEmails.size() == 2
+            && request.resource.data.memberEmails[0] != request.resource.data.memberEmails[1]
             && gid == directId(request.resource.data.memberEmails)
           )
         );
@@ -144,6 +145,9 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.kind == resource.data.kind
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberEmails', 'name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80
         && request.resource.data.memberEmails.size() <= 20
         && (request.resource.data.name == resource.data.name || resource.data.ownerUid == request.auth.uid)
         && (resource.data.kind == 'group' || request.resource.data.memberEmails == resource.data.memberEmails)
@@ -169,7 +173,8 @@ service cloud.firestore {
       // what is under it, so the app clears that first (deleteGroup in lib/firebase.js).
       allow delete: if signedIn()
         && resource.data.ownerUid == request.auth.uid
-        && resource.data.kind == 'group';
+        && resource.data.kind == 'group'
+        && resource.data.memberEmails.size() == 1;
 
       // Everything inside the group (expenses, members, settings, ...). `{col}/{document=**}` needs
       // at least one collection segment: a bare `{document=**}` also matches the group document

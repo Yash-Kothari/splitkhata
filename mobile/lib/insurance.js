@@ -135,9 +135,10 @@ export function checkPolicy(draft) {
   item.due = draft.due;
   // Editing a policy keeps what was marked paid.
   if (isIsoDate(draft.paid)) item.paid = draft.paid;
-  if (draft.until) {
-    if (!isIsoDate(draft.until) || draft.until < draft.due) return { ok: false, error: 'The last premium cannot be before the next one.' };
-    item.until = draft.until;
+  const until = String(draft.until ?? '').trim();
+  if (until) {
+    if (!isIsoDate(until) || until < draft.due) return { ok: false, error: 'The last premium cannot be before the next one.' };
+    item.until = until;
   }
   return { ok: true, item };
 }
