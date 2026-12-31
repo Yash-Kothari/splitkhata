@@ -259,7 +259,7 @@ function Field({ title, value, onChange }) {
   return (
     <View>
       <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1">{title}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" aria-label={title} className={input} />
+      <TextInput nativeID={`health-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} value={value} onChangeText={onChange} keyboardType="decimal-pad" aria-label={title} className={input} />
     </View>
   );
 }

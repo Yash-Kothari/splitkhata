@@ -117,6 +117,7 @@ export function PortfolioLimitsEditor({ limits, saved, metrics, variant = 'setti
         <View key={l.id} className="flex-row items-center gap-2">
           <Text className="font-body text-sm text-ink flex-1" numberOfLines={1}>{limitLabel(l)}</Text>
           <TextInput
+            nativeID={`portfolio-limit-${l.id}`}
             value={l.text}
             onChangeText={(t) => {
               setDone(false);

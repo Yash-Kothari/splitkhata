@@ -19,7 +19,7 @@ function Field({ label: text, value, onChange, width = '47%', secure = false }) 
   return (
     <View style={width === 'auto' ? { flex: 1, minWidth: 0 } : { width }}>
       <Text className={label} numberOfLines={1}>{text}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" secureTextEntry={secure} aria-label={text} className={input} style={{ minWidth: 0, width: '100%' }} />
+      <TextInput nativeID={`projection-${text.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} value={value} onChangeText={onChange} keyboardType="decimal-pad" secureTextEntry={secure} aria-label={text} className={input} style={{ minWidth: 0, width: '100%' }} />
     </View>
   );
 }

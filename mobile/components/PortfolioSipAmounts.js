@@ -51,6 +51,7 @@ export default function PortfolioSipAmounts({ funds: allFunds, draft, onChange }
             <View key={k} className="flex-row items-center gap-2 mb-2">
               <Text className="font-body text-sm text-ink flex-1" numberOfLines={1}>{nameOf(k)}</Text>
               <TextInput
+                nativeID={`sip-amount-${k.replace(/[^a-z0-9]+/gi, '-')}`}
                 value={draft[k]}
                 onChangeText={(t) => onChange({ ...draft, [k]: t })}
                 keyboardType="decimal-pad"

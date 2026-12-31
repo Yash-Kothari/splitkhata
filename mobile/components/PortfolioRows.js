@@ -1,16 +1,28 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
 import { nameTwins } from '../lib/portfolio';
 
+// Lets a section toggle every FoldCard open or shut at once on mobile.
+export const PortfolioFoldContext = createContext(null);
+
 // Pieces the Portfolio analysis cards share: the folding card, a label / value line and a caption.
 export function FoldCard({ title, subtitle, summary, collapsible = false, defaultOpen = false, children }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const foldSignal = useContext(PortfolioFoldContext);
+  const [local, setLocal] = useState({ open: defaultOpen, tick: foldSignal?.tick || 0 });
+  const open = foldSignal && foldSignal.tick > local.tick ? foldSignal.open : local.open;
   const isOpen = !collapsible || open;
   return (
     <Card className="p-4 mb-4">
-      <FoldHeader title={title} subtitle={subtitle} summary={summary} collapsible={collapsible} open={isOpen} onToggle={() => setOpen((v) => !v)} />
+      <FoldHeader
+        title={title}
+        subtitle={subtitle}
+        summary={summary}
+        collapsible={collapsible}
+        open={isOpen}
+        onToggle={() => setLocal({ open: !open, tick: foldSignal?.tick || 0 })}
+      />
       {isOpen ? <View>{children}</View> : null}
     </Card>
   );

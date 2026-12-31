@@ -1,12 +1,12 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Pressable, TextInput } from 'react-native';
 import Card from './Card';
 import PortfolioPills from './PortfolioPills';
 import { getJSON, setJSON } from '../lib/deviceStore';
 import { formatShortDate, ownersOf, isStock, otherFundsLabel } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { indexFor } from '../lib/fairBenchmark';
-import { isRegularPlan } from '../lib/portfolioInsights';
+import { assetOf, isRegularPlan } from '../lib/portfolioInsights';
 import { arrowOf, gainClass, signedPct } from './PortfolioSummary';
 
 // A fund this many points or more behind the index over a year is tagged; closer than that is within an index fund's own drag.
@@ -19,6 +19,14 @@ const SORTS = [
   ['value', 'Value'],
   ['day', 'Today'],
   ['return', 'Return'],
+  ['xirr', 'XIRR'],
+];
+const FILTERS = [
+  ['all', 'All'],
+  ['regular', 'Regular'],
+  ['behind', 'Behind 1Y'],
+  ['equity', 'Equity'],
+  ['debt', 'Debt'],
 ];
 const SORT_BY = { value: (r) => r.value, day: (r) => r.dayPct ?? r.day ?? 0, return: (r) => r.pnlPct ?? 0 };
 
@@ -65,17 +73,21 @@ const FundRow = memo(function FundRow({ r, annual = null, drawdown = null, behin
               ) : null}
             </View>
           </View>
-          <View className="items-end shrink-0">
-            <Text className="font-mono-bold text-sm text-ink">{money(r.value)}</Text>
-            {stock ? null : (
-              <Text className={`font-mono text-2xs ${gainClass(r.day)}`}>
-                {arrowOf(r.day)}
-                {signed(r.day)} today
+          <View className="flex-row items-start gap-2 shrink-0">
+            <View className="items-end">
+              <Text className="font-mono-bold text-sm text-ink">{money(r.value)}</Text>
+              {stock ? null : (
+                <Text className={`font-mono text-2xs ${gainClass(r.day)}`}>
+                  {arrowOf(r.day)}
+                  {signed(r.day)} today
+                </Text>
+              )}
+              <Text className={`font-mono text-2xs ${gainClass(r.pnl)}`}>
+                {signed(r.pnl)} ({signedPct(r.pnlPct)})
+                {annual?.xirr != null ? ` · ${signedPct(annual.xirr)}/yr` : ''}
               </Text>
-            )}
-            <Text className={`font-mono text-2xs ${gainClass(r.pnl)}`}>
-              {signed(r.pnl)} ({signedPct(r.pnlPct)})
-            </Text>
+            </View>
+            <Text className="font-mono text-xs text-muted-text pt-0.5">{open ? '⌄' : '›'}</Text>
           </View>
         </View>
       </Pressable>
@@ -106,13 +118,14 @@ const FundRow = memo(function FundRow({ r, annual = null, drawdown = null, behin
   );
 });
 
-function Group({ title, rows, total, sort, returns, drawdowns, behindOf, canSell, onSale }) {
+function Group({ title, rows, total, sort, returns, drawdowns, behindOf, canSell, onSale, unfiltered }) {
   const { money } = usePortfolioPrivacy();
   const [showSmall, setShowSmall] = useState(false);
   if (rows.length === 0) return null;
-  const by = SORT_BY[sort] || SORT_BY.value;
+  const xirrOf = (r) => returns?.find((x) => x.key === r.key)?.xirr ?? -Infinity;
+  const by = sort === 'xirr' ? xirrOf : SORT_BY[sort] || SORT_BY.value;
   const ordered = [...rows].sort((a, b) => by(b) - by(a));
-  const small = ordered.filter((r) => r.share < SMALL_SHARE);
+  const small = unfiltered ? ordered.filter((r) => r.share < SMALL_SHARE) : [];
   const folded = small.length > 1;
   const listed = folded ? ordered.filter((r) => r.share >= SMALL_SHARE) : ordered;
   // One line for the group instead of the same tag on nearly every fund in it.
@@ -162,6 +175,8 @@ function Group({ title, rows, total, sort, returns, drawdowns, behindOf, canSell
 export default function PortfolioFundList({ portfolio, view = null, returns = [], drawdowns = {}, benchmarkTable = null, fundInfo = null, onTrade, ledgers = {}, onSale = null }) {
   const { rows } = portfolio;
   const [sort, setSort] = useState('value');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
   const sortPickedRef = useRef(false);
   useEffect(() => {
     let live = true;
@@ -176,15 +191,28 @@ export default function PortfolioFundList({ portfolio, view = null, returns = []
     setJSON(SORT_KEY, next);
   };
   const canSell = (r) => Boolean(onSale && ledgers[r.key]);
-  const people = ownersOf(rows);
-  const multi = people.length > 1;
   // Each Indian equity fund is measured against its own category's index; others are not compared.
-  const gaps = new Map((benchmarkTable?.table || []).map((t) => [t.schemeCode, t]));
+  const gaps = useMemo(() => new Map((benchmarkTable?.table || []).map((t) => [t.schemeCode, t])), [benchmarkTable]);
   const behindOf = (r) => {
     const row = gaps.get(String(r.schemeCode));
     const gap = row?.vs['1Y'];
     return indexFor(r, fundInfo) !== false && gap != null && gap <= -BEHIND_POINTS ? { gap: -gap, index: row.index } : null;
   };
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredRows = rows.filter((r) => {
+    if (normalizedQuery && !`${r.name || ''} ${r.short || ''} ${r.amc || ''} ${r.sector || ''}`.toLowerCase().includes(normalizedQuery)) return false;
+    if (filter === 'regular') return !isStock(r) && isRegularPlan(r);
+    if (filter === 'behind') return behindOf(r) != null;
+    if (filter === 'equity') {
+      const cls = assetOf(r, fundInfo);
+      return cls === 'equity' || cls === 'international';
+    }
+    if (filter === 'debt') return assetOf(r, fundInfo) === 'debt';
+    return true;
+  });
+  const unfiltered = filter === 'all' && !normalizedQuery;
+  const people = ownersOf(unfiltered ? rows : filteredRows);
+  const multi = ownersOf(rows).length > 1;
   const sum = (list) => ({ value: list.reduce((a, r) => a + r.value, 0) });
   return (
     <Card className="p-4 mb-4">
@@ -197,19 +225,51 @@ export default function PortfolioFundList({ portfolio, view = null, returns = []
           <Text className="font-body-semibold text-xs text-ink">＋ Record a Trade</Text>
         </Pressable>
       </View>
+      <View className="flex-row items-center gap-2 mb-2.5">
+        <TextInput
+          nativeID="portfolio-fund-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search funds, AMC or sector..."
+          aria-label="Search funds"
+          className="flex-1 font-body text-sm text-ink border border-ink/15 rounded-xl px-3 py-2 bg-paper"
+          style={{ minWidth: 0 }}
+        />
+        {query ? (
+          <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" className="min-h-9 px-2.5 rounded-xl border border-ink/15 bg-paper items-center justify-center">
+            <Text className="font-body-semibold text-xs text-muted-text">✕</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View className="mb-2">
+        <PortfolioPills options={FILTERS} value={filter} onChange={setFilter} />
+      </View>
       <View className="mb-3">
         <PortfolioPills options={SORTS} value={sort} onChange={changeSort} />
       </View>
-      {people.flatMap((who) =>
-        [
-          ['zerodha', false, 'Zerodha'],
-          ['other', false, otherFundsLabel([who])],
-          ['zerodha', true, 'Stocks · Zerodha'],
-          ['other', true, 'Stocks · Other'],
-        ].map(([group, stocks, label]) => {
-          const list = rows.filter((r) => r.owner === who && r.group === group && isStock(r) === stocks);
-          return <Group key={`${who}|${group}|${stocks}`} title={multi ? `${who} · ${label}` : label} rows={list} total={sum(list)} sort={sort} returns={returns} drawdowns={drawdowns} behindOf={behindOf} canSell={canSell} onSale={onSale} />;
-        }),
+      {filteredRows.length === 0 ? (
+        <View className="py-6 items-center">
+          <Text className="font-body text-sm text-muted-text mb-2">No funds match your filter.</Text>
+          <Pressable
+            onPress={() => { setQuery(''); setFilter('all'); }}
+            accessibilityRole="button"
+            className="min-h-9 px-3.5 rounded-lg border border-ink/15 bg-paper items-center justify-center"
+          >
+            <Text className="font-body-semibold text-xs text-ink">Clear Filters</Text>
+          </Pressable>
+        </View>
+      ) : (
+        people.flatMap((who) =>
+          [
+            ['zerodha', false, 'Zerodha'],
+            ['other', false, otherFundsLabel([who])],
+            ['zerodha', true, 'Stocks · Zerodha'],
+            ['other', true, 'Stocks · Other'],
+          ].map(([group, stocks, label]) => {
+            const list = filteredRows.filter((r) => r.owner === who && r.group === group && isStock(r) === stocks);
+            return <Group key={`${who}|${group}|${stocks}`} title={multi ? `${who} · ${label}` : label} rows={list} total={sum(list)} sort={sort} returns={returns} drawdowns={drawdowns} behindOf={behindOf} canSell={canSell} onSale={onSale} unfiltered={unfiltered} />;
+          }),
+        )
       )}
     </Card>
   );

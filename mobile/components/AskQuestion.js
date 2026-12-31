@@ -178,6 +178,7 @@ export default function AskQuestion() {
 
           <View className="p-3 border-t border-ink/10 bg-paper/60 flex-row gap-2">
             <TextInput
+              nativeID="ask-question-input"
               value={question}
               onChangeText={setQuestion}
               onSubmitEditing={() => askText(question)}

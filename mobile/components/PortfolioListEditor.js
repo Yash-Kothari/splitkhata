@@ -14,7 +14,7 @@ export function Field({ title, value, onChange, placeholder, numeric = true }) {
   return (
     <View>
       <Text className={labelClass}>{title}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType={numeric ? 'decimal-pad' : 'default'} placeholder={placeholder} aria-label={title} className={inputClass} />
+      <TextInput nativeID={`portfolio-list-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} value={value} onChangeText={onChange} keyboardType={numeric ? 'decimal-pad' : 'default'} placeholder={placeholder} aria-label={title} className={inputClass} />
     </View>
   );
 }

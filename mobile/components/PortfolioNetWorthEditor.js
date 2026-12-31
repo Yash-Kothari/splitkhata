@@ -21,7 +21,7 @@ function Field({ title, value, onChange, placeholder, numeric = true }) {
   return (
     <View>
       <Text className={label}>{title}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType={numeric ? 'decimal-pad' : 'default'} placeholder={placeholder} aria-label={title} className={input} />
+      <TextInput nativeID={`networth-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} value={value} onChangeText={onChange} keyboardType={numeric ? 'decimal-pad' : 'default'} placeholder={placeholder} aria-label={title} className={input} />
     </View>
   );
 }
@@ -54,7 +54,7 @@ function Holdings({ holdings, schemes, navs, onChange }) {
         <View key={h.scheme} className="gap-1">
           <Text className="font-body text-xs text-ink">{h.name}</Text>
           <View className="flex-row items-center gap-2">
-            <TextInput value={h.units} onChangeText={(units) => set(i, { units })} keyboardType="decimal-pad" placeholder="Units" aria-label={`Units of ${h.name}`} className={`${input} flex-1`} />
+            <TextInput nativeID={`nps-units-${h.scheme}`} value={h.units} onChangeText={(units) => set(i, { units })} keyboardType="decimal-pad" placeholder="Units" aria-label={`Units of ${h.name}`} className={`${input} flex-1`} />
             <Pressable onPress={() => onChange(holdings.filter((_, n) => n !== i))} accessibilityRole="button" className={`${button} border border-ink/15`}>
               <Text className="font-body-semibold text-xs text-stamp-red">Remove</Text>
             </Pressable>

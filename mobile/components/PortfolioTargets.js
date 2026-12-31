@@ -13,7 +13,7 @@ function Row({ label, value, onChange }) {
   return (
     <View className="flex-row items-center gap-2">
       <Text className="font-body text-sm text-ink flex-1">{label}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" aria-label={`${label} in percent`} className={input} style={{ width: 80, textAlign: 'right' }} />
+      <TextInput nativeID={`target-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} value={value} onChangeText={onChange} keyboardType="decimal-pad" aria-label={`${label} in percent`} className={input} style={{ width: 80, textAlign: 'right' }} />
       <Text className="font-body text-xs text-muted-text">%</Text>
     </View>
   );

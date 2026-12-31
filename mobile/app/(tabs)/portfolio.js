@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect } from 'expo-router';
-import { View, Text, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Pressable, useWindowDimensions } from 'react-native';
 import { FEATURES } from '../../lib/edition';
 import usePortfolio from '../../lib/usePortfolio';
+import useAttention from '../../lib/useAttention';
 import { getJSON, setJSON } from '../../lib/deviceStore';
 import { useSettingsModal } from '../../lib/SettingsModalContext';
-import { PortfolioPrivacyProvider } from '../../lib/PortfolioPrivacyContext';
+import { PortfolioPrivacyProvider, usePortfolioPrivacy } from '../../lib/PortfolioPrivacyContext';
+import { PortfolioFoldContext } from '../../components/PortfolioRows';
 import AppHeader from '../../components/AppHeader';
 import Card from '../../components/Card';
 import PortfolioSectionNav from '../../components/PortfolioSectionNav';
@@ -98,20 +100,32 @@ function PortfolioScreen() {
     setJSON(VIEW_KEY, next);
   };
   const p = usePortfolio({ view });
+  const { money, hidden, toggle } = usePortfolioPrivacy();
   const { open: openSettings } = useSettingsModal();
   const { width } = useWindowDimensions();
   // Same rule as the other tabs: above 1024px there is room for two columns and the charts stay open; on a phone they fold.
   const isWide = width >= 1024;
   const fold = !isWide;
   const [section, setSection] = useState('overview');
+  const [foldSignal, setFoldSignal] = useState({ open: false, tick: 0 });
   const [trading, setTrading] = useState(false);
   // The fund a sale preview was asked for from its row; it puts Sell Preview first on Plan until another section is picked.
   const [saleFor, setSaleFor] = useState('');
   const scroller = useRef(null);
+  const today = todayISO();
+  const attentionItems = useAttention(p, today, money);
+  const tabBadges = useMemo(() => {
+    const out = {};
+    if (attentionItems.some((i) => i.level === 'old')) out.overview = 'red';
+    else if (attentionItems.some((i) => i.level === 'stale')) out.overview = 'amber';
+    if (attentionItems.some((i) => i.section === 'plan')) out.plan = 'green';
+    return out;
+  }, [attentionItems]);
   // A line on Needs Attention opens another section, from its top.
   const showSection = (key) => {
     setSaleFor('');
     setSection(key);
+    setFoldSignal({ open: false, tick: 0 });
     scroller.current?.scrollTo({ y: 0, animated: false });
   };
   const taxClassFor = useCallback((fund) => taxClassOf(fund, p.fundInfo), [p.fundInfo]);
@@ -177,18 +191,31 @@ function PortfolioScreen() {
     );
   } else {
     // Memoized risk figures shared between the Overview headline and Insights.
-    const today = todayISO();
     const past = { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode, since: p.since };
     const coins = section === 'overview' || section === 'insights' ? computeCrypto(p.cryptoDoc, { owner: p.view, today }) : null;
+    const cryptoAll = cryptoByOwner(p.cryptoDoc);
     const risk = section === 'overview' || section === 'insights' ? riskFor : null;
     const summary = (
-      <PortfolioSummary key="summary" risk={risk} portfolio={p.portfolio} view={p.view} crypto={coins} returns={p.returns} funds={p.viewFunds} ledgers={p.ledgers} benchmark={p.benchmark} />
+      <PortfolioSummary
+        key="summary"
+        risk={risk}
+        portfolio={p.portfolio}
+        view={p.view}
+        crypto={coins}
+        cryptoAll={cryptoAll}
+        netWorthDoc={p.netWorthDoc}
+        today={today}
+        returns={p.returns}
+        funds={p.viewFunds}
+        ledgers={p.ledgers}
+        benchmark={p.benchmark}
+      />
     );
     const attention = (
       <PortfolioAttention
         key="attention"
         p={p}
-        today={todayISO()}
+        items={attentionItems}
         onSection={showSection}
         onSettings={openSettings}
       />
@@ -361,14 +388,39 @@ function PortfolioScreen() {
         />
       );
     };
+    const showBulkFold = fold && (section === 'insights' || section === 'plan');
+    const allExpanded = foldSignal.tick > 0 && foldSignal.open;
     blocks = [
-      <View key="people" className={p.owners.length > 1 ? 'mb-3' : ''}>
-        <PortfolioPeopleSwitch owners={p.owners} view={p.view} onChange={changeView} />
+      <View key="people" className="flex-row items-center gap-2 mb-3">
+        <View className="flex-1 min-w-0">
+          <PortfolioPeopleSwitch owners={p.owners} view={p.view} onChange={changeView} />
+        </View>
+        <Pressable
+          onPress={toggle}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? 'Show Amounts' : 'Hide Amounts'}
+          className="min-h-9 px-3 rounded-xl border border-ink/15 bg-paper items-center justify-center shrink-0"
+        >
+          <Text className="font-body-semibold text-xs text-ink">{hidden ? '👁 Show' : '🙈 Hide'}</Text>
+        </Pressable>
       </View>,
       <View key="nav" className="bg-paper pt-1">
-        <PortfolioSectionNav sections={SECTIONS} active={section} onChange={showSection} />
+        <PortfolioSectionNav sections={SECTIONS} active={section} onChange={showSection} badges={tabBadges} />
       </View>,
-      <View key="section">{renderSection()}</View>,
+      <PortfolioFoldContext.Provider key="section" value={foldSignal}>
+        {showBulkFold ? (
+          <View className="flex-row justify-end mb-2">
+            <Pressable
+              onPress={() => setFoldSignal((s) => ({ open: !(s.tick > 0 && s.open), tick: s.tick + 1 }))}
+              accessibilityRole="button"
+              className="min-h-8 px-3 rounded-lg border border-ink/15 bg-paper items-center justify-center"
+            >
+              <Text className="font-body-semibold text-2xs text-muted-text">{allExpanded ? 'Collapse All' : 'Expand All'}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {renderSection()}
+      </PortfolioFoldContext.Provider>,
     ];
     sticky = [1];
   }

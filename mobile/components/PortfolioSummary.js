@@ -1,8 +1,10 @@
-import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import Card from './Card';
 import { formatShortDate, otherFundsLabel } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import useIndexSeries from '../lib/useIndexSeries';
+import useAssetPrices from '../lib/useAssetPrices';
+import { computeNetWorth } from '../lib/netWorth';
 import { compareWithIndex } from '../lib/indexCompare';
 import { todayISO } from '../lib/utils';
 
@@ -80,32 +82,26 @@ function YearlyFigures({ returns, funds, ledgers, rows, benchmark, partial, risk
 }
 
 // Headline numbers: what it is worth now, what you put in, and how it did overall and on the last trading day.
-export default function PortfolioSummary({ portfolio, view = null, crypto = null, returns = null, funds = [], ledgers = {}, benchmark = null, risk = null }) {
+export default function PortfolioSummary({ portfolio, view = null, crypto = null, cryptoAll = [], netWorthDoc = null, today = null, returns = null, funds = [], ledgers = {}, benchmark = null, risk = null }) {
   const { total, byGroup, byKind, byOwner, navDate, rows } = portfolio;
   const hasStocks = byKind?.stocks?.count > 0;
   const people = Object.keys(byOwner || {});
-  const { money, hidden, toggle } = usePortfolioPrivacy();
+  const { money } = usePortfolioPrivacy();
   const { width } = useWindowDimensions();
   const stacked = width < 340;
+  const items = netWorthDoc?.items || [];
+  const hasExtra = items.length > 0 || cryptoAll.length > 0;
+  const prices = useAssetPrices({ gold: hasExtra && items.some((i) => i.kind === 'gold'), nps: hasExtra && items.some((i) => i.holdings?.length) });
+  const netWorthTotal = hasExtra ? computeNetWorth({ items, rows, crypto: cryptoAll, owner: view, prices, today: today || todayISO() }).total : null;
   // A percentage for crypto only when it covers every coin listed, so one coin's gain never reads as the whole holding's.
   const cryptoPct = crypto && !crypto.unknownCost.length ? crypto.pnlPct : null;
   return (
     <Card className="p-4 mb-4">
-      <View className="flex-row items-start justify-between gap-2">
-        <View className="flex-1">
-          <Text className="font-display text-lg text-ink">{view ? `${view}'s Portfolio` : 'Portfolio'}</Text>
-          <Text className="font-body text-xs text-muted-text mb-3">
-            NAVs as of {formatShortDate(navDate)} · {rows.length} {hasStocks ? 'holdings' : 'funds'}
-          </Text>
-        </View>
-        <Pressable
-          onPress={toggle}
-          accessibilityRole="button"
-          accessibilityLabel={hidden ? 'Show Amounts' : 'Hide Amounts'}
-          className="min-h-8 px-2.5 rounded-lg border border-ink/15 bg-paper items-center justify-center"
-        >
-          <Text className="font-body-semibold text-xs text-ink">{hidden ? '👁 Show Amounts' : '🙈 Hide Amounts'}</Text>
-        </Pressable>
+      <View className="mb-3">
+        <Text className="font-display text-lg text-ink">{view ? `${view}'s Portfolio` : 'Portfolio'}</Text>
+        <Text className="font-body text-xs text-muted-text">
+          NAVs as of {formatShortDate(navDate)} · {rows.length} {hasStocks ? 'holdings' : 'funds'}
+        </Text>
       </View>
 
       <View className="rounded-xl bg-ledger-green/10 px-3.5 py-2.5 mb-2">
@@ -113,6 +109,12 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
         <Text className="font-mono-bold text-ledger-green text-2xl">{money(total.value)}</Text>
         <Text className="font-body text-2xs text-muted-text mt-0.5">
           Invested <Text className="font-mono-bold text-ink">{money(total.cost)}</Text>
+          {netWorthTotal != null ? (
+            <>
+              {' · Net Worth '}
+              <Text className="font-mono-bold text-ink">{money(netWorthTotal)}</Text>
+            </>
+          ) : null}
         </Text>
       </View>
 
@@ -134,11 +136,11 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
       <View className="mt-3 pt-3 border-t border-ink/10">
         {people.length > 1
           ? people.map((who) => (
-              <View key={who} className="flex-row items-center justify-between gap-3 py-1">
-                <Text className="font-body-semibold text-sm text-ink flex-1">{who}</Text>
-                <Text className="font-mono-bold text-sm text-ink">{money(byOwner[who].value)}</Text>
-                <Text className={`font-mono text-xs w-16 text-right ${gainClass(byOwner[who].pnlPct)}`}>{signedPct(byOwner[who].pnlPct)}</Text>
-              </View>
+            <View key={who} className="flex-row items-center justify-between gap-2 py-1">
+              <Text className="font-body-semibold text-sm text-ink flex-1" numberOfLines={1}>{who}</Text>
+              <Text className="font-mono-bold text-sm text-ink shrink-0">{money(byOwner[who].value)}</Text>
+              <Text className={`font-mono text-xs w-20 shrink-0 text-right ${gainClass(byOwner[who].pnlPct)}`}>{signedPct(byOwner[who].pnlPct)}</Text>
+            </View>
             ))
           : null}
         {people.length > 1 ? <View className="border-t border-ink/10 my-1.5" /> : null}
@@ -155,23 +157,23 @@ export default function PortfolioSummary({ portfolio, view = null, crypto = null
         )
           .filter(([, g]) => g.count > 0)
           .map(([label, g, annual]) => (
-            <View key={label} className="flex-row items-center justify-between gap-3 py-1">
-              <Text className="font-body text-sm text-ink flex-1">{label}</Text>
-              <Text className="font-mono text-sm text-ink">{money(g.value)}</Text>
+            <View key={label} className="flex-row items-center justify-between gap-2 py-1">
+              <Text className="font-body text-sm text-ink flex-1" numberOfLines={1}>{label}</Text>
+              <Text className="font-mono text-sm text-ink shrink-0">{money(g.value)}</Text>
               {annual != null ? (
-                <Text className={`font-mono text-xs shrink-0 text-right ${gainClass(annual)}`}>{signedPct(annual)} a yr</Text>
+                <Text className={`font-mono text-xs w-20 shrink-0 text-right ${gainClass(annual)}`}>{signedPct(annual)}/yr</Text>
               ) : (
-                <Text className={`font-mono text-xs shrink-0 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
+                <Text className={`font-mono text-xs w-20 shrink-0 text-right ${gainClass(g.pnlPct)}`}>{signedPct(g.pnlPct)}</Text>
               )}
             </View>
           ))}
         {/* Crypto is shown on its own and left out of the total above; Net Worth is where everything is added together. */}
         {crypto?.value >= 1 ? (
           <View className="border-t border-ink/10 mt-1.5 pt-1.5">
-            <View className="flex-row items-center justify-between gap-3 py-1">
-              <Text className="font-body text-sm text-ink flex-1">Crypto</Text>
-              <Text className="font-mono text-sm text-ink">{money(crypto.value)}</Text>
-              <Text className={`font-mono text-xs w-16 text-right ${gainClass(cryptoPct || 0)}`}>{cryptoPct == null ? '-' : signedPct(cryptoPct)}</Text>
+            <View className="flex-row items-center justify-between gap-2 py-1">
+              <Text className="font-body text-sm text-ink flex-1" numberOfLines={1}>Crypto</Text>
+              <Text className="font-mono text-sm text-ink shrink-0">{money(crypto.value)}</Text>
+              <Text className={`font-mono text-xs w-20 shrink-0 text-right ${gainClass(cryptoPct || 0)}`}>{cryptoPct == null ? '-' : signedPct(cryptoPct)}</Text>
             </View>
           </View>
         ) : null}

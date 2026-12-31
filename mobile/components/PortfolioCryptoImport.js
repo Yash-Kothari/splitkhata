@@ -36,6 +36,7 @@ export default function PortfolioCryptoImport({ parsed, doc, onDone }) {
       <View className="mt-3">
         <Text className="font-body-semibold text-2xs uppercase tracking-wider text-muted-text mb-1">Rupees for One USDT</Text>
         <TextInput
+          nativeID="crypto-usdt-inr"
           value={rate}
           onChangeText={setRate}
           keyboardType="decimal-pad"

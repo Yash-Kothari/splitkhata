@@ -9,6 +9,19 @@ import { gainClass } from './PortfolioSummary';
 import PortfolioNetWorthHistory, { useSaveMonth } from './PortfolioNetWorthHistory';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
+const BAR_COLORS = {
+  funds: '#3d7068',
+  stocks: '#2f5d62',
+  epf: '#5a8a82',
+  nps: '#6b7280',
+  ppf: '#4d7c74',
+  fd: '#8d99ae',
+  savings: '#a3b18a',
+  gold: '#b58900',
+  crypto: '#7a6f9b',
+  other: '#c27c5e',
+};
+const PALETTE = ['#3d7068', '#5a8a82', '#b58900', '#7a6f9b', '#c27c5e', '#6b7280'];
 
 // Everything owned less everything owed: funds, stocks and crypto from the Portfolio, the rest from Settings → Portfolio → Net Worth.
 export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view, today, ready = false, fundInfo = null, onEdit, collapsible = false }) {
@@ -23,6 +36,7 @@ export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view
   // What the figure is made of is kept with the month, for the history by type.
   const parts = partsByOwner({ rows: view ? rows.filter((r) => r.owner === view) : rows, crypto: view ? crypto.filter((c) => c.owner === view) : crypto, entries: n.entries, assetOfRow: (r) => assetOf(r, fundInfo) });
   useSaveMonth({ doc, totals: ready && priced ? n.byOwner : null, parts, today });
+  const assetParts = n.parts.filter((part) => part.value > 0 && part.pct != null && part.pct > 0);
   return (
     <FoldCard title="Net Worth" subtitle="Everything you own, less what you owe" summary={money(n.total)} collapsible={collapsible}>
       <Text className="font-mono-bold text-2xl text-ink">{money(n.total)}</Text>
@@ -38,9 +52,28 @@ export default function PortfolioNetWorth({ doc, rows, crypto = [], owners, view
           ) : null}
         </View>
       ) : null}
+      {assetParts.length > 1 ? (
+        <View className="flex-row h-2.5 rounded-full overflow-hidden bg-ink/10 mt-3 mb-1" style={{ gap: 1 }}>
+          {assetParts.map((part, idx) => (
+            <View
+              key={part.key}
+              style={{ flex: Math.max(0.5, part.pct), backgroundColor: BAR_COLORS[part.key] || PALETTE[idx % PALETTE.length] }}
+            />
+          ))}
+        </View>
+      ) : null}
       <View className="mt-2">
-        {n.parts.map((part) => (
-          <Line key={part.key} label={part.label} value={money(part.value)} valueSub={part.pct == null ? null : `${part.pct.toFixed(1)}%`} />
+        {n.parts.map((part, idx) => (
+          <View key={part.key} className="flex-row items-center gap-2">
+            {part.value > 0 && part.pct != null ? (
+              <View className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: BAR_COLORS[part.key] || PALETTE[idx % PALETTE.length] }} />
+            ) : (
+              <View className="w-2 h-2 rounded-full shrink-0 bg-stamp-red/60" />
+            )}
+            <View className="flex-1 min-w-0">
+              <Line label={part.label} value={money(part.value)} valueSub={part.pct == null ? null : `${part.pct.toFixed(1)}%`} />
+            </View>
+          </View>
         ))}
       </View>
       {!view && Object.keys(n.byOwner).length > 1 ? (

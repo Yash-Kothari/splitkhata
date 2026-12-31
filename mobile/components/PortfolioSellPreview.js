@@ -69,6 +69,7 @@ export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor
           <PortfolioPills options={MODES} value={mode} onChange={(m) => { setMode(m); setText(''); }} />
           {mode !== 'all' ? (
             <TextInput
+              nativeID="sell-preview-value"
               value={text}
               onChangeText={setText}
               keyboardType="decimal-pad"

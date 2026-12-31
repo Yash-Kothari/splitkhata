@@ -20,14 +20,19 @@ function Person({ name, r, slabPct, past }) {
     ['Other Funds, Long Term', r.buckets.otherLT],
     ['Taxed at Slab Rate', r.buckets.slab],
   ].filter(([, v]) => Math.abs(v) >= 0.5);
+  const usedPct = Math.min(100, Math.max(0, (r.exemptionUsed / TAX.exemption) * 100));
+  const barTone = usedPct >= 100 ? 'bg-stamp-red' : usedPct >= 80 ? 'bg-mustard' : 'bg-ledger-green';
   return (
     <View className="mb-2">
       {name ? <Heading>{name}</Heading> : null}
-      <Text className="font-body text-sm text-ink">
-        {money(r.exemptionUsed)} of the {money(TAX.exemption)} tax-free long-term gain used
-      </Text>
-      <View className="h-2 rounded-full bg-ink/10 mt-1 mb-1 overflow-hidden">
-        <View className="h-full rounded-full bg-ledger-green" style={{ width: `${(r.exemptionUsed / TAX.exemption) * 100}%` }} />
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="font-body text-sm text-ink flex-1">
+          {money(r.exemptionUsed)} of the {money(TAX.exemption)} tax-free long-term gain used
+        </Text>
+        <Text className="font-mono-bold text-xs text-muted-text shrink-0">{Math.round(usedPct)}%</Text>
+      </View>
+      <View className="h-2.5 rounded-full bg-ink/10 mt-1 mb-1 overflow-hidden">
+        <View className={`h-full rounded-full ${barTone}`} style={{ width: `${usedPct}%` }} />
       </View>
       <Text className="font-body text-xs text-muted-text">{past ? `${money(r.exemptionLeft)} went unused.` : `${money(r.exemptionLeft)} left until 31 March.`}</Text>
       {rows.map(([k, v]) => (

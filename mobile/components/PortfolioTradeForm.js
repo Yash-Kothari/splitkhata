@@ -126,11 +126,11 @@ export default function PortfolioTradeForm({ funds, navByCode, rows, soldKeys = 
         </View>
         <View style={{ width: '47%' }}>
           <Text className={label}>Amount (₹)</Text>
-          <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" secureTextEntry={hidden} placeholder="125000" className={input} />
+          <TextInput nativeID="trade-amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" secureTextEntry={hidden} placeholder="125000" className={input} />
         </View>
         <View style={{ width: '47%' }}>
           <Text className={label}>{stock ? 'Shares' : 'Units (Optional)'}</Text>
-          <TextInput value={units} onChangeText={setUnits} keyboardType="decimal-pad" secureTextEntry={hidden} placeholder={stock ? 'number of shares' : 'exact units'} className={input} />
+          <TextInput nativeID="trade-units" value={units} onChangeText={setUnits} keyboardType="decimal-pad" secureTextEntry={hidden} placeholder={stock ? 'number of shares' : 'exact units'} className={input} />
         </View>
       </View>
 

@@ -163,6 +163,7 @@ export default function PortfolioImport({ funds, existing = {}, people = [DEFAUL
       </View>
 
       <TextInput
+        nativeID="portfolio-import-json"
         value={text}
         onChangeText={setText}
         multiline

@@ -18,7 +18,7 @@ function Field({ title, value, onChange, placeholder }) {
   return (
     <View>
       <Text className={label}>{title}</Text>
-      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={placeholder} aria-label={title} className={input} />
+      <TextInput nativeID={`loan-planner-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder={placeholder} aria-label={title} className={input} />
     </View>
   );
 }

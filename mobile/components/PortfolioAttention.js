@@ -1,8 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import PortfolioPaidButton from './PortfolioPaidButton';
 import Card from './Card';
-import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
-import useAttention from '../lib/useAttention';
 
 const STYLE = {
   old: 'border-stamp-red/30 bg-stamp-red/10',
@@ -10,14 +8,19 @@ const STYLE = {
 };
 
 // Overview's list of what can be acted on now. Each line opens the section that explains it, or the setting that fixes it.
-export default function PortfolioAttention({ p, today, onSection, onSettings }) {
-  const { money } = usePortfolioPrivacy();
-  const items = useAttention(p, today, money);
+export default function PortfolioAttention({ p, items = [], onSection, onSettings }) {
+  if (items.length === 0) {
+    return (
+      <View className="rounded-xl border border-ledger-green/25 bg-ledger-green/10 px-3.5 py-2.5 mb-4 flex-row items-center gap-2">
+        <Text className="font-mono-bold text-xs text-ledger-green">✓</Text>
+        <Text className="font-body-medium text-xs text-ledger-green flex-1">All clear · nothing needs a look right now.</Text>
+      </View>
+    );
+  }
 
   return (
     <Card className="p-4 mb-4">
       <Text className="font-display text-lg text-ink mb-2">Needs Attention</Text>
-      {items.length === 0 ? <Text className="font-body text-sm text-muted-text">Nothing needs a look right now.</Text> : null}
       {items.map((i) => (
         // The button sits beside the line, not inside it: a button cannot hold another on the web.
         <View key={i.key} className={`rounded-xl border mb-2 ${STYLE[i.level]}`}>
