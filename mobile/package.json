@@ -2,7 +2,7 @@
   "name": "splitkhata-mobile",
   "description": "Splitkhata web app",
   "private": true,
-  "version": "3.66.0",
+  "version": "3.66.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.3",
@@ -58,7 +58,7 @@
     },
     "postcss-selector-parser": "^7.1.8",
     "minimatch@^10.0.0": "~11.0.31",
-    "glob@^13.0.0": "~14.0.6",
+    "glob@^13.0.0": "15.0.18",
     "react-native-svg": {
       "css-select": "^7.0.0"
     }
