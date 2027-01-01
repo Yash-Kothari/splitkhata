@@ -17,15 +17,18 @@ export default function PortfolioGoalsEditor({ doc, people }) {
       title="Goals"
       subtitle="An amount you want by a date. Progress shows on the Portfolio tab under Plan."
       noun="Goal"
-      blank={() => ({ id: null, name: '', target: '', date: `${Number(today.slice(0, 4)) + 3}${today.slice(4, 8)}01`, returnPct: '10', saved: '', monthly: '', useInvestments: false, useSips: false, includeRetirement: false, owner: '' })}
-      draftOf={(g) => ({ ...g, owner: g.owner || '', includeRetirement: Boolean(g.includeRetirement), target: text(g.target), returnPct: text(g.returnPct), saved: text(g.saved), monthly: text(g.monthly) })}
+      blank={() => ({ id: null, name: '', target: '', date: `${Number(today.slice(0, 4)) + 3}${today.slice(4, 8)}01`, returnPct: '10', saved: '', monthly: '', useInvestments: false, useSips: false, includeRetirement: false, inflate: true, owner: '' })}
+      draftOf={(g) => ({ ...g, owner: g.owner || '', includeRetirement: Boolean(g.includeRetirement), inflate: Boolean(g.inflate), target: text(g.target), returnPct: text(g.returnPct), saved: text(g.saved), monthly: text(g.monthly) })}
       check={(draft) => checkGoal(draft, { today })}
-      describe={(g) => `${g.owner || 'Shared'} · ${formatCurrency(g.target)} by ${formatShortDate(g.date)} ${g.date.slice(0, 4)}`}
+      describe={(g) => `${g.owner || 'Shared'} · ${formatCurrency(g.target)}${g.inflate ? ' at today’s prices,' : ''} by ${formatShortDate(g.date)} ${g.date.slice(0, 4)}`}
     >
       {(draft, set) => (
         <>
           <Field title="Name" value={draft.name} onChange={(name) => set({ name })} numeric={false} placeholder="For example: Car" />
           <Field title="Amount Wanted (₹)" value={draft.target} onChange={(target) => set({ target })} placeholder="1000000" />
+          <Text className={labelClass}>That Amount Is</Text>
+          <PortfolioPills options={[[true, 'At Today’s Prices'], [false, 'A Fixed Figure']]} value={draft.inflate} onChange={(inflate) => set({ inflate })} />
+          {draft.inflate ? <Text className="font-body text-xs text-muted-text">It rises with inflation until the date, at the rate set under Financial Health.</Text> : null}
           <Text className={labelClass}>Whose</Text>
           <PortfolioPills options={[['', 'Shared'], ...people.map((name) => [name, name])]} value={draft.owner} onChange={(owner) => set({ owner })} />
           <View>

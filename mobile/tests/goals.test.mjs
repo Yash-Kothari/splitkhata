@@ -60,3 +60,19 @@ test('the graph runs from today to the goal date and ends on the projected amoun
   const soon = goalPath({ start: 1, monthly: 0, returnPct: 10, months: 2 }, '2026-01-10');
   assert.deepEqual(soon.map((p) => p.year), [2026, 2026]);
 });
+
+test('an amount at today’s prices rises with inflation until the date', () => {
+  const today = '2026-12-01';
+  const goal = { target: 1000, date: '2028-12-01', saved: 1000, monthly: 0, returnPct: 0 };
+  const fixed = goalProgress(goal, { inflationPct: 10, today });
+  assert.deepEqual([fixed.wanted, fixed.onTrack], [1000, true]);
+  const rising = goalProgress({ ...goal, inflate: true }, { inflationPct: 10, today });
+  assert.equal(Math.round(rising.wanted), 1210);
+  assert.equal(Math.round(rising.short), 210);
+  assert.equal(Math.round(rising.needed * 24), 210);
+  assert.equal(Math.floor(rising.pct), 82);
+  assert.deepEqual(goalPath({ ...goal, ...rising, inflate: true }, today).map((p) => Math.round(p.wanted)), [1000, 1100, 1210]);
+  const draft = { name: 'Car', target: '5', date: '2030-01-01', returnPct: '10', inflate: true };
+  assert.equal(checkGoal(draft, { today }).item.inflate, true);
+  assert.equal(checkGoal({ ...draft, inflate: false }, { today }).item.inflate, undefined);
+});

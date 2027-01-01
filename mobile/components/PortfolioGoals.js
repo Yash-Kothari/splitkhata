@@ -17,7 +17,12 @@ export default function PortfolioGoals({ p, today, onEdit, collapsible = false }
       {!results.length ? <Note>Add a goal with an amount and a date.</Note> : null}
       {results.map((g) => (
         <View key={g.id} className="mb-3">
-          <Line strong label={g.name} sub={`${p.owners.length > 1 ? `${g.owner || 'Shared'} · ` : ''}By ${date(g.date)} · ${g.returnPct}% a year assumed`} value={money(g.target)} />
+          <Line strong label={g.name} sub={`${p.owners.length > 1 ? `${g.owner || 'Shared'} · ` : ''}By ${date(g.date)} · ${g.returnPct}% a year assumed`} value={money(g.wanted)} />
+          {g.inflate ? (
+            <Note>
+              {money(g.target)} at today’s prices, with {g.inflationPct}% inflation a year (change it in Settings, under Financial Health).
+            </Note>
+          ) : null}
           <View className="h-2 rounded-full bg-ink/10 mt-1.5 overflow-hidden">
             <View className={`h-2 rounded-full ${g.onTrack ? 'bg-ledger-green' : 'bg-mustard'}`} style={{ width: `${g.pct}%` }} />
           </View>

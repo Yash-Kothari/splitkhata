@@ -5,10 +5,10 @@ import useHealthData from '../lib/useHealthData';
 import { cardBills } from '../lib/useCardBills';
 import { moneyCalendar, CALENDAR_DAYS } from '../lib/moneyCalendar';
 import { upcomingDates } from '../lib/portfolioLedger';
-import { loansOf } from '../lib/health';
+import { loansOf, settingsOf } from '../lib/health';
 import { formatShortDate } from '../lib/portfolio';
 import { MONTH_NAMES } from '../lib/portfolioPeriod';
-import { goalsFor } from '../lib/goals';
+import { goalsFor, wantedOn } from '../lib/goals';
 
 const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 const when = (days) => (days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`);
@@ -22,7 +22,7 @@ export default function PortfolioCalendar({ p, today, taxClassFor, detailsFor, l
     policies: p.insuranceDoc?.items || [],
     bills: data.ready ? cardBills(data, p.view, today) : [],
     items,
-    goals: goalsFor(p.goalsDoc?.items, p.view),
+    goals: goalsFor(p.goalsDoc?.items, p.view).map((g) => ({ ...g, target: wantedOn(g, today, settingsOf(p.healthDoc).inflationPct) })),
     dates: upcomingDates({ rows: p.portfolio.rows, ledgers: p.ledgers, taxClassOf: taxClassFor, detailsOf: detailsFor, lockInOf: lockInFor, today, days: CALENDAR_DAYS }),
     owner: p.view,
     today,

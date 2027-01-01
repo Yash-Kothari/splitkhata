@@ -13,7 +13,7 @@ function Key({ colour, label }) {
   );
 }
 
-// The goal's money year by year at the assumed return, against the amount wanted.
+// The goal's money year by year at the assumed return, against the amount wanted by then.
 export default function PortfolioGoalChart({ goal, today }) {
   const { money, compact } = usePortfolioPrivacy();
   const c = useChartColors();
@@ -33,7 +33,7 @@ export default function PortfolioGoalChart({ goal, today }) {
       <LineChart
         zeroLine
         series={[
-          { key: 'goal', color: c.mustard, width: 1.5, dash: '4 3', values: points.map(() => goal.target) },
+          { key: 'goal', color: c.mustard, width: 1.5, dash: '4 3', values: points.map((p) => p.wanted) },
           { key: 'projected', color: c.gain, width: 2, values: points.map((p) => p.value) },
         ]}
         xLabels={[String(points[0].year), String(points[n - 1].year)]}
@@ -44,7 +44,7 @@ export default function PortfolioGoalChart({ goal, today }) {
       />
       <Text className="font-body text-xs text-ink mt-1">
         {sel === 0 ? 'Today' : `End of ${at.year}`}: <Text className="font-mono-bold">{money(at.value)}</Text>
-        <Text className="text-muted-text"> · {Math.floor((at.value / goal.target) * 100)}% of the goal</Text>
+        <Text className="text-muted-text"> · {Math.floor((at.value / at.wanted) * 100)}% of the goal</Text>
       </Text>
     </View>
   );

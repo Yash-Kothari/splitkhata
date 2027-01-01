@@ -34,20 +34,26 @@ function grown(start, monthly, returnPct, months) {
   return start * growth + monthly * (r ? (growth - 1) / r : months);
 }
 
+// What a goal needs `months` from now. A goal with `inflate` has its amount typed at today's prices, so it rises with them.
+export const wantedAfter = (goal, months, inflationPct) =>
+  goal.inflate ? goal.target * (1 + (Number(inflationPct) || 0) / 100) ** (months / 12) : goal.target;
+export const wantedOn = (goal, today, inflationPct) => wantedAfter(goal, monthsUntil(today, goal.date), inflationPct);
+
 // A goal's money today and at the end of each year up to its date, from goalProgress's figures, for its graph. The last
 // point is the projected amount.
-export function goalPath({ start, monthly, returnPct, months }, today) {
+export function goalPath(goal, today) {
+  const { start, monthly, returnPct, months, inflationPct } = goal;
   const year = Number(today.slice(0, 4));
-  const out = [{ year, value: start }];
+  const out = [{ year, value: start, wanted: wantedAfter(goal, 0, inflationPct) }];
   // Months left in this year, then twelve at a time.
   for (let m = 12 - Number(today.slice(5, 7)), y = year; ; m += 12, y += 1) {
     const at = Math.min(m, months);
-    if (at > 0) out.push({ year: y, value: grown(start, monthly, returnPct, at) });
+    if (at > 0) out.push({ year: y, value: grown(start, monthly, returnPct, at), wanted: wantedAfter(goal, at, inflationPct) });
     if (m >= months) return out;
   }
 }
 
-export function goalProgress(goal, { investments = 0, sipMonthly = 0, retirement = null, today }) {
+export function goalProgress(goal, { investments = 0, sipMonthly = 0, retirement = null, inflationPct = 0, today }) {
   const months = monthsUntil(today, goal.date);
   const locked = goal.includeRetirement && retirement ? retirement : { value: 0, monthly: 0 };
   const start = (goal.useInvestments ? investments : Number(goal.saved) || 0) + locked.value;
@@ -57,9 +63,10 @@ export function goalProgress(goal, { investments = 0, sipMonthly = 0, retirement
   // One unit added at the end of each month, grown to the date.
   const perMonth = r ? (growth - 1) / r : months;
   const projected = start * growth + monthly * perMonth;
-  const short = Math.max(0, goal.target - projected);
-  const needed = perMonth > 0 ? Math.max(0, (goal.target - start * growth) / perMonth) : null;
-  return { months, start, monthly, locked, projected, short, needed, onTrack: short < 1, pct: goal.target > 0 ? Math.min(100, (projected / goal.target) * 100) : 0 };
+  const wanted = wantedAfter(goal, months, inflationPct);
+  const short = Math.max(0, wanted - projected);
+  const needed = perMonth > 0 ? Math.max(0, (wanted - start * growth) / perMonth) : null;
+  return { months, start, monthly, locked, wanted, inflationPct, projected, short, needed, onTrack: short < 1, pct: wanted > 0 ? Math.min(100, (projected / wanted) * 100) : 0 };
 }
 
 const number = (v) => {
@@ -77,6 +84,7 @@ export function checkGoal(draft, { today }) {
   if (returnPct == null || returnPct > 40) return { ok: false, error: 'Enter an assumed return between 0 and 40 percent a year.' };
   const item = { id: draft.id, name, target, date: draft.date, returnPct, useInvestments: Boolean(draft.useInvestments), useSips: Boolean(draft.useSips) };
   if (draft.includeRetirement) item.includeRetirement = true;
+  if (draft.inflate) item.inflate = true;
   if (draft.owner) item.owner = draft.owner;
   for (const field of ['saved', 'monthly']) {
     if (field === 'saved' ? item.useInvestments : item.useSips) continue;

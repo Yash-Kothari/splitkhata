@@ -308,7 +308,7 @@ All in Plan. Goals and policies are typed in Settings -> Portfolio and stored as
 - **Loan Prepayment** (`lib/loan.js`): monthly interest on the balance. A loan entry in Net Worth may carry `emi` and
   `interest`; with both, its balance comes down by the principal part each month and `monthly` is dropped.
 - **Goals** (`lib/goals.js`; each has a graph of the projected money by year against the amount wanted, `goalPath`): what is set aside and added each month, grown at an assumed return. A goal can include EPF,
-  PPF and NPS balances and their monthly amounts (`includeRetirement`, `retirementMoney`). A goal is one person's (`owner`) or shared, and is measured against that money
+  PPF and NPS balances and their monthly amounts (`includeRetirement`, `retirementMoney`). An amount marked "at today's prices" (`inflate`) rises until the goal date at the Financial Health inflation rate (`wantedAfter`); goals saved without the mark stay fixed. A goal is one person's (`owner`) or shared, and is measured against that money
   whichever person the tab shows (`lib/useGoalResults.js`). "Current SIPs" is the daily
   plan times 365/12.
 - **Insurance** (`lib/insurance.js`): cover by kind, premiums a year, next due dates. A policy may name its last premium,
