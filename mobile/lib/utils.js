@@ -435,9 +435,15 @@ export function classifyEntryForBalance(entry, members, valueField = 'amount') {
   // one trip guest wasn't part of this particular expense) - absent on
   // every entry that predates this field, which is exactly why it
   // defaults to "everyone" rather than needing a migration.
-  const splitSet = entry.splitAmong && entry.splitAmong.length > 0
+  const named = entry.splitAmong && entry.splitAmong.length > 0;
+  let splitSet = named
     ? [...new Set(entry.splitAmong.map((m) => resolveMemberName(m, members)).filter(Boolean))]
     : members;
+  // "Everyone" on a trip someone stayed home from (see markNotGoing) is everyone who went.
+  if (entry.notGoing && (!named || entry.splitAll)) {
+    const went = splitSet.filter((m) => !entry.notGoing.includes(m));
+    if (went.length) splitSet = went;
+  }
   if (splitSet.length === 0) return { skip: 'split_no_members' };
   return { payer, valuePaise, kind: 'shared', splitSet };
 }
@@ -1019,6 +1025,36 @@ export function computeMemberTotals(entries, members, valueField = 'amount') {
     }
   }
   return Object.fromEntries(members.map((m) => [m, totalsScaled[m] / (100 * scale)]));
+}
+
+// Household members left off a trip are in `trip.notGoing`. Never empties the household.
+export function tripHousehold(household = [], trip = null) {
+  const going = household.filter((m) => !trip?.notGoing?.includes(m));
+  return going.length ? going : household;
+}
+
+// Carries the trip's `notGoing` onto its entries, so a shared split leaves those people out wherever it is counted
+// (health and Ask work from the whole household, not one trip's list). Never saved.
+export function markNotGoing(entries, trips = []) {
+  const away = trips.filter((t) => t.notGoing?.length);
+  if (!entries || !away.length) return entries;
+  return entries.map((e) => {
+    const trip = away.find((t) => (e.tripId ? e.tripId === t.id : e.tripName === t.name));
+    return trip ? { ...e, notGoing: trip.notGoing } : e;
+  });
+}
+
+// How many of a trip's records name this person. Anyone it is above zero for can't be marked as not going: their
+// balance would silently change. A split between "everyone" doesn't name anybody.
+export function tripRecordsNaming(name, trip, entries = [], movements = []) {
+  const own = (x) => (x.tripId ? x.tripId === trip.id : x.tripName === trip.name);
+  const named = (e) =>
+    e.payer === name ||
+    (e.owedBy === name && (e.splitType === 'owed' || e.splitType === 'settlement')) ||
+    (e.splitType === 'custom' && Number(e.splitShares?.[name]) > 0) ||
+    (!e.splitAll && Boolean(e.splitAmong?.includes(name))) ||
+    Boolean(e.ownCash?.some((p) => p.owner === name));
+  return entries.filter((e) => own(e) && named(e)).length + movements.filter((m) => own(m) && (m.owner === name || m.payer === name)).length;
 }
 
 // A trip with guests, as the household spent it: each entry cut down to the household's own shares

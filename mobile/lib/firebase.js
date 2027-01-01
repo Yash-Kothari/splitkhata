@@ -1918,6 +1918,10 @@ async function renamePersonEverywhere(oldName, newName) {
       updates.guests = trip.guests.map((g) => (g === oldName ? newName : g));
       changed = true;
     }
+    if (Array.isArray(trip.notGoing) && trip.notGoing.includes(oldName)) {
+      updates.notGoing = trip.notGoing.map((m) => (m === oldName ? newName : m));
+      changed = true;
+    }
     return changed ? updates : null;
   });
 

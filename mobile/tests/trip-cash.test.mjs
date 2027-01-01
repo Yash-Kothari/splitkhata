@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runTripCash, priceCashPurchase, priceCashExchange, applyCashFunding, carryOverOptions, startingCashReplaced, parseRateInput, formatRate, formatCashBreakdown } from '../lib/tripCash.js';
-import { computeTripTotalSpend, computeSettlements, computeMemberTotals, excludeCashSpend, computeTripCashByCurrency, groupByCategory, householdShareEntries } from '../lib/utils.js';
+import { computeTripTotalSpend, computeSettlements, computeMemberTotals, excludeCashSpend, computeTripCashByCurrency, groupByCategory, householdShareEntries, tripHousehold, tripRecordsNaming } from '../lib/utils.js';
 
 // Made-up trip: Asha takes 600 USD bought at 91 along; the trip's main currency is VND.
 const MEMBERS = ['Asha', 'Bela', 'Chet'];
@@ -286,4 +286,25 @@ test('no extra guest share when the guest was in on the withdrawal, paid the cas
   const theirOwn = [guestAtm('w', 6000), guestEntry('tip', 400, { payer: 'Raja' })];
   assert.equal(excludeCashSpend(theirOwn, PEOPLE).length, 1);
   assert.equal(excludeCashSpend([guestAtm('w', 6000), guestEntry('tip', 400)]).length, 1);
+});
+
+test('someone marked as not going is left out of everyone-splits, and only of those', () => {
+  const trip = { id: 't1', name: 'Solo', notGoing: ['Kruti'] };
+  const base = { tripId: 't1', ledger: 'travel', split: true, payer: 'Yash' };
+  const entries = applyCashFunding(
+    [
+      { ...base, id: 'a', amount: 300, splitType: 'shared' },
+      { ...base, id: 'b', amount: 100, splitType: 'shared', splitAmong: ['Raja'] },
+    ],
+    [],
+    [trip],
+  );
+  // Health and Ask count with the whole household: Kruti still owes nothing.
+  assert.deepEqual(computeMemberTotals(entries, ['Yash', 'Kruti', 'Raja']), { Yash: 150, Kruti: 0, Raja: 250 });
+  assert.deepEqual(tripHousehold(['Yash', 'Kruti'], trip), ['Yash']);
+  assert.deepEqual(tripHousehold(['Yash'], { notGoing: ['Yash'] }), ['Yash']);
+  assert.equal(tripRecordsNaming('Kruti', trip, entries), 0);
+  assert.equal(tripRecordsNaming('Yash', trip, entries), 2);
+  assert.equal(tripRecordsNaming('Raja', trip, entries), 1);
+  assert.equal(tripRecordsNaming('Kruti', trip, [], [{ tripId: 't1', owner: 'Kruti' }]), 1);
 });

@@ -20,6 +20,8 @@
  * @property {'shared'|'owed'|'personal'|'custom'|'settlement'} splitType
  * @property {string|null} [owedBy] - only for splitType 'owed'
  * @property {string[]|null} [splitAmong] - a subset of members, for splitType 'shared'; null = everyone
+ * @property {boolean|null} [splitAll] - the even split was between everyone, with their names written on it
+ * @property {string[]} [notGoing] - not saved: household members left off this entry's trip (see markNotGoing)
  * @property {Object<string, number>|null} [splitShares] - member -> share count, for splitType 'custom'
  * @property {'ratio'|null} [splitMode] - 'ratio' when splitShares were entered as parts (2 and 3) rather than amounts; the maths is identical, this only decides how the form reopens
  * @property {string} [note]

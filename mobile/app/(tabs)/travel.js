@@ -20,7 +20,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useJump } from '../../lib/JumpContext';
 import { useUndoDelete } from '../../lib/useUndoDelete';
 import { usePaymentInstruments } from '../../lib/usePaymentInstruments';
-import { DEFAULT_PERSONS, DEFAULT_TRAVEL_CATEGORIES, normalizeLedger, formatCurrency, memberForUser, pickDefaultTrip, computeTripCashByCurrency, getTripCurrencies, householdShareEntries } from '../../lib/utils';
+import { tripHousehold, DEFAULT_PERSONS, DEFAULT_TRAVEL_CATEGORIES, normalizeLedger, formatCurrency, memberForUser, pickDefaultTrip, computeTripCashByCurrency, getTripCurrencies, householdShareEntries } from '../../lib/utils';
 import { applyCashFunding, belongsToTrip } from '../../lib/tripCash';
 import { reportError } from '../../lib/errorReporting';
 import AppHeader from '../../components/AppHeader';
@@ -143,13 +143,15 @@ function TravelScreen() {
     [cashMovements, selectedTripObj],
   );
 
+  // The household on this trip: everyone, less anyone marked as not going in Trip Settings.
+  const goingMembers = useMemo(() => tripHousehold(members, selectedTripObj), [members, selectedTripObj]);
   const activeMembersList = useMemo(
-    () => (selectedTripObj?.guests?.length ? [...members, ...selectedTripObj.guests] : members),
-    [members, selectedTripObj],
+    () => (selectedTripObj?.guests?.length ? [...goingMembers, ...selectedTripObj.guests] : goingMembers),
+    [goingMembers, selectedTripObj],
   );
 
   // Lets the balance charge a guest for withdrawn cash spent on them.
-  const cashPeople = useMemo(() => ({ household: members, trips: selectedTripObj ? [selectedTripObj] : [] }), [members, selectedTripObj]);
+  const cashPeople = useMemo(() => ({ household: goingMembers, trips: selectedTripObj ? [selectedTripObj] : [] }), [goingMembers, selectedTripObj]);
 
   // With guests along, the totals and charts show the household's own shares, or with the switch on everyone's.
   // Budgets always count the household's, and who owes whom always counts everyone.
@@ -157,9 +159,9 @@ function TravelScreen() {
   const tripGuests = selectedTripObj?.guests;
   const hasGuests = Boolean(tripGuests?.length);
   const ourShareOnly = hasGuests && !includeGuests;
-  const ownShareEntries = useMemo(() => householdShareEntries(tripEntries, members, tripGuests), [tripEntries, members, tripGuests]);
+  const ownShareEntries = useMemo(() => householdShareEntries(tripEntries, goingMembers, tripGuests), [tripEntries, goingMembers, tripGuests]);
   const shownEntries = ourShareOnly ? ownShareEntries : tripEntries;
-  const ourShare = useMemo(() => (ourShareOnly ? { household: members, entries: ownShareEntries } : null), [ourShareOnly, members, ownShareEntries]);
+  const ourShare = useMemo(() => (ourShareOnly ? { household: goingMembers, entries: ownShareEntries } : null), [ourShareOnly, goingMembers, ownShareEntries]);
 
   const tripRollup = selectedTripObj?.rolledUpEntryId
     ? {
@@ -197,7 +199,7 @@ function TravelScreen() {
   const categoryChart = selectedTripObj && (
     <CategoryChart
       entries={shownEntries}
-      shareOf={ourShareOnly ? members : null}
+      shareOf={ourShareOnly ? goingMembers : null}
       selectedMonth={null}
       onMonthChange={() => {}}
       availableMonths={[]}
@@ -262,6 +264,7 @@ function TravelScreen() {
               entries={tripEntries}
               ledger="travel"
               dbMembers={activeMembersList}
+              noRollup={hasGuests || goingMembers.length < 2}
               tripName={selectedTripObj.name}
               tripId={selectedTripObj.id}
               tripRollup={tripRollup}
@@ -278,7 +281,7 @@ function TravelScreen() {
             <View className="lg:flex-1">
               <View className="px-4">
                 <AddEntryForm
-                  deviceName={memberForUser(user, members) || undefined}
+                  deviceName={memberForUser(user, goingMembers) || undefined}
                   ledger="travel"
                   tripName={selectedTripObj.name}
                   tripId={selectedTripObj.id}

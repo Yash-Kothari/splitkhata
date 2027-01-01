@@ -41,6 +41,8 @@ export default function BalanceStrip({
   tripName = '',
   tripId = '',
   tripRollup = null,
+  // A trip that can't be one line on the main ledger: guests, or only one of the household went.
+  noRollup = false,
   cashByCurrency = [],
   // A trip with guests, showing the household's part only: { household, entries: its shares }. It changes the
   // total, the per-person line and the digest; who owes whom still counts everyone.
@@ -62,6 +64,8 @@ export default function BalanceStrip({
   // with more than two members), there's no single honest "X owes Y" figure
   // any more - see web's BalanceStrip.jsx for the full reasoning.
   const hasMultipleMembers = dbMembers.length > 2;
+  // Settle up on the trip itself, with no way to add it to the main ledger.
+  const staysOnTrip = hasMultipleMembers || noRollup;
   const settlements = useMemo(
     () => (hasMultipleMembers ? computeSettlements(balanceEntries, ledger, dbMembers, 'amount', BALANCE_ORDER) : null),
     [hasMultipleMembers, balanceEntries, ledger, dbMembers],
@@ -403,7 +407,7 @@ export default function BalanceStrip({
 
       {hasPoints && dbMembers.length > 0 && (
         <View className="mt-1.5 flex-row flex-wrap gap-x-4 gap-y-1.5">
-          {dbMembers.map((m) => (
+          {shownMembers.map((m) => (
             <View key={m} className="flex-row items-center gap-1.5">
               <View className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: PERSON_COLORS[m] || themeColor('ledgerGreen', false) }} />
               <Text className="text-xs text-muted-text">{m}</Text>
@@ -441,7 +445,7 @@ export default function BalanceStrip({
 
       <View className="flex-col sm:flex-row sm:items-center w-full sm:w-auto mt-3 sm:mt-0" style={{ gap: 8 }}>
       {isTravel ? (
-        hasMultipleMembers ? (
+        staysOnTrip ? (
           <>
             {!settling && !nothingToSettle && (
               <Pressable onPress={startSettling} className="w-full sm:w-auto min-h-9 px-3.5 rounded-lg bg-ledger-green items-center justify-center">
@@ -570,7 +574,7 @@ export default function BalanceStrip({
         </View>
       )}
 
-      {(!isTravel || hasMultipleMembers) && settling && (
+      {(!isTravel || staysOnTrip) && settling && (
         <View className="mt-4 pt-4 border-t border-ink/10">
           <Text className="font-body text-sm text-ink mb-3">
             Record a real-world payment - either direction, any amount. It doesn't have to match the balance above or pay

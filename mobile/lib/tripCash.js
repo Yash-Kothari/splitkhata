@@ -8,7 +8,7 @@
 //
 // An exchange is a travel entry: a withdrawal (like an ATM one) whose money came from other cash, `exchangedFrom`
 // ({ currency, amount }), with `localAmount` / `localCurrency` saying what was received.
-import { isCashExchange, isCashPaid, isWithdrawalEntry, localCurrencyOf, normalizeLedger } from './utils.js';
+import { markNotGoing, isCashExchange, isCashPaid, isWithdrawalEntry, localCurrencyOf, normalizeLedger } from './utils.js';
 
 const NEARLY_NOTHING = 0.005; // in local currency
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -230,7 +230,8 @@ export function applyCashFunding(entries, movements = [], trips = []) {
       if (Object.keys(change).length) changes.set(id, change);
     }
   }
-  return changes.size ? entries.map((e) => (changes.has(e.id) ? { ...e, ...changes.get(e.id) } : e)) : entries;
+  const funded = changes.size ? entries.map((e) => (changes.has(e.id) ? { ...e, ...changes.get(e.id) } : e)) : entries;
+  return markNotGoing(funded, trips);
 }
 
 // Owned cash still unspent on other trips, in any of `currencies` (the ones `tripId` handles), offered as its starting cash.

@@ -14,7 +14,7 @@ import {
   deleteGuestFromDb,
   renameGuestInDb,
 } from '../lib/firebase';
-import { computeBudgetStatus, formatCurrency, getTripCurrencies, groupByCategory, householdShareEntries, localCurrencyOf, normalizeLedger, todayISO, parseAmountInput, isValidISODate, DEFAULT_CURRENCIES } from '../lib/utils';
+import { computeBudgetStatus, formatCurrency, getTripCurrencies, groupByCategory, householdShareEntries, localCurrencyOf, normalizeLedger, todayISO, tripHousehold, tripRecordsNaming, parseAmountInput, isValidISODate, DEFAULT_CURRENCIES } from '../lib/utils';
 
 function Tag({ label, onRemove, onEdit, removable = true }) {
   return (
@@ -96,7 +96,7 @@ export default function TripSettings({
     setDatesStart(trip.startDate || '');
     setDatesEnd(trip.endDate || '');
     setTripBudgetDrafts({ ...(trip.categoryBudgets || {}) });
-    setWithdrawalPayer(dbMembers[0] || '');
+    setWithdrawalPayer(tripHousehold(dbMembers, trip)[0] || '');
     setWithdrawalPaymentMethod(withdrawalInstruments[0]?.label || '');
   }, [trip?.id]);
 
@@ -109,6 +109,7 @@ export default function TripSettings({
   }, [withdrawalLabels]);
 
   const tripGuests = trip?.guests || [];
+  const goingMembers = tripHousehold(dbMembers, trip);
   const tripCurrencies = getTripCurrencies(trip);
   const mainCurrency = tripCurrencies[0];
   const pickCurrency = (choice) => (choice && tripCurrencies.includes(choice) ? choice : mainCurrency);
@@ -130,13 +131,13 @@ export default function TripSettings({
             (e) =>
               normalizeLedger(e.ledger) === 'travel' && (e.tripId ? e.tripId === trip?.id : e.tripName === trip?.name),
           ),
-          dbMembers,
+          tripHousehold(dbMembers, trip),
           trip?.guests,
         ),
         null,
         'travel',
       ),
-    [entries, trip?.id, trip?.name, trip?.guests, dbMembers],
+    [entries, trip?.id, trip?.name, trip?.guests, trip?.notGoing, dbMembers],
   );
   const tripBudgetStatus = useMemo(
     () => computeBudgetStatus(tripCategoryTotals, tripBudgetDrafts),
@@ -327,6 +328,30 @@ export default function TripSettings({
     (g) => !tripGuests.some((tg) => tg.toLowerCase() === g.toLowerCase()) && !dbMembers.some((m) => m.toLowerCase() === g.toLowerCase()),
   );
 
+  async function toggleGoing(name) {
+    const going = goingMembers.includes(name);
+    if (going) {
+      if (goingMembers.length === 1) return notify('Someone has to go', 'Keep at least one of you on the trip.');
+      if (trip.rolledUpEntryId) return notify('Already on the main ledger', 'Remove this trip from the main ledger first, then change who went.');
+      const count = tripRecordsNaming(name, trip, entries, cashMovements);
+      if (count) {
+        return notify(`${name} is part of this trip`, `${count} ${count === 1 ? 'record names' : 'records name'} ${name}. Edit or delete those first.`);
+      }
+      const ok = await confirmAsync({
+        title: `${name} isn't going?`,
+        message: `${name} is left out of ${trip.name}. Anything already split between everyone is re-split without ${name}.`,
+        confirmLabel: 'Leave out',
+      });
+      if (!ok) return;
+    }
+    const away = (trip.notGoing || []).filter((m) => m !== name);
+    try {
+      await updateTripInDb(trip.id, { notGoing: going ? [...away, name] : away });
+    } catch (err) {
+      onSaveError?.(err);
+    }
+  }
+
   async function handleDeleteTrip() {
     try {
       await deleteTripCascade(trip);
@@ -430,7 +455,7 @@ export default function TripSettings({
             trips={trips}
             entries={entries}
             movements={cashMovements}
-            members={[...dbMembers, ...tripGuests]}
+            members={[...goingMembers, ...tripGuests]}
             onSaveError={onSaveError}
           />
 
@@ -467,7 +492,7 @@ export default function TripSettings({
                 <DateField value={withdrawalDate} onChange={setWithdrawalDate} className={dateBox} />
               </View>
               <View className="w-full sm:w-[calc(50%-6px)]">
-                <PickerField label="Withdrawn By" value={withdrawalPayer} options={dbMembers} onChange={setWithdrawalPayer} />
+                <PickerField label="Withdrawn By" value={goingMembers.includes(withdrawalPayer) ? withdrawalPayer : goingMembers[0]} options={goingMembers} onChange={setWithdrawalPayer} />
               </View>
               <View className="w-full">
                 {withdrawalInstruments.length ? (
@@ -563,6 +588,32 @@ export default function TripSettings({
               </View>
             ))}
           </View>
+
+          {dbMembers.length > 1 && (
+            <View className="border-t border-ink/10 pt-4 mb-5">
+              <Text className={sectionTitle}>Who's going</Text>
+              <Text className="font-body text-2xs text-muted-text mb-2">
+                Untick anyone who isn't on this trip. They are left out of its splits and balances.
+              </Text>
+              <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                {dbMembers.map((m) => {
+                  const going = goingMembers.includes(m);
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => toggleGoing(m)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: going }}
+                      aria-checked={going}
+                      className={`min-h-9 px-3.5 rounded-full border items-center justify-center ${going ? 'bg-ledger-green border-ledger-green' : 'border-ink/15'}`}
+                    >
+                      <Text className={`font-body-semibold text-xs ${going ? 'text-white' : 'text-muted-text'}`}>{going ? `✓ ${m}` : m}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
 
           <View className="border-t border-ink/10 pt-4 mb-5">
             <Text className={sectionTitle}>Guests (this trip only)</Text>

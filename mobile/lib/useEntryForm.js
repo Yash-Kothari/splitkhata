@@ -103,7 +103,9 @@ export function useEntryForm({
   const selectedInstrument = instruments.find((i) => i.label === paymentMethod) || null;
 
   const [category, setCategory] = useState(entry?.category ?? (categories[0] || 'Groceries'));
-  const [splitType, setSplitType] = useState(entry ? entry.splitType || (entry.split ? 'shared' : 'personal') : 'shared');
+  const [splitTypeChoice, setSplitType] = useState(entry ? entry.splitType || (entry.split ? 'shared' : 'personal') : null);
+  // On a trip with nobody else along there is nobody to share with.
+  const splitType = splitTypeChoice ?? (isTravel && members.length === 1 ? 'personal' : 'shared');
   const [owedBy, setOwedBy] = useState(entry?.owedBy || '');
   // Who an even split is between. Editing: what the entry has. Adding: what the
   // user picked, else who the last shared entry was split among (so a trip's two
