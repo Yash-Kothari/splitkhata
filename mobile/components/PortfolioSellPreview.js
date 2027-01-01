@@ -22,7 +22,7 @@ const date = (iso) => `${formatShortDate(iso)} ${iso.slice(0, 4)}`;
 
 // "What if I redeemed this today?": which units go (oldest first), the exit load, the gain and the extra tax. Nothing is
 // recorded or sent anywhere.
-export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor, detailsFor, lockInFor, slabPct, today, startKey = '', collapsible = false }) {
+export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor, detailsFor, lockInFor, slabPct, slabPctFor = null, today, startKey = '', collapsible = false }) {
   const { money, signed, units, hidden } = usePortfolioPrivacy();
   const [key, setKey] = useState(startKey);
   const [mode, setMode] = useState('amount');
@@ -34,6 +34,8 @@ export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor
   const options = offered.map((r) => ({ value: r.key, label: `${r.short || r.name}${r.group === 'other' ? ' (other)' : ''}${multi ? ` · ${ownerOf(r)}` : ''}` }));
   const row = offered.find((r) => r.key === key) || null;
   const ledger = row ? ledgers[row.key] : null;
+  // The slab rate of whoever holds the fund.
+  const slab = row && slabPctFor ? slabPctFor(ownerOf(row)) : slabPct;
 
   const result = useMemo(() => {
     if (!row || (mode !== 'all' && !text.trim())) return null;
@@ -52,9 +54,9 @@ export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor
       freePct: detailsFor(row).freePct || 0,
       lockInMonths: lockInFor(row),
       realised: realised || emptyBuckets(),
-      slabPct,
+      slabPct: slab,
     });
-  }, [row, ledger, mode, text, funds, ledgers, taxClassFor, detailsFor, lockInFor, slabPct, today]);
+  }, [row, ledger, mode, text, funds, ledgers, taxClassFor, detailsFor, lockInFor, slab, today]);
 
   const lots = result?.ok ? (showLots === 'all' ? result.lots : result.lots.slice(0, 5)) : [];
 
@@ -114,7 +116,7 @@ export default function PortfolioSellPreview({ rows, funds, ledgers, taxClassFor
                   <PortfolioPills options={[['few', 'First 5'], ['all', `All ${result.lots.length}`]]} value={showLots} onChange={setShowLots} />
                 </View>
               ) : null}
-              <Note>An estimate for this financial year with your {slabPct}% slab rate and 4% cess, before surcharge; stamp duty and STT are left out. Confirm with your statement or tax filing.</Note>
+              <Note>An estimate for this financial year with your {slab}% slab rate and 4% cess, before surcharge; stamp duty and STT are left out. Confirm with your statement or tax filing.</Note>
             </View>
           ) : null}
         </View>

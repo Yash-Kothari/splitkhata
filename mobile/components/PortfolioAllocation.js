@@ -3,6 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { useFold } from './PortfolioRows';
 import PortfolioPills from './PortfolioPills';
 import { useChartColors } from './PortfolioLineChart';
 import { RingPointer, ringAt, usePartPick } from './ChartPointer';
@@ -24,7 +25,7 @@ export default function PortfolioAllocation({ rows, byPerson = false, hasStocks 
   const { money, compact } = usePortfolioPrivacy();
   const c = useChartColors();
   const [by, setBy] = useState('category');
-  const [openState, setOpenState] = useState(defaultOpen);
+  const [openState, toggleOpen] = useFold(defaultOpen);
   const [cardWidth, setCardWidth] = useState(0);
   const isOpen = !collapsible || openState;
 
@@ -61,7 +62,7 @@ export default function PortfolioAllocation({ rows, byPerson = false, hasStocks 
         summary={lead ? `${lead.label} ${Math.round(lead.pct)}%` : null}
         collapsible={collapsible}
         open={isOpen}
-        onToggle={() => setOpenState((v) => !v)}
+        onToggle={toggleOpen}
       />
       {!isOpen ? null : slices.length === 0 ? (
         <Text className="font-body text-sm text-muted-text">No holdings to show yet.</Text>

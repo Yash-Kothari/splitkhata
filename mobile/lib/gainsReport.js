@@ -72,7 +72,7 @@ export function periodReturn({ history, funds, ledgers, to }) {
 }
 
 // Money in and out, gains booked and estimated tax for the year `on` falls in, for these people.
-export function yearInReview({ funds, ledgers, taxClassOf, owners, flows = {}, slabPct, on }) {
+export function yearInReview({ funds, ledgers, taxClassOf, owners, flows = {}, slabPct, slabPctFor = null, on }) {
   const fy = financialYear(on);
   let sip = 0;
   let other = 0;
@@ -86,7 +86,7 @@ export function yearInReview({ funds, ledgers, taxClassOf, owners, flows = {}, s
   const people = owners.map((owner) => realisedGains({ funds, ledgers, taxClassOf, owner, today: on }));
   const gain = people.reduce((a, r) => a + Object.values(r.buckets).reduce((x, v) => x + v, 0), 0);
   // The tax-free limit and the slab are each person's own.
-  const tax = people.reduce((a, r) => a + computeTax(r.buckets, slabPct), 0);
+  const tax = people.reduce((a, r, i) => a + computeTax(r.buckets, slabPctFor ? slabPctFor(owners[i]) : slabPct), 0);
   return { fy, sip, other, out, gain, tax };
 }
 

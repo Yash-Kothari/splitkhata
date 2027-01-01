@@ -3,6 +3,7 @@ import { View, Text, TextInput } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { useFold } from './PortfolioRows';
 import PortfolioPills from './PortfolioPills';
 import LineChart, { useChartColors } from './PortfolioLineChart';
 import { projectCorpus, summariseProjection, inTodaysMoney, SIP_DAYS_A_MONTH } from '../lib/portfolio';
@@ -30,7 +31,7 @@ export default function PortfolioProjection({ portfolio, sipPlan, collapsible = 
   const { money, compact, hidden } = usePortfolioPrivacy();
   const c = useChartColors();
   const [pickedYear, setPickedYear] = useState(null);
-  const [openState, setOpenState] = useState(false);
+  const [openState, toggleOpen] = useFold(false);
   const isOpen = !collapsible || openState;
   const perDay = Object.values(sipPlan || {}).reduce((a, b) => a + (Number(b) || 0), 0);
   const [monthly, setMonthly] = useState(String(Math.round(perDay * SIP_DAYS_A_MONTH)));
@@ -81,7 +82,7 @@ export default function PortfolioProjection({ portfolio, sipPlan, collapsible = 
         summary={`${horizon} years at ${middle.r}%: ${compact(head.value)}`}
         collapsible={collapsible}
         open={isOpen}
-        onToggle={() => setOpenState((v) => !v)}
+        onToggle={toggleOpen}
       />
       {isOpen ? (
         <View>

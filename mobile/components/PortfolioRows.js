@@ -7,11 +7,17 @@ import { nameTwins } from '../lib/portfolio';
 // Lets a section toggle every FoldCard open or shut at once on mobile.
 export const PortfolioFoldContext = createContext(null);
 
+// Whether a card is open, and its toggle. The card's own choice holds until the section opens or shuts them all again.
+export function useFold(defaultOpen = false) {
+  const signal = useContext(PortfolioFoldContext);
+  const [local, setLocal] = useState({ open: defaultOpen, tick: signal?.tick || 0 });
+  const open = signal && signal.tick > local.tick ? signal.open : local.open;
+  return [open, () => setLocal({ open: !open, tick: signal?.tick || 0 })];
+}
+
 // Pieces the Portfolio analysis cards share: the folding card, a label / value line and a caption.
 export function FoldCard({ title, subtitle, summary, collapsible = false, defaultOpen = false, children }) {
-  const foldSignal = useContext(PortfolioFoldContext);
-  const [local, setLocal] = useState({ open: defaultOpen, tick: foldSignal?.tick || 0 });
-  const open = foldSignal && foldSignal.tick > local.tick ? foldSignal.open : local.open;
+  const [open, toggle] = useFold(defaultOpen);
   const isOpen = !collapsible || open;
   return (
     <Card className="p-4 mb-4">
@@ -21,7 +27,7 @@ export function FoldCard({ title, subtitle, summary, collapsible = false, defaul
         summary={summary}
         collapsible={collapsible}
         open={isOpen}
-        onToggle={() => setLocal({ open: !open, tick: foldSignal?.tick || 0 })}
+        onToggle={toggle}
       />
       {isOpen ? <View>{children}</View> : null}
     </Card>

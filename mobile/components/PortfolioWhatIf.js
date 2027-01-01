@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { useFold } from './PortfolioRows';
 import PortfolioSipAmounts, { planToDraft, draftToPlan } from './PortfolioSipAmounts';
 import { simulateSip } from '../lib/portfolio';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
@@ -29,7 +30,7 @@ const LINES = [
 // share the width (no fixed sizes), so it fits a phone and a narrow side column alike.
 export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics, sipPlan, aim = null, collapsible = false, defaultOpen = false }) {
   const { money } = usePortfolioPrivacy();
-  const [openState, setOpenState] = useState(defaultOpen);
+  const [openState, toggleOpen] = useFold(defaultOpen);
   const isOpen = !collapsible || openState;
   const [horizon, setHorizon] = useState('1y');
   const [draft, setDraft] = useState(() => planToDraft(sipPlan));
@@ -59,7 +60,7 @@ export default function PortfolioWhatIf({ portfolio, funds, overlapData, metrics
         summary={top(tried.metrics.byAmc) ? `In a year: largest fund house ${pct(top(tried.metrics.byAmc)[1])}` : `${money(tried.perDay)} a day tried`}
         collapsible={collapsible}
         open={isOpen}
-        onToggle={() => setOpenState((v) => !v)}
+        onToggle={toggleOpen}
       />
       {isOpen ? (
         <View>

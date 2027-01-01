@@ -22,7 +22,7 @@ function Year({ p, owners, taxClassFor, on, today }) {
   const to = fy.end > today ? today : fy.end;
   const period = useMemo(() => ({ from: fy.start, to }), [fy.start, to]);
   const past = usePeriodHistory(period, { funds: p.viewFunds, ledgers: p.ledgers, navByCode: p.navByCode });
-  const review = yearInReview({ funds: p.viewFunds, ledgers: p.ledgers, taxClassOf: taxClassFor, owners, flows: p.flows.byMonth, slabPct: p.slabPct, on });
+  const review = yearInReview({ funds: p.viewFunds, ledgers: p.ledgers, taxClassOf: taxClassFor, owners, flows: p.flows.byMonth, slabPct: p.slabPct, slabPctFor: p.slabPctFor, on });
   const ret = past.history ? periodReturn({ history: past.history, funds: p.viewFunds, ledgers: p.ledgers, to }) : null;
   const worth = monthlyNetWorth({ months: p.netWorthDoc?.months, log: p.netWorthDoc?.log, owners }).points.filter((x) => x.month >= fy.start.slice(0, 7) && x.month <= fy.end.slice(0, 7));
   const lines = gainLines({ funds: p.viewFunds, ledgers: p.ledgers, taxClassOf: taxClassFor, owners, on });

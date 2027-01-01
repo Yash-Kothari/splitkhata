@@ -1,6 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { FoldCard } from './PortfolioRows';
-import { formatShortDate, previousWeekday, daysBetween, nudgeTarget, DEFAULT_OWNER, otherFundsLabel } from '../lib/portfolio';
+import { formatShortDate, previousWeekday, nudgeTarget, DEFAULT_OWNER, otherFundsLabel } from '../lib/portfolio';
 import { todayISO } from '../lib/utils';
 
 // How old the data behind the numbers is, in the three places it comes from, and any reminder that something is due.
@@ -82,8 +82,6 @@ export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasS
   const today = todayISO();
   const expected = previousWeekday(today);
   const navCurrent = sync.navDate && sync.navDate >= expected;
-  const navGap = sync.navDate ? daysBetween(sync.navDate, today) : null;
-  const weekendGap = Boolean(sync.navDate && !navCurrent && navGap != null && navGap <= 3);
 
   const due = [sync.kiteUsed !== false ? sync.kite : null, sync.stocksUsed ? sync.stocks : null].some((s) => s && (s.level === 'old' || s.level === 'never')) || (sync.casUsed !== false && sync.cas?.due);
   const summary = backfill.running ? 'Updating NAVs...' : `${due ? 'Update due' : 'Nothing due'} · NAVs up to ${sync.navDate ? formatShortDate(sync.navDate) : 'none yet'}`;
@@ -128,8 +126,6 @@ export default function PortfolioSyncCard({ sync, backfill, estimatedCount, hasS
             <Chip level="stale">Updating...</Chip>
           ) : navCurrent ? (
             <Chip level="fresh">Up to date</Chip>
-          ) : weekendGap ? (
-            <Chip level="fresh">Market closed</Chip>
           ) : (
             <Chip level="stale">Behind</Chip>
           )}

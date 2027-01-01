@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { useFold } from './PortfolioRows';
 import { usePortfolioPrivacy } from '../lib/PortfolioPrivacyContext';
 import { formatShortDate } from '../lib/portfolio';
 
@@ -28,7 +29,7 @@ function BarRow({ label, right, pct, sub }) {
 // disclosed holdings only, so every figure here is a floor.
 export default function PortfolioOverlap({ overlap, asOfDate, collapsible = false }) {
   const { money } = usePortfolioPrivacy();
-  const [openState, setOpenState] = useState(false);
+  const [openState, toggleOpen] = useFold(false);
   const [showAllShared, setShowAllShared] = useState(false);
   const [showAllPairs, setShowAllPairs] = useState(false);
   const isOpen = !collapsible || openState;
@@ -46,7 +47,7 @@ export default function PortfolioOverlap({ overlap, asOfDate, collapsible = fals
         summary={`Adani group ${adani.pct.toFixed(1)}% of the portfolio`}
         collapsible={collapsible}
         open={isOpen}
-        onToggle={() => setOpenState((v) => !v)}
+        onToggle={toggleOpen}
       />
       {isOpen ? (
         <View>

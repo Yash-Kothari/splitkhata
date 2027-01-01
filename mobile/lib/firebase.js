@@ -1482,8 +1482,9 @@ export async function savePortfolioFundInfo(funds) {
   await track(setDoc(docAt('portfolio', 'fundinfo'), { funds, updatedAt: serverTimestamp() }, { merge: true }), 'Could not save the fund details');
 }
 
-export async function savePortfolioTargets({ mix, slabPct }) {
-  await track(setDoc(docAt('portfolio', 'targets'), { mix, slabPct, updatedAt: serverTimestamp() }), 'Could not save the targets');
+export async function savePortfolioTargets({ mix, slabPct, slabPctByOwner }) {
+  // Written whole, so a person's rate left blank is cleared.
+  await track(setDoc(docAt('portfolio', 'targets'), { mix, slabPct, ...(slabPctByOwner ? { slabPctByOwner } : {}), updatedAt: serverTimestamp() }), 'Could not save the targets');
 }
 
 // The hand-kept balances behind Net Worth, written whole, with the totals per person on each day they changed.

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import Card from './Card';
 import FoldHeader from './FoldHeader';
+import { useFold } from './PortfolioRows';
 import PortfolioShell from './PortfolioShell';
 import PickerField from './PickerField';
 import { savePortfolioLimits } from '../lib/firebase';
@@ -19,7 +20,7 @@ const WORD = { ok: 'Within', near: 'Close to', breach: 'Over' };
 // The limits as bars, read-only: where each stands against its cap. Changing a cap is a setting, so it lives in
 // Settings (see PortfolioLimitsEditor) and this card only points there.
 export default function PortfolioLimits({ evaluated, saved, collapsible = false, defaultOpen = false, onEdit }) {
-  const [openState, setOpenState] = useState(defaultOpen);
+  const [openState, toggleOpen] = useFold(defaultOpen);
   const isOpen = !collapsible || openState;
   const breaches = evaluated.filter((e) => e.status === 'breach').length;
 
@@ -31,7 +32,7 @@ export default function PortfolioLimits({ evaluated, saved, collapsible = false,
         summary={breaches ? `${breaches} over the limit` : 'All within limits'}
         collapsible={collapsible}
         open={isOpen}
-        onToggle={() => setOpenState((v) => !v)}
+        onToggle={toggleOpen}
       />
       {isOpen ? (
         <View>

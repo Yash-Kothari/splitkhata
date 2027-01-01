@@ -264,6 +264,7 @@ function PortfolioScreen() {
         detailsFor={detailsFor}
         lockInFor={lockInFor}
         slabPct={p.slabPct}
+        slabPctFor={p.slabPctFor}
         startKey={saleFor}
         today={todayISO()}
         collapsible={fold}

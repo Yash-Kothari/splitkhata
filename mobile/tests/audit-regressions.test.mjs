@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -361,4 +362,10 @@ test('computeSyncStatus only counts owners who actually hold funds at a place', 
   });
   assert.equal(status.kite.level, 'fresh');
   assert.deepEqual(status.kiteByOwner.map((x) => x.owner), ['Yash']);
+});
+
+test('per-person slab rates are saved, not just checked', () => {
+  const source = readFileSync(new URL('../lib/firebase.js', import.meta.url), 'utf8');
+  const save = source.slice(source.indexOf('function savePortfolioTargets'), source.indexOf('function savePortfolioNetWorth'));
+  assert.match(save, /slabPctByOwner \? \{ slabPctByOwner \}/);
 });
